@@ -452,7 +452,7 @@ async function runReview({
         exec,
         "codex",
         buildReviewArgv("codex", { prompt, cwd, model, schemaFile, outFile }),
-        { cwd, timeoutMs }
+        { cwd, timeoutMs, reviewer }
       );
       let text;
       try {

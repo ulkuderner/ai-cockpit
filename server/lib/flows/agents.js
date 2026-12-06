@@ -113,40 +113,46 @@ function codexThreadId(logPath) {
 }
 
 // Folders a commit writes to. Never the whole git dir: hooks/ and config there run code outside the sandbox.
-// A worktree's `.git` is a file naming its own git dir, whose `commondir` names the shared one.
-function gitWriteDirs(cwd) {
+// `repo` is trusted (fixed when the run started, the flow approval is bound to it); `.git` and
+// everything under the worktree's own git dir are agent-writable, so each path is checked by realpath.
+function gitWriteDirs(cwd, repo) {
   try {
-    const dotGit = path.join(cwd, ".git");
-    let common = dotGit;
-    let own = null;
-    if (!fs.statSync(dotGit).isDirectory()) {
-      const m = fs.readFileSync(dotGit, "utf8").match(/^gitdir:\s*(.+)$/m);
-      if (!m) return [];
-      own = path.resolve(cwd, m[1].trim());
-      common = path.resolve(own, fs.readFileSync(path.join(own, "commondir"), "utf8").trim());
-      // The file is agent-writable between steps: only accept <common>/worktrees/<name>.
-      if (path.dirname(own) !== path.join(common, "worktrees")) return [];
-    }
-    const dirs = ["objects", "refs", "logs"].map((d) => path.join(common, d));
-    if (own) dirs.push(own);
-    return dirs.filter((d) => fs.existsSync(d));
+    const real = (p) => fs.realpathSync(p);
+    const plainDir = (p) => {
+      const st = fs.lstatSync(p);
+      return st.isDirectory() && !st.isSymbolicLink();
+    };
+    const common = real(path.join(repo, ".git"));
+    if (!fs.statSync(common).isDirectory()) return [];
+    const dirs = ["objects", "refs", "logs"]
+      .map((d) => path.join(common, d))
+      .filter((d) => fs.existsSync(d) && plainDir(d) && real(d) === d);
+    if (real(cwd) === real(repo)) return dirs;
+    // A worktree: its `.git` file names <common>/worktrees/<name>, whose `gitdir` file points back here.
+    const m = fs.readFileSync(path.join(cwd, ".git"), "utf8").match(/^gitdir:\s*(.+)$/m);
+    if (!m) return [];
+    const own = real(path.resolve(cwd, m[1].trim()));
+    if (path.dirname(own) !== path.join(common, "worktrees") || !plainDir(own)) return [];
+    const back = fs.readFileSync(path.join(own, "gitdir"), "utf8").trim();
+    if (real(path.resolve(own, back)) !== real(path.join(cwd, ".git"))) return [];
+    return [...dirs, own];
   } catch {
     return [];
   }
 }
 
-function runCodex({ model, prompt, cwd, logPath, timeoutMs }) {
+function runCodex({ model, prompt, cwd, repo, logPath, timeoutMs }) {
   const args = ["exec", "--json", "-C", cwd, "-s", "workspace-write"];
-  for (const d of gitWriteDirs(cwd)) args.push("--add-dir", d);
+  for (const d of repo ? gitWriteDirs(cwd, repo) : []) args.push("--add-dir", d);
   if (model) args.push("-m", model);
   args.push("--", prompt);
   const { promise, kill } = spawnLogged("codex", args, { cwd }, logPath, timeoutMs);
   return { promise: promise.then((r) => ({ ...r, sessionId: codexThreadId(logPath) })), kill };
 }
 
-function runAgent({ ajan, model, prompt, cwd, logPath, timeoutMs }) {
+function runAgent({ ajan, model, prompt, cwd, repo, logPath, timeoutMs }) {
   if (ajan === "claude") return runClaude({ prompt, cwd, model, timeoutMs });
-  if (ajan === "codex") return runCodex({ model, prompt, cwd, logPath, timeoutMs });
+  if (ajan === "codex") return runCodex({ model, prompt, cwd, repo, logPath, timeoutMs });
   if (ajan !== "opencode") throw new Error(`Desteklenmeyen ajan: ${ajan}`);
   const args = [
     "run",

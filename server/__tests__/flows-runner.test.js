@@ -322,14 +322,7 @@ it("runAgent codex passes the sandbox, git dir and prompt, and returns the threa
     '#!/bin/sh\nfor a in "$@"; do echo "ARG:$a"; done\necho \'{"type":"thread.started","thread_id":"th-1"}\'\n',
     { mode: 0o755 }
   );
-  const repo = path.join(root, "cxrepo");
-  fs.mkdirSync(repo, { recursive: true });
-  // A worktree checkout: `.git` is a file, the shared git dir is named by `commondir`.
-  const main = path.join(root, "cxmain", ".git");
-  fs.mkdirSync(path.join(main, "worktrees", "w1"), { recursive: true });
-  fs.writeFileSync(path.join(main, "worktrees", "w1", "commondir"), "../..\n");
-  for (const d of ["objects", "refs", "logs", "hooks"]) fs.mkdirSync(path.join(main, d));
-  fs.writeFileSync(path.join(repo, ".git"), `gitdir: ${path.join(main, "worktrees", "w1")}\n`);
+  const { main, wt: repo, own: w1 } = fakeWorktree("cx");
   const logPath = path.join(root, "log", "codex.log");
   const oldPath = process.env.PATH;
   process.env.PATH = `${bin}:${oldPath}`;
@@ -339,6 +332,7 @@ it("runAgent codex passes the sandbox, git dir and prompt, and returns the threa
       model: "gpt-x",
       prompt: "---\nrol",
       cwd: repo,
+      repo: path.dirname(main),
       logPath,
       timeoutMs: 5000,
     }).promise;
@@ -354,7 +348,6 @@ it("runAgent codex passes the sandbox, git dir and prompt, and returns the threa
     .map((l) => l.slice(4));
   assert.deepEqual(args.slice(0, 6), ["exec", "--json", "-C", repo, "-s", "workspace-write"]);
   // Commit folders only: hooks/ and config would let the agent run code outside the sandbox.
-  const w1 = path.join(main, "worktrees", "w1");
   assert.deepEqual(args.slice(6, 14), [
     "--add-dir",
     path.join(main, "objects"),
@@ -372,14 +365,51 @@ it("runAgent codex passes the sandbox, git dir and prompt, and returns the threa
   assert.equal(args[17], "---");
 });
 
-it("gitWriteDirs refuses a .git file that points outside the shared worktrees folder", () => {
-  const repo = path.join(root, "cxbad");
-  const main = path.join(root, "cxbadmain", ".git");
-  const fake = path.join(root, "elsewhere");
-  fs.mkdirSync(repo, { recursive: true });
-  fs.mkdirSync(path.join(main, "objects"), { recursive: true });
-  fs.mkdirSync(fake, { recursive: true });
-  fs.writeFileSync(path.join(fake, "commondir"), path.relative(fake, main));
-  fs.writeFileSync(path.join(repo, ".git"), `gitdir: ${fake}\n`);
-  assert.deepEqual(realAgents.gitWriteDirs(repo), []);
+it("gitWriteDirs refuses a .git file that points outside the trusted repo's worktrees", () => {
+  const { main, wt } = fakeWorktree("bad");
+  const fake = path.join(path.dirname(wt), "elsewhere");
+  fs.mkdirSync(fake);
+  fs.writeFileSync(path.join(fake, "gitdir"), path.join(wt, ".git"));
+  fs.writeFileSync(path.join(wt, ".git"), `gitdir: ${fake}\n`);
+  assert.deepEqual(realAgents.gitWriteDirs(wt, path.dirname(main)), []);
 });
+
+it("gitWriteDirs refuses a symlinked worktree dir and another worktree's dir", () => {
+  const { main, wt, own } = fakeWorktree("sym");
+  const repo = path.dirname(main);
+  // The worktree's own dir swapped for a link to hooks/.
+  const link = path.join(main, "worktrees", "w2");
+  fs.symlinkSync(path.join(main, "hooks"), link);
+  fs.writeFileSync(path.join(wt, ".git"), `gitdir: ${link}\n`);
+  assert.deepEqual(realAgents.gitWriteDirs(wt, repo), []);
+  // A sibling worktree whose gitdir does not point back at this checkout.
+  const other = path.join(main, "worktrees", "w3");
+  fs.mkdirSync(other);
+  fs.writeFileSync(path.join(other, "gitdir"), "/somewhere/else/.git");
+  fs.writeFileSync(path.join(wt, ".git"), `gitdir: ${other}\n`);
+  assert.deepEqual(realAgents.gitWriteDirs(wt, repo), []);
+  fs.writeFileSync(path.join(wt, ".git"), `gitdir: ${own}\n`);
+  assert.equal(realAgents.gitWriteDirs(wt, repo).length, 4);
+});
+
+it("gitWriteDirs skips a symlinked objects folder", () => {
+  const { main, wt } = fakeWorktree("objlink");
+  fs.rmSync(path.join(main, "objects"), { recursive: true });
+  fs.symlinkSync(path.join(main, "hooks"), path.join(main, "objects"));
+  const dirs = realAgents.gitWriteDirs(wt, path.dirname(main));
+  assert.ok(!dirs.some((d) => d.endsWith("objects") || d.endsWith("hooks")));
+});
+
+// Main repo <name>main/.git with a linked worktree <name>wt; paths are realpaths (tmpdir is a symlink on macOS).
+function fakeWorktree(name) {
+  const base = fs.realpathSync(root);
+  const main = path.join(base, `${name}main`, ".git");
+  const wt = path.join(base, `${name}wt`);
+  const own = path.join(main, "worktrees", "w1");
+  fs.mkdirSync(own, { recursive: true });
+  fs.mkdirSync(wt, { recursive: true });
+  for (const d of ["objects", "refs", "logs", "hooks"]) fs.mkdirSync(path.join(main, d));
+  fs.writeFileSync(path.join(own, "gitdir"), path.join(wt, ".git"));
+  fs.writeFileSync(path.join(wt, ".git"), `gitdir: ${own}\n`);
+  return { main, wt, own };
+}

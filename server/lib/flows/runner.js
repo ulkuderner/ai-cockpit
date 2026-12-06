@@ -102,6 +102,7 @@ function createRunner({ db, agents = require("./agents"), requireApproval = true
           model: step.model,
           prompt,
           cwd: run.cwd,
+          repo: run.repo,
           logPath,
           timeoutMs: step.zaman_asimi_dk * 60000,
         })

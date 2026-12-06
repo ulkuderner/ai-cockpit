@@ -14,11 +14,9 @@ const wrap = (fn) => (req, res) => {
     res.json(fn(req) ?? { ok: true });
   } catch (err) {
     const status = err.status || 500;
-    res
-      .status(status)
-      .json({
-        error: { code: status === 500 ? "EINTERNAL" : "EBADREQUEST", message: err.message },
-      });
+    res.status(status).json({
+      error: { code: status === 500 ? "EINTERNAL" : "EBADREQUEST", message: err.message },
+    });
   }
 };
 
@@ -41,5 +39,9 @@ router.delete(
   __sameOriginGuard,
   wrap((req) => registry.removeAccount(req.params.id))
 );
+
+router.get("/local", async (_req, res) => {
+  res.json(await require("../lib/local-models").discoverAll());
+});
 
 module.exports = router;

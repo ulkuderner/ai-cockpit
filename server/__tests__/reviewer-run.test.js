@@ -1,0 +1,209 @@
+/**
+ * @file Tests for the read-only review runners (Claude, Codex, Ollama) using injected fakes only.
+ * @author Caglar Ulkuderner
+ */
+
+const { test } = require("node:test");
+const assert = require("node:assert/strict");
+const fs = require("fs");
+const r = require("../lib/reviewer");
+
+const OK = '{"verdict":"temiz","summary":"","findings":[]}';
+
+test("review argv is read-only for both CLIs", () => {
+  const c = r.buildReviewArgv("claude", { prompt: "-x", cwd: "/w" });
+  assert.deepEqual(c.slice(c.indexOf("--tools"), c.indexOf("--tools") + 2), [
+    "--tools",
+    "Read,Grep,Glob",
+  ]);
+  assert.ok(c.includes("dontAsk") && c.includes("--strict-mcp-config"));
+  assert.deepEqual(c.slice(c.indexOf("--setting-sources"), c.indexOf("--setting-sources") + 2), [
+    "--setting-sources",
+    "",
+  ]);
+  assert.deepEqual(c.slice(-2), ["--", "-x"]);
+  const x = r.buildReviewArgv("codex", {
+    prompt: "p",
+    cwd: "/w",
+    schemaFile: "/t/s.json",
+    outFile: "/t/o.txt",
+  });
+  assert.deepEqual(x.slice(x.indexOf("-s"), x.indexOf("-s") + 2), ["-s", "read-only"]);
+  assert.deepEqual(x.slice(-2), ["--", "p"]);
+  for (const a of [c, x])
+    for (const bad of ["acceptEdits", "bypassPermissions", "workspace-write", "danger-full-access"])
+      assert.ok(!a.includes(bad));
+  assert.ok(
+    !c.some((a) => a.startsWith("--dangerously")) && !x.some((a) => a.startsWith("--dangerously"))
+  );
+});
+
+test("runReview(claude) reads result and cost from the json envelope and closes stdin", async () => {
+  let ended = false;
+  let seen;
+  const exec = (bin, args, opts, cb) => {
+    seen = { bin, opts };
+    cb(null, JSON.stringify({ result: OK, total_cost_usd: 0.03 }), "");
+    return { stdin: { end: () => (ended = true) } };
+  };
+  const out = await r.runReview({ reviewer: "claude", prompt: "p", cwd: "/w", exec });
+  assert.equal(out.costUsd, 0.03);
+  assert.equal(r.parseReview(out.text).ok, true);
+  assert.equal(ended, true);
+  assert.equal(seen.bin, "claude");
+  assert.equal(seen.opts.cwd, "/w");
+  assert.equal(seen.opts.maxBuffer, 16 * 1024 * 1024);
+});
+
+test("runReview maps timeouts to 504 and other exec errors to 502 without leaking the prompt", async () => {
+  const failing = (err) => (bin, args, opts, cb) => cb(err, "", "");
+  await assert.rejects(
+    r.runReview({
+      reviewer: "claude",
+      prompt: "SECRET-DIFF",
+      cwd: "/w",
+      exec: failing(Object.assign(new Error("t"), { killed: true, signal: "SIGTERM" })),
+    }),
+    (e) => e.status === 504
+  );
+  await assert.rejects(
+    r.runReview({
+      reviewer: "claude",
+      prompt: "SECRET-DIFF",
+      cwd: "/w",
+      exec: failing(new Error("boom SECRET-DIFF")),
+    }),
+    (e) => e.status === 502 && !e.message.includes("SECRET-DIFF")
+  );
+  await assert.rejects(
+    r.runReview({
+      reviewer: "claude",
+      prompt: "p",
+      cwd: "/w",
+      exec: (b, a, o, cb) => cb(null, "not json", ""),
+    }),
+    (e) => e.status === 502
+  );
+});
+
+test("runReview(codex) reads the -o file and removes its temp dir", async () => {
+  let dir;
+  const exec = (bin, args, opts, cb) => {
+    const outFile = args[args.indexOf("-o") + 1];
+    const schemaFile = args[args.indexOf("--output-schema") + 1];
+    dir = require("path").dirname(outFile);
+    assert.ok(fs.existsSync(schemaFile));
+    fs.writeFileSync(outFile, OK);
+    cb(null, "", "");
+  };
+  const out = await r.runReview({ reviewer: "codex", prompt: "p", cwd: "/w", exec });
+  assert.equal(out.text, OK);
+  assert.equal(out.costUsd, null);
+  assert.equal(fs.existsSync(dir), false);
+  const timeout = (b, args, o, cb) => {
+    dir = require("path").dirname(args[args.indexOf("-o") + 1]);
+    cb(Object.assign(new Error("t"), { killed: true }), "", "");
+  };
+  await assert.rejects(
+    r.runReview({ reviewer: "codex", prompt: "p", cwd: "/w", exec: timeout }),
+    (e) => e.status === 504
+  );
+  assert.equal(fs.existsSync(dir), false);
+});
+
+test("runReview(ollama) posts to loopback with redirect:error and reads message.content", async () => {
+  let call;
+  const fetchImpl = async (url, opts) => {
+    call = { url, opts };
+    return { ok: true, json: async () => ({ message: { content: OK } }) };
+  };
+  const out = await r.runReview({
+    reviewer: "ollama",
+    prompt: "p",
+    cwd: "/w",
+    model: "qwen3.6:8b",
+    fetchImpl,
+  });
+  assert.equal(out.text, OK);
+  assert.equal(call.url, "http://127.0.0.1:11434/api/chat");
+  assert.equal(call.opts.redirect, "error");
+  assert.ok(call.opts.signal);
+  const body = JSON.parse(call.opts.body);
+  assert.equal(body.stream, false);
+  assert.equal(body.model, "qwen3.6:8b");
+  await assert.rejects(
+    r.runReview({ reviewer: "ollama", prompt: "p", cwd: "/w", fetchImpl }),
+    (e) => e.status === 400
+  );
+  await assert.rejects(
+    r.runReview({ reviewer: "ollama", prompt: "p", cwd: "/w", model: "glm-5.3:cloud", fetchImpl }),
+    (e) => e.status === 409
+  );
+  await assert.rejects(
+    r.runReview({
+      reviewer: "ollama",
+      prompt: "p",
+      cwd: "/w",
+      model: "q",
+      fetchImpl: async () => {
+        throw new Error("ECONNREFUSED");
+      },
+    }),
+    (e) => e.status === 502
+  );
+  await assert.rejects(
+    r.runReview({
+      reviewer: "ollama",
+      prompt: "p",
+      cwd: "/w",
+      model: "q",
+      fetchImpl: async () => {
+        throw Object.assign(new Error("t"), { name: "TimeoutError" });
+      },
+    }),
+    (e) => e.status === 504
+  );
+});
+
+test("ollama: picks a qwen tag, 502 when none or unreachable, never a cloud tag", async () => {
+  const tags = (names) => async () => ({
+    ok: true,
+    json: async () => ({ models: names.map((name) => ({ name })) }),
+  });
+  assert.equal(
+    await r.ollamaModel({ fetchImpl: tags(["glm-5.3:cloud", "qwen3.6:latest"]) }),
+    "qwen3.6:latest"
+  );
+  await assert.rejects(
+    r.ollamaModel({ fetchImpl: tags(["glm-5.3:cloud"]) }),
+    (e) => e.status === 502
+  );
+  await assert.rejects(
+    r.ollamaModel({
+      fetchImpl: async () => {
+        throw new Error("ECONNREFUSED");
+      },
+    }),
+    (e) => e.status === 502
+  );
+  assert.equal(await r.ollamaModel({ configured: "qwen3.6:8b" }), "qwen3.6:8b");
+  assert.equal(
+    await r.ollamaModel({ fetchImpl: tags(["qwen3.6:cloud", "qwen3.6:8b"]) }),
+    "qwen3.6:8b"
+  );
+  assert.equal(await r.ollamaModel({ fetchImpl: tags(["qwen3-cloud", "qwen3:8b"]) }), "qwen3:8b");
+  await assert.rejects(
+    r.ollamaModel({ fetchImpl: tags(["qwen3.6:cloud"]) }),
+    (e) => e.status === 502
+  );
+  await assert.rejects(r.ollamaModel({ configured: "glm-5.3:cloud" }), (e) => e.status === 409);
+  let opts;
+  await r.ollamaModel({
+    fetchImpl: async (u, o) => (
+      (opts = o),
+      { ok: true, json: async () => ({ models: [{ name: "qwen3:8b" }] }) }
+    ),
+  });
+  assert.equal(opts.redirect, "error");
+  assert.ok(opts.signal);
+});

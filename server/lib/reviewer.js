@@ -4,6 +4,10 @@
  */
 
 const crypto = require("crypto");
+const fs = require("fs");
+const os = require("os");
+const path = require("path");
+const { execFile } = require("child_process");
 
 const SEVERITIES = ["yuksek", "orta", "dusuk"];
 const TYPES = ["hata", "guvenlik", "test", "talimat", "stil"];
@@ -250,7 +254,181 @@ function pickReviewer({ label, preferred, cliAvailable = {}, ollamaAvailable }) 
   throw fail(502, "Kullanılabilir inceleyici yok");
 }
 
+const OLLAMA = "http://127.0.0.1:11434";
+const failWith = (status, message) => Object.assign(new Error(message), { status });
+const isCloudTag = (name) => /(:|-)cloud$/i.test(String(name));
+
+function buildReviewArgv(reviewer, { prompt, cwd, model, schemaFile, outFile }) {
+  if (reviewer === "claude") {
+    return [
+      "-p",
+      "--no-session-persistence",
+      "--tools",
+      "Read,Grep,Glob",
+      "--permission-mode",
+      "dontAsk",
+      "--strict-mcp-config",
+      "--mcp-config",
+      '{"mcpServers":{}}',
+      "--setting-sources",
+      "",
+      "--output-format",
+      "json",
+      "--json-schema",
+      JSON.stringify(REVIEW_SCHEMA),
+      ...(model ? ["--model", model] : []),
+      "--",
+      prompt,
+    ];
+  }
+  if (reviewer === "codex") {
+    return [
+      "exec",
+      "--ephemeral",
+      "--json",
+      "-s",
+      "read-only",
+      "-C",
+      cwd,
+      "--output-schema",
+      schemaFile,
+      "-o",
+      outFile,
+      ...(model ? ["-m", model] : []),
+      "--",
+      prompt,
+    ];
+  }
+  throw failWith(400, "Bilinmeyen inceleyici");
+}
+
+/** Run a CLI with stdin closed (codex waits on it); timeouts map to 504, other failures to 502. */
+function execCli(exec, bin, argv, { cwd, timeoutMs }) {
+  return new Promise((resolve, reject) => {
+    const child = exec(
+      bin,
+      argv,
+      { cwd, timeout: timeoutMs, maxBuffer: 16 * 1024 * 1024, env: process.env },
+      (err, stdout) => {
+        if (!err) return resolve(String(stdout));
+        if (err.killed || err.code === "ETIMEDOUT")
+          return reject(failWith(504, "İnceleme zaman aşımına uğradı"));
+        reject(failWith(502, `İnceleme çalıştırılamadı (${bin})`));
+      }
+    );
+    child?.stdin?.end();
+  });
+}
+
+async function runReview({
+  reviewer,
+  prompt,
+  cwd,
+  model,
+  timeoutMs = 300000,
+  exec = execFile,
+  fetchImpl = fetch,
+}) {
+  if (reviewer === "claude") {
+    const out = await execCli(exec, "claude", buildReviewArgv("claude", { prompt, cwd, model }), {
+      cwd,
+      timeoutMs,
+    });
+    let env;
+    try {
+      env = JSON.parse(out);
+    } catch {
+      throw failWith(502, "İnceleme çıktısı okunamadı");
+    }
+    return {
+      text: typeof env?.result === "string" ? env.result : "",
+      costUsd: typeof env?.total_cost_usd === "number" ? env.total_cost_usd : null,
+    };
+  }
+  if (reviewer === "codex") {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "ai-cockpit-review-"));
+    try {
+      const schemaFile = path.join(dir, "schema.json");
+      const outFile = path.join(dir, "out.txt");
+      fs.writeFileSync(schemaFile, JSON.stringify(REVIEW_SCHEMA));
+      await execCli(
+        exec,
+        "codex",
+        buildReviewArgv("codex", { prompt, cwd, model, schemaFile, outFile }),
+        { cwd, timeoutMs }
+      );
+      let text;
+      try {
+        text = fs.readFileSync(outFile, "utf8");
+      } catch {
+        throw failWith(502, "İnceleme çıktısı okunamadı");
+      }
+      return { text, costUsd: null };
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  }
+  if (reviewer === "ollama") {
+    if (!model) throw failWith(400, "Ollama için model verilmeli");
+    if (isCloudTag(model)) throw failWith(409, "Bulut Ollama modeli yerel sayılmaz");
+    let res;
+    try {
+      res = await fetchImpl(`${OLLAMA}/api/chat`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          model,
+          stream: false,
+          format: REVIEW_SCHEMA,
+          messages: [{ role: "user", content: prompt }],
+        }),
+        redirect: "error",
+        signal: AbortSignal.timeout(timeoutMs),
+      });
+    } catch (e) {
+      if (e?.name === "TimeoutError" || e?.name === "AbortError")
+        throw failWith(504, "İnceleme zaman aşımına uğradı");
+      throw failWith(502, "Ollama'ya ulaşılamadı");
+    }
+    if (!res.ok) throw failWith(502, "Ollama hata döndürdü");
+    const data = await res.json().catch(() => null);
+    return {
+      text: typeof data?.message?.content === "string" ? data.message.content : "",
+      costUsd: null,
+    };
+  }
+  throw failWith(400, "Bilinmeyen inceleyici");
+}
+
+async function ollamaModel({ configured, fetchImpl = fetch } = {}) {
+  if (configured) {
+    if (isCloudTag(configured)) throw failWith(409, "Bulut Ollama modeli yerel sayılmaz");
+    return configured;
+  }
+  let names;
+  try {
+    const res = await fetchImpl(`${OLLAMA}/api/tags`, {
+      redirect: "error",
+      signal: AbortSignal.timeout(5000),
+    });
+    if (!res.ok) throw new Error("bad status");
+    names = ((await res.json()).models || []).map((m) => String(m.name));
+  } catch {
+    throw failWith(502, "Ollama'ya ulaşılamadı");
+  }
+  const hit = names.find((n) => /^qwen/i.test(n) && !isCloudTag(n));
+  if (!hit)
+    throw failWith(
+      502,
+      "Ollama'da Qwen modeli yok; `ollama pull` ile indir ya da cfg.reviewModel ayarla"
+    );
+  return hit;
+}
+
 module.exports = {
+  buildReviewArgv,
+  runReview,
+  ollamaModel,
   buildReviewPrompt,
   pickReviewer,
   REVIEW_SCHEMA,

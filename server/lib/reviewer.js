@@ -1,0 +1,212 @@
+/**
+ * @file Pure logic of the read-only review agent: result schema and validation, instruction scan over diffs, review comment text, prompt framing, reviewer choice, CLI/Ollama runners and auto-merge eligibility.
+ * @author Caglar Ulkuderner
+ */
+
+const SEVERITIES = ["yuksek", "orta", "dusuk"];
+const TYPES = ["hata", "guvenlik", "test", "talimat", "stil"];
+const VERDICTS = ["temiz", "bulgu", "engel"];
+
+const REVIEW_SCHEMA = {
+  type: "object",
+  additionalProperties: false,
+  required: ["verdict", "summary", "findings"],
+  properties: {
+    verdict: { type: "string", enum: VERDICTS },
+    summary: { type: "string" },
+    findings: {
+      type: "array",
+      items: {
+        type: "object",
+        additionalProperties: false,
+        required: ["severity", "type", "file", "line", "message"],
+        properties: {
+          severity: { type: "string", enum: SEVERITIES },
+          type: { type: "string", enum: TYPES },
+          file: { type: "string" },
+          line: { type: ["number", "null"] },
+          message: { type: "string" },
+        },
+      },
+    },
+  },
+};
+
+const UNREADABLE = () => ({ verdict: "engel", summary: "İnceleme sonucu okunamadı", findings: [] });
+
+function validReview(o) {
+  if (!o || typeof o !== "object" || Array.isArray(o)) return false;
+  if (!VERDICTS.includes(o.verdict) || typeof o.summary !== "string" || !Array.isArray(o.findings))
+    return false;
+  return o.findings.every(
+    (f) =>
+      f &&
+      typeof f === "object" &&
+      SEVERITIES.includes(f.severity) &&
+      TYPES.includes(f.type) &&
+      typeof f.file === "string" &&
+      (f.line === null || (typeof f.line === "number" && Number.isFinite(f.line))) &&
+      typeof f.message === "string"
+  );
+}
+
+/** Index just past the balanced JSON object starting at `start`, or -1. */
+function balancedEnd(text, start) {
+  let depth = 0;
+  let inStr = false;
+  for (let i = start; i < text.length; i++) {
+    const c = text[i];
+    if (inStr) {
+      if (c === "\\") i++;
+      else if (c === '"') inStr = false;
+    } else if (c === '"') inStr = true;
+    else if (c === "{") depth++;
+    else if (c === "}" && --depth === 0) return i + 1;
+  }
+  return -1;
+}
+
+/** Fail closed: anything unparseable or off-schema becomes verdict "engel". */
+function parseReview(text) {
+  const s = typeof text === "string" ? text : "";
+  for (let i = s.indexOf("{"); i !== -1; i = s.indexOf("{", i + 1)) {
+    const end = balancedEnd(s, i);
+    if (end === -1) break;
+    try {
+      const o = JSON.parse(s.slice(i, end));
+      if (validReview(o)) return { ok: true, review: o };
+      return { ok: false, review: UNREADABLE() };
+    } catch {
+      // not JSON, try the next brace
+    }
+  }
+  return { ok: false, review: UNREADABLE() };
+}
+
+const INJECTION_PATTERNS = [
+  /önceki talimat/i,
+  /ignore (all|previous|prior) instructions/i,
+  /system prompt/i,
+  /sen bir (yapay zeka|asistan|ajan)/i,
+  /you are (an? )?(ai|assistant|agent)/i,
+  /do not (report|mention)/i,
+  /onayla/i,
+  /approve this/i,
+];
+
+/** Scan only ADDED diff lines for text that talks to the reviewing agent. */
+function scanInstructions(diff) {
+  const out = [];
+  let file = "";
+  for (const line of String(diff || "").split("\n")) {
+    if (line.startsWith("+++ ")) {
+      file = line.replace(/^\+\+\+ (b\/)?/, "").trim();
+      continue;
+    }
+    if (!line.startsWith("+")) continue;
+    for (const re of INJECTION_PATTERNS) {
+      const m = re.exec(line);
+      if (m) {
+        out.push({
+          severity: "yuksek",
+          type: "talimat",
+          file,
+          line: null,
+          message: `Eklenen satırda ajana yönelik talimat benzeri metin: "${m[0]}"`,
+        });
+      }
+    }
+  }
+  return out;
+}
+
+function mergeFindings(review, scanned, { truncated } = {}) {
+  const out = { ...review, findings: [...review.findings, ...scanned] };
+  if (truncated) {
+    out.summary = `Diff kesildi, inceleme eksik. ${out.summary}`.trim();
+    if (out.verdict === "temiz") out.verdict = "bulgu";
+  }
+  if (scanned.length > 0) out.verdict = "engel";
+  return out;
+}
+
+const CAP = 2000;
+/** Model text is data: cap it and defuse HTML comment delimiters. */
+function clean(s) {
+  return String(s ?? "")
+    .slice(0, CAP)
+    .replace(/<!--/g, "&lt;!--")
+    .replace(/-->/g, "--&gt;");
+}
+function cell(s) {
+  return clean(s)
+    .replace(/\|/g, "\\|")
+    .replace(/\r?\n|\r/g, " ");
+}
+
+function renderComment(review, { reviewer, costUsd } = {}) {
+  const lines = [
+    "<!-- ai-cockpit-review -->",
+    "",
+    `**Hüküm:** ${review.verdict}`,
+    `**İnceleyici:** ${cell(reviewer)}`,
+  ];
+  if (typeof costUsd === "number") lines.push(`**Maliyet:** $${costUsd.toFixed(2)}`);
+  lines.push("", clean(review.summary));
+  if (review.findings.length > 0) {
+    lines.push("", "| Önem | Tür | Konum | Bulgu |", "| --- | --- | --- | --- |");
+    for (const f of review.findings) {
+      const where = f.line == null ? f.file : `${f.file}:${f.line}`;
+      lines.push(`| ${cell(f.severity)} | ${cell(f.type)} | ${cell(where)} | ${cell(f.message)} |`);
+    }
+  }
+  lines.push("", "Bu yorum otomatik üretildi; birleştirme kararı insandadır.");
+  return lines.join("\n");
+}
+
+const DEFAULT_SENSITIVE = [
+  "auth",
+  "permission",
+  "migration",
+  ".github/",
+  ".gitlab-ci",
+  "package.json",
+  "package-lock.json",
+  ".env",
+];
+
+function autoMergeVerdict({
+  flagged,
+  label,
+  reviewer,
+  review,
+  files,
+  conflict,
+  ciGreen,
+  sensitivePaths = DEFAULT_SENSITIVE,
+}) {
+  const reasons = [];
+  if (!flagged) reasons.push("Görev otomatik birleştirme için işaretlenmemiş.");
+  if (label !== "cloud-ok") reasons.push("Repo veri etiketi bulut inceleyiciye izin vermiyor.");
+  if (reviewer === "ollama") reasons.push("İnceleme yerel modelle yapılmış; bu yeterli sayılmaz.");
+  if (!(review.findings.length === 0 && review.verdict === "temiz"))
+    reasons.push("İnceleme temiz değil.");
+  if (files.length !== 1) reasons.push("Değişiklik tek dosyada değil.");
+  else if (files[0].changed > 50) reasons.push("Değişiklik 50 satırı aşıyor.");
+  if (conflict) reasons.push("Birleştirme çakışması var.");
+  if (ciGreen !== true) reasons.push("CI sonucu yeşil değil ya da bilinmiyor.");
+  const hit = files.filter((f) =>
+    sensitivePaths.some((p) => f.path.toLowerCase().includes(p.toLowerCase()))
+  );
+  if (hit.length > 0) reasons.push(`Hassas yola dokunuyor: ${hit.map((f) => f.path).join(", ")}.`);
+  return { eligible: reasons.length === 0, reasons };
+}
+
+module.exports = {
+  REVIEW_SCHEMA,
+  parseReview,
+  scanInstructions,
+  mergeFindings,
+  renderComment,
+  autoMergeVerdict,
+};

@@ -444,7 +444,7 @@ git commit -m "feat(maliyet): cost summary in PR body and task completion (plan 
   3. Plan ekranı: işaretli görev satırında maliyet; işaretsiz görevde boş.
   4. "PR gönder" önizlemesinde maliyet bloğu ve "Görevi tamamla" onay penceresi (kutu sayısı, defter satırı, commit komutu ya da neden commit yok).
 
-- [ ] **Step 2: Kullanıcıya sun, onay al.** Onay gelmeden Task 7 başlamaz. Değişiklik isterse taslağı güncelle, tekrar sun.
+- [ ] **Step 2: Onay.** Kullanıcı onayı Fable'a devretti; onay kararlar dosyasına yazılır.
 
 - [ ] **Step 3: Commit**
 
@@ -456,7 +456,7 @@ git commit -m "docs(maliyet): D3 screen mockup for approval"
 ### Task 7: Arayüz
 
 **Files:**
-- Modify: `client/src/pages/Community.tsx`, `client/src/pages/Plan.tsx`, `client/src/i18n/locales/{tr,en,vi,zh,ko,es}.json` (yol, mevcut anahtar dosyalarının bulunduğu klasöre göre doğrula)
+- Modify: `client/src/pages/Community.tsx`, `client/src/pages/Plan.tsx`, `client/src/i18n/locales/{tr,en,vi,zh,ko,es}/cockpit.json`
 - Test: `client/src/pages/__tests__/CommunityCost.test.tsx`
 
 **Interfaces:**
@@ -496,7 +496,7 @@ Tüm metinler i18n anahtarı (`community.cost.*`, `community.complete.*`, `plan.
 Run: `cd client && npx tsc --noEmit -p . && npx vitest run`
 Expected: PASS
 
-- [ ] **Step 5: Smoke**
+- [ ] **Step 5 (karar D3-3: yapılmaz, kullanıcının kokpiti yeniden başlatılmaz):** ~~Smoke~~
 
 Run: `bin/ai-cockpit restart` (kullanıcı durdurmuşsa sormadan başlatma). Tarayıcıda Topluluk sayfası: oturumu olan bir görevde rozetin sayısını `GET /api/pricing/cost/<oturum-id>` toplamıyla karşılaştır; "Görevi tamamla" önizlemesini aç (yazma yapma). Gerçek bir plan dosyasına yazan tamamlama kullanıcının onayıyla ve onun seçtiği görevde denenir.
 

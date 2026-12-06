@@ -115,12 +115,12 @@ test("stale task: owner and leader", () => {
   assert.deepEqual(r.ruleStaleTask([task({ stale: false })]), []);
   const [s] = r.ruleStaleTask([task({ stale: true, lastActivityAt: "2026-12-06T08:00:00Z" })]);
   assert.deepEqual(s.audience, ["owner", "leader"]);
-  assert.equal(s.titleKey, "suggestions:staleTask");
+  assert.equal(s.titleKey, "suggestions.staleTask");
 });
 ```
 
 - [ ] **Step 2: Run** `node --test server/__tests__/suggestion-rules.test.js`. Expected: FAIL (modül yok).
-- [ ] **Step 3: Implement** yukarıdaki sabitler, `ruleFixRounds`, `ruleStaleTask` `server/lib/suggestions/rules.js` içinde; `titleKey` değerleri `suggestions:fixRounds`, `suggestions:staleTask`.
+- [ ] **Step 3: Implement** yukarıdaki sabitler, `ruleFixRounds`, `ruleStaleTask` `server/lib/suggestions/rules.js` içinde; `titleKey` değerleri `suggestions.fixRounds`, `suggestions.staleTask` (`cockpit` ad alanında, karar D5-9).
 - [ ] **Step 4: Run** aynı test. Expected: PASS.
 - [ ] **Step 5: Commit**
 
@@ -157,7 +157,7 @@ Kural 3: `active && kind === "subscription" && five_hour.used_percent >= t.fiveH
   - 5 saatlik 84 -> `[]`, 85 -> kart (aday: aynı sağlayıcıdan `api` hesabı, `ownerIsMe` false olsa da).
   - Aday yalnız `{kind:"subscription", ownerIsMe:false}` -> `[]`; aday `{kind:"subscription", ownerIsMe:true, active:false}` -> kart, `params.to` onun kimliği; farklı sağlayıcının hesabı aday sayılmaz; `five_hour: null` -> `[]`.
 - [ ] **Step 2: Run** `node --test server/__tests__/suggestion-rules.test.js`. Expected: FAIL (fonksiyonlar yok).
-- [ ] **Step 3: Implement** `ruleWeeklyLocal` ve `ruleFiveHourSwitch` `rules.js` içinde; `titleKey`: `suggestions:weeklyLocal`, `suggestions:fiveHourSwitch`. Küçük görev denetimi için dosya içi yardımcı `isSmall(task, t)`.
+- [ ] **Step 3: Implement** `ruleWeeklyLocal` ve `ruleFiveHourSwitch` `rules.js` içinde; `titleKey`: `suggestions.weeklyLocal`, `suggestions.fiveHourSwitch`. Küçük görev denetimi için dosya içi yardımcı `isSmall(task, t)`.
 - [ ] **Step 4: Run** aynı test. Expected: PASS.
 - [ ] **Step 5: Commit**
 
@@ -184,7 +184,7 @@ Kural: bulgular (`owner`, `kind`) çiftine göre gruplanır; `owner` null olanla
 
 - [ ] **Step 1: Write the failing test.** Aynı `owner`+`kind` 2 bulgu -> `[]`, 3 -> 1 kart `params.count === 3`; 2 bulgu "null-check" + 2 bulgu "naming" (sahip aynı) -> `[]`; `owner: null` üç kez -> `[]`; boş dizi -> `[]`; 4 bulgu -> `signature === "4"`.
 - [ ] **Step 2: Run** `node --test server/__tests__/suggestion-rules.test.js`. Expected: FAIL.
-- [ ] **Step 3: Implement** `ruleRepeatFinding`; `titleKey: "suggestions:repeatFinding"`.
+- [ ] **Step 3: Implement** `ruleRepeatFinding`; `titleKey: "suggestions.repeatFinding"`.
 - [ ] **Step 4: Run** aynı test. Expected: PASS.
 - [ ] **Step 5: Commit**
 
@@ -261,15 +261,15 @@ git commit -m "feat(oneri): girdi toplama, /api/suggestions ve sahipsiz görev b
 ### Task 7: Ekran taslağı ve onay (kod yok)
 
 **Files:**
-- Create: `design/mockups/d5-oneriler.html` (tek dosya, statik; mevcut kokpit görsel diliyle: aynı CSS değişkenleri, Community sayfasıyla aynı kart gölgesi/ikon seti)
+- Create: `docs/superpowers/specs/2026-12-06-d5-oneriler-taslak.html` (karar D5-9; tek dosya, statik; mevcut kokpit görsel diliyle: aynı CSS değişkenleri, Community sayfasıyla aynı kart gölgesi/ikon seti)
 
 - [ ] **Step 1:** İki ekranı çiz: (a) Community sayfasının üstünde en çok 3 kartlık şerit, "ve N öneri daha" bağlantısıyla; (b) "Öneriler" sayfası: etkin kartlar ve altında "Geçmiş" (yoksayılanlar, tarih). Her kartın beş kural için metni, tek eylemi "Gördüm" (kapatır; uygulama düğmesi yok), sağ üstte kural etiketi.
-- [ ] **Step 2:** Taslağı Browser panelinde göster; kullanıcıya şu kararları sor: placement (şerit + sayfa mı, yalnız sayfa mı), kenar çubuğunda sayı rozeti isteniyor mu, kural 4 kartı yalnız sahibine mi yoksa lidere de mi, MODEL_LADDER değerleri.
-- [ ] **Step 3:** Onay gelmeden Task 8'e geçme. Onay notunu bu dosyanın sonuna "Onaylanan taslak" başlığıyla ekle.
+- [ ] **Step 2:** Kararlar verildi (D5-1, D5-3, D5-4): şerit + sayfa, rozet yok, kural 4 yalnız sahibine, kademe haiku/sonnet/opus.
+- [ ] **Step 3:** Onay Fable'da (kullanıcı vekili); kararlar dosyasına yazılır.
 - [ ] **Step 4: Commit**
 
 ```bash
-git add design/mockups/d5-oneriler.html docs/superpowers/plans/2026-12-06-d5-oneri-motoru.md
+git add docs/superpowers/specs/2026-12-06-d5-oneriler-taslak.html
 git commit -m "docs(oneri): öneri kartı ekran taslağı"
 ```
 
@@ -284,7 +284,7 @@ git commit -m "docs(oneri): öneri kartı ekran taslağı"
 - Modify: `client/src/App.tsx` (`<Route path="suggestions" element={<Suggestions />} />`, `community` yolunun yanına)
 - Modify: `client/src/components/Sidebar.tsx` (satır ~116 civarı `{ to: "/suggestions", icon: Lightbulb, key: "nav:suggestions" }`)
 - Modify: `client/src/lib/api.ts` (`getSuggestions()`, `dismissSuggestion(id, signature)`), `client/src/lib/types.ts` (`Suggestion`)
-- Modify: `client/src/i18n/locales/*/` (yeni `suggestions` ad alanı; `tr` asıl, diğerleri İngilizce) ve `nav` anahtarı
+- Modify: `client/src/i18n/locales/*/cockpit.json` (`suggestions.*`, karar D5-9; `tr` asıl, diğerleri İngilizce) ve `nav.json` anahtarı
 - Test: `client/src/pages/__tests__/Suggestions.test.tsx`, `client/src/components/__tests__/SuggestionCard.test.tsx`
 
 **Interfaces:**
@@ -293,7 +293,7 @@ git commit -m "docs(oneri): öneri kartı ekran taslağı"
 
 - [ ] **Step 1: Write the failing test.** `Suggestions.test.tsx`: mock `getSuggestions` iki kart + bir geçmiş satırı döndürür; iki kart başlığı ve "Geçmiş" bölümü görünür; "Gördüm" tıklanınca `dismissSuggestion(id, signature)` çağrılır ve kart listeden kalkar; boş listede boş durum metni. `SuggestionCard.test.tsx`: `stale-task` kartında "lidere bildirildi" notu var, `fix-rounds` kartında yok; uygulama (kabul/uygula) düğmesi hiçbir kartta yok (`queryByRole("button", {name: /uygula|apply/i})` null).
 - [ ] **Step 2: Run** `cd client && npx vitest run src/pages/__tests__/Suggestions.test.tsx src/components/__tests__/SuggestionCard.test.tsx`. Expected: FAIL.
-- [ ] **Step 3: Implement** bileşenleri, rotayı, kenar çubuğu girdisini, api fonksiyonlarını, i18n anahtarlarını (beş kuralın `titleKey`'leri: `suggestions:fixRounds`, `weeklyLocal`, `fiveHourSwitch`, `repeatFinding`, `staleTask`) ve Community şeridini. Mevcut `Community.test.tsx` anlık görüntüsü değişirse güncelle ve farkı gözden geçir.
+- [ ] **Step 3: Implement** bileşenleri, rotayı, kenar çubuğu girdisini, api fonksiyonlarını, i18n anahtarlarını (beş kuralın `titleKey`'leri: `suggestions.fixRounds`, `weeklyLocal`, `fiveHourSwitch`, `repeatFinding`, `staleTask`) ve Community şeridini. Mevcut `Community.test.tsx` anlık görüntüsü değişirse güncelle ve farkı gözden geçir.
 - [ ] **Step 4: Run** `cd client && npx tsc --noEmit -p . && npx vitest run`. Expected: PASS (i18n anahtar eşitliği testi dahil).
 - [ ] **Step 5: Commit**
 
@@ -309,7 +309,7 @@ git commit -m "feat(oneri): öneri kartları sayfası ve Community şeridi"
 - Spec kapsamı: beş kural Task 2-4, yoksayılabilir kart ve "uygulanmaz" Task 5-8, "lidere bildir" yerel düzeyde Task 6 (merkez M2).
 - Tür tutarlılığı: `TaskFacts`, `AccountFacts`, `Finding`, `Suggestion` tek yerde (Task 2-4) tanımlı, Task 6 aynı adları kullanır.
 
-## Kullanıcının karar vermesi gerekenler
+## Kullanıcının karar vermesi gerekenler (hepsi karara bağlandı: `docs/superpowers/decisions/2026-12-06-d2-d5-fable-kararlari.md`)
 
 1. `MODEL_LADDER` kademesi ve kural 1'in model bilinmediğinde genel kart çıkarması (benim kararım).
 2. Yoksayma kalıcılığı: sunucu dosyası, imza değişince yeniden çıkar (benim kararım); yerleşim: Community şeridi + ayrı sayfa (benim kararım, Task 7'de onay).

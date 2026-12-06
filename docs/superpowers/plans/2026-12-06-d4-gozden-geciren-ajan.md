@@ -447,7 +447,7 @@ Taslak, bugünkü Topluluk sayfasının görsel dilinde (koyu tema, mevcut kart 
 6. Ayarlar: yalnız Ollama model adı (`:cloud` etiketi seçilemez). Veri etiketi D2'nin arayüzünden değişir; burada salt okunur rozet.
 
 - [ ] **Step 1: Write the mockup** (statik HTML, gerçek örnek bulgularla, `tr` metinlerle)
-- [ ] **Step 2: Kullanıcıya sun, onay al.** Onay gelmeden Task 7 başlamaz. Değişiklik isterse taslağı güncelle, tekrar sun.
+- [ ] **Step 2: Onay.** Kullanıcı onayı Fable'a devretti; onay kararlar dosyasına yazılır.
 - [ ] **Step 3: Commit**
 
 ```bash
@@ -458,7 +458,7 @@ git commit -m "docs(design): D4 reviewer agent mockup"
 ### Task 7: Arayüz
 
 **Files:**
-- Modify: `client/src/pages/Community.tsx`, `client/src/locales/*` (tr, en, vi, zh, ko, es), gerekirse `client/src/lib/api` içindeki topluluk istemcisi (Community.tsx'in kullandığı dosya)
+- Modify: `client/src/pages/Community.tsx`, `client/src/i18n/locales/{tr,en,vi,zh,ko,es}/cockpit.json`, `client/src/lib/cockpit.ts`
 - Test: `client/src/pages/__tests__/Community.review.test.tsx`
 
 **Interfaces:**
@@ -509,7 +509,7 @@ git commit -m "feat(community): reviewer agent panel with human approval gate"
 - Spec kapsamı: salt okur inceleme (Task 3), varsayılan abonelikli CLI + yedek Qwen (Task 2-3), yapılandırılmış yorum ve PR'a yazma (Task 1, 4), insan kapısı (Task 4, 7), "talimat" bulgusu (Task 1), veri etiketi (Task 2, 4, 5), otomatik birleştirme kuralları ve görev başına işaret (Task 1, 4; çalıştıran kod kapsam dışı).
 - Tür tutarlılığı: `ReviewRecord.review` Task 1 şemasıdır; `reviewer` değerleri `claude|codex|ollama` her yerde aynı.
 
-## Açık maddeler (kullanıcı kararı veya doğrulanmamış)
+## Açık maddeler (hepsi karara bağlandı: `docs/superpowers/decisions/2026-12-06-d2-d5-fable-kararlari.md`; 5: inceleme isteğe bağlı, 6: çalıştıran kod M4'ü bekler)
 
 1. `--setting-sources ""` ile eklenti araçları gitti (temp dizinde doğrulandı); `--bare` oturum açmadığı için `api_error` verdi. Kalan açık: bu bayrağın sürümler arası kararlılığı; kirli-ağaç denetimi bu yüzden yine de var.
 2. Codex'te `-s read-only` ağ erişimini kapalı tutuyor mu (varsayılan `networkAccess: false`, kaynaktan okundu, çalıştırılarak doğrulanmadı).

@@ -16,7 +16,7 @@
 - Commit mesajlarında Claude/AI imzası, `Co-Authored-By` satırı yok.
 - Yeni bağımlılık yok. Dış komutlar yalnız `execFile` ile argüman dizisiyle (kabuk yok). Yollar `path.join`, ev dizini `os.homedir()`; kokpit verisi `process.env.AI_COCKPIT_HOME || ~/.ai-cockpit` (community.js ve plan.js ile aynı desen).
 - Abonelik OAuth belirteci hiçbir geçitten geçmez (karar 4): abonelik hesapları ccr config'ine, havuza ve `models.json` içindeki herhangi bir anahtar alanına giremez. Bu kural sunucuda zorlanır, arayüz yalnız yansıtır.
-- API anahtarı değeri kokpitin hiçbir dosyasında tutulmaz: kayıt yalnız ortam değişkeni adını (`key_env`) saklar. Değer yalnız ccr config'i yazılırken okunur, istemciye, günlüğe ve hata mesajına hiçbir zaman dönmez (`***`).
+- API anahtarı değeri kokpitin hiçbir dosyasında tutulmaz: kayıt yalnız ortam değişkeni adını (`key_env`) saklar. Değer hiç okunmaz: ccr config'ine yalnız ortam değişkeni başvurusu (`$AD`) yazılır (karar D2-7, `docs/superpowers/decisions/2026-12-06-d2-d5-fable-kararlari.md`).
 - İstek içeriği (gövde) ccr kayıtlarında makinede kalır; kokpit yalnız özet alanlarını (sağlayıcı, model, token, maliyet, durum, süre) okur ve döndürür (karar 14).
 - Dışarıya yazan veya makineyi değiştiren her işlem (`npm install -g`, ccr config dosyası yazma) önce önizlenir, kullanıcı onaylayınca çalışır; mevcut `prPreview`/`openPr` deseni.
 - Arayüz metinleri i18n anahtarı; `tr` asıl dil, `en` İngilizce, `vi/zh/ko/es` İngilizce metinle (anahtar eşitliği testi var). Düz metin yok.
@@ -267,11 +267,11 @@ git commit -m "feat(models): per-repo data label enforced in agent choice"
   - `installPreview() -> { command: ["npm","install","-g","@musistudio/claude-code-router"], installed: boolean, version: string|null }`: kurulu mu `PATH` taranarak, sürüm kurulu paketin `package.json` dosyasından okunur. **`ccr` komutu hiç çalıştırılmaz**: bu geliştirme sırasında `ccr version` çağrısının `~/.claude-code-router/config.sqlite` oluşturduğu görüldü.
   - `installRun() -> Promise<{ ok: boolean, output: string }>`: yalnız rota `{ confirm: true }` alırsa; `execFile("npm", ["install","-g","@musistudio/claude-code-router"])`.
   - `status() -> Promise<{ installed, version, gateway: { host: "127.0.0.1", port: 3456, up: boolean }, hasSqlite: boolean, dir }>`: ağ geçidi 3456'ya TCP bağlantı denemesiyle (1 saniye), HTTP sağlık ucu doğrulanmadığı için TCP.
-  - `buildConfig({ accounts, local, label, env = process.env }) -> { config: object, redacted: object, skipped: { id, reason }[] }`: `HOST: "127.0.0.1"`, `PORT: 3456`, `APIKEY: ""`; `Providers`: her `api_key` hesabı için `{ name, api_base_url, api_key: env[key_env], models: [], type: "openai_chat_completions" }` (anahtar ortamda yoksa atlanır, `skipped`'e `"key_env tanımsız"` yazılır); Ollama keşfedildiyse `{ name: "ollama", api_base_url: "http://127.0.0.1:11434/v1", api_key: "ollama", models: [...ad], type: "openai_chat_completions" }`, LM Studio için `name: "lmstudio"`, `http://127.0.0.1:1234/v1`; `Router: { default: "ollama/<ilk model>" }` yerel model varsa. `redacted` aynı yapıda `api_key: "***"`. `label === "local-only"` iken `routeAllowed` yüzünden bulut sağlayıcıları (`api_key` hesapları) `skipped`'e `"yalnız yerel etiket"` ile gider. Abonelik hesabı her durumda `skipped`'e `"abonelik belirteci geçitten geçmez"` ile gider ve config'e girmez.
+  - `buildConfig({ accounts, local, label, env = process.env }) -> { config: object, redacted: object, skipped: { id, reason }[] }`: `HOST: "127.0.0.1"`, `PORT: 3456`, `APIKEY: ""`; `Providers`: her `api_key` hesabı için `{ name, api_base_url, api_key: "$" + key_env, models: [], type: "openai_chat_completions" }` (değer okunmaz, karar D2-7; değişken ortamda tanımsızsa hesap yine yazılır ve `skipped`'e değil `warnings`'e `"key_env tanımsız"` düşer); Ollama keşfedildiyse `{ name: "ollama", api_base_url: "http://127.0.0.1:11434/v1", api_key: "ollama", models: [...ad], type: "openai_chat_completions" }`, LM Studio için `name: "lmstudio"`, `http://127.0.0.1:1234/v1`; `Router` yazılmaz (karar D2-5: 3.x'te `Router.default` yok). `redacted` `config` ile aynıdır (içinde değer yok); alan geriye dönük ad olarak kalır. Ollama `:cloud`/`-cloud` etiketli modeller yerel sağlayıcının `models` listesine girmez (karar D2-9). `label === "local-only"` iken `routeAllowed` yüzünden bulut sağlayıcıları (`api_key` hesapları) `skipped`'e `"yalnız yerel etiket"` ile gider. Abonelik hesabı her durumda `skipped`'e `"abonelik belirteci geçitten geçmez"` ile gider ve config'e girmez.
   - `writeConfig(built) -> { written: boolean, reason?: "sqlite-exists", path: string }`: `config.sqlite` varsa yazmaz (`reason: "sqlite-exists"`); yoksa `config.json` dosyasını `0600` kipiyle geçici dosya + `renameSync` ile yazar.
   - Rotalar: `GET /api/ccr/status`, `GET /api/ccr/install/preview`, `POST /api/ccr/install` (`{confirm:true}`), `POST /api/ccr/config/preview` (`{ cwd }` etiket için; `redacted` + `skipped` + `writable: !hasSqlite` döner), `POST /api/ccr/config` (`{ confirm:true, cwd }`; yalnız `writable` ise yazar).
 
-- [ ] **Step 0: ccr `Providers[].credentials` ve `Router.default` alanlarının güncel biçimini doğrula** (context7 `/musistudio/claude-code-router`, `packages/core/src/config/config.ts` `parseProviderCredentials`). Doğrulanamazsa `Router` ve havuz için `credentials` yazılmaz; plan notuna Açık madde 5 olarak eklenir. Havuz üyeleri (`pool: true`) bu durumda ayrı sağlayıcı olarak (`<ad>-2`) yazılır.
+- [x] **Step 0 (yapıldı, karar D2-5: `Router` ve `credentials` yazılmaz):** ~~ccr `Providers[].credentials` ve `Router.default` alanlarının güncel biçimini doğrula** (context7 `/musistudio/claude-code-router`, `packages/core/src/config/config.ts` `parseProviderCredentials`). Doğrulanamazsa `Router` ve havuz için `credentials` yazılmaz; plan notuna Açık madde 5 olarak eklenir. Havuz üyeleri (`pool: true`) bu durumda ayrı sağlayıcı olarak (`<ad>-2`) yazılır.~~
 
 - [ ] **Step 1: Write the failing test**
 
@@ -282,8 +282,8 @@ test("config never contains subscription accounts and hides keys in redacted", (
     { id: "a1", type: "api_key", provider: "openrouter", key_env: "OPENROUTER_API_KEY", base_url: "https://openrouter.ai/api/v1", pool: false },
   ];
   const b = buildConfig({ accounts, local: ollamaOnly, label: "cloud-ok", env: { OPENROUTER_API_KEY: "sk-test-1" } });
-  assert.equal(b.config.Providers.find((p) => p.name === "openrouter").api_key, "sk-test-1");
-  assert.ok(!JSON.stringify(b.redacted).includes("sk-test-1"));
+  assert.equal(b.config.Providers.find((p) => p.name === "openrouter").api_key, "$OPENROUTER_API_KEY");
+  assert.ok(!JSON.stringify(b).includes("sk-test-1"));
   assert.ok(!JSON.stringify(b.config).includes("claude"));
   assert.ok(b.skipped.some((s) => s.id === "sub:claude"));
   assert.equal(b.config.HOST, "127.0.0.1");
@@ -292,7 +292,7 @@ test("local-only label drops cloud providers", () => {
   const b = buildConfig({ accounts, local: ollamaOnly, label: "local-only", env });
   assert.deepEqual(b.config.Providers.map((p) => p.name), ["ollama"]);
 });
-test("missing env var skips the account without throwing", () => { /* skipped: key_env tanımsız */ });
+test("missing env var keeps the account and adds a warning", () => { /* warnings: key_env tanımsız */ });
 test("writeConfig refuses when config.sqlite exists, writes 0600 otherwise", () => {
   fs.writeFileSync(path.join(ccrHome, "config.sqlite"), "");
   assert.equal(writeConfig(built).written, false);
@@ -311,7 +311,7 @@ Expected: FAIL, `Cannot find module '../lib/ccr'`
 
 - [ ] **Step 3: Implement `ccrDir`, `installPreview`, `installRun`, `status`, `buildConfig`, `writeConfig` in `server/lib/ccr.js` and the `/api/ccr` router**
 
-Anahtar değeri yalnız `buildConfig` içinde `env[key_env]` ile okunur ve yalnız `config` (dosyaya yazılan) alanında bulunur; rota yanıtları ve hata mesajları `redacted` kullanır. Günlüklere (`console`) config yazılmaz.
+Anahtar değeri hiçbir yerde okunmaz; `env` yalnız değişkenin tanımlı olup olmadığına bakmak için kullanılır. Günlüklere (`console`) config yazılmaz.
 
 - [ ] **Step 4: Run test to verify it passes**
 
@@ -388,7 +388,7 @@ Taslak, bugünkü sayfaların görsel dilinde (koyu tema, mevcut kart ve rozet b
 6. Ajan Çalıştır'da "yalnız yerel" repoda bulut ajanları devre dışı ve nedenini söyleyen şerit.
 
 - [ ] **Step 1: Write the mockup** (statik HTML, gerçek örneklerle, `tr` metinlerle)
-- [ ] **Step 2: Kullanıcıya sun, onay al.** Onay gelmeden Task 7 başlamaz. Değişiklik isterse taslağı güncelle, tekrar sun.
+- [ ] **Step 2: Onay.** Kullanıcı onayı Fable'a devretti; onay kararlar dosyasına yazılır.
 - [ ] **Step 3: Commit**
 
 ```bash
@@ -445,7 +445,7 @@ Expected: FAIL
 Run: `cd client && npx tsc --noEmit -p . && npx vitest run && npm run build`
 Expected: hepsi yeşil (i18n anahtar eşitliği testi dahil)
 
-- [ ] **Step 5: Kokpiti yeniden başlat ve canlı kontrol et**
+- [ ] **Step 5 (karar D2-10: yapılmaz, kullanıcının kokpiti yeniden başlatılmaz):** ~~Kokpiti yeniden başlat ve canlı kontrol et~~
 
 Run: `bin/ai-cockpit restart` (kullanıcı durdurmuşsa sormadan başlatma). Tarayıcıda Modeller sayfası: Ollama kartında `qwen3.6:latest` görünür, ccr durumu kurulu (3.1.3), abonelik hesapları havuza eklenemez. `npm install -g` ve config yazma yalnız kullanıcının onayıyla denenir; mevcut `~/.claude-code-router/config.sqlite` varken "dosya yazılmaz" uyarısı görülür.
 
@@ -458,7 +458,7 @@ git commit -m "feat(models): models and accounts screen"
 
 ---
 
-## Açık maddeler (doğrulanamadı, kullanıcı ya da builder karar verir)
+## Açık maddeler (hepsi karara bağlandı: `docs/superpowers/decisions/2026-12-06-d2-d5-fable-kararlari.md`)
 
 1. **ccr istek kaydı tablo ve sütun adları:** `request-logs.sqlite` bu makinede henüz oluşmadı; belgede alan listesi var, sütun adı yok. Task 5 eşleme tablosu ve `unknown-schema` yedeğiyle yazılır; ilk gerçek kayıttan sonra eşleme gerçek adlarla düzeltilir.
 2. **LM Studio bellek kullanımı:** `/v1/models` bellek vermez; `/api/v0/models` yanıtında boyut/bellek alanı doğrulanmadı. Ekran yüklü/yüklü değil gösterir, bellek çubuğu yalnız Ollama'da.

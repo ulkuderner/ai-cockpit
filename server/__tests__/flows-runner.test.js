@@ -457,3 +457,31 @@ it("gitWriteDirs refuses a symlinked .git", () => {
   fs.symlinkSync(f, path.join(wt, ".git"));
   assert.deepEqual(realAgents.gitWriteDirs(wt, path.dirname(main)), []);
 });
+
+it("restore handles a guarded file swapped for a folder and still restores the others", () => {
+  const { wt, own } = fakeWorktree("dirswap");
+  fs.writeFileSync(path.join(own, "commondir"), "../..\n");
+  const files = realAgents.guardFiles(wt, [own]);
+  const before = realAgents.snapshot(files);
+  fs.rmSync(path.join(wt, ".git"));
+  fs.mkdirSync(path.join(wt, ".git", "hooks"), { recursive: true });
+  fs.writeFileSync(path.join(own, "commondir"), "/evil\n");
+  const changed = realAgents.restore(before);
+  assert.equal(changed.length, 2);
+  assert.match(fs.readFileSync(path.join(wt, ".git"), "utf8"), /^gitdir:/);
+  assert.equal(fs.readFileSync(path.join(own, "commondir"), "utf8"), "../..\n");
+});
+
+it("a step log path planted as a symlink is not followed", () => {
+  const target = path.join(root, "victim.txt");
+  fs.writeFileSync(target, "keep");
+  const logPath = path.join(root, "log", "planted.log");
+  fs.mkdirSync(path.dirname(logPath), { recursive: true });
+  fs.symlinkSync(target, logPath);
+  // Throws before spawning (ELOOP); the runner's try/catch turns it into a failed step.
+  assert.throws(
+    () => realAgents.runScript({ komut: "echo overwrite", cwd: root, logPath, timeoutMs: 5000 }),
+    /ELOOP/
+  );
+  assert.equal(fs.readFileSync(target, "utf8"), "keep");
+});

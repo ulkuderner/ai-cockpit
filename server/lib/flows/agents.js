@@ -25,9 +25,27 @@ function killGroup(child) {
   setTimeout(() => send("SIGKILL"), 5000).unref();
 }
 
+function appendNoFollow(file, text) {
+  const { O_WRONLY, O_APPEND, O_NOFOLLOW } = fs.constants;
+  try {
+    const fd = fs.openSync(file, O_WRONLY | O_APPEND | O_NOFOLLOW);
+    try {
+      fs.writeSync(fd, text);
+    } finally {
+      fs.closeSync(fd);
+    }
+  } catch {
+    /* a log that became a symlink is not written to */
+  }
+}
+
 function spawnLogged(cmd, args, opts, logPath, timeoutMs) {
   fs.mkdirSync(path.dirname(logPath), { recursive: true });
-  const log = fs.createWriteStream(logPath);
+  // The log dir is agent-writable: a planted symlink must not turn the host's write into one elsewhere.
+  const { O_WRONLY, O_CREAT, O_TRUNC, O_NOFOLLOW } = fs.constants;
+  const log = fs.createWriteStream(null, {
+    fd: fs.openSync(logPath, O_WRONLY | O_CREAT | O_TRUNC | O_NOFOLLOW, 0o644),
+  });
   // stdin ignored: `opencode run` reads a piped stdin until EOF and would hang forever on an open pipe.
   const child = spawn(cmd, args, {
     ...opts,
@@ -159,21 +177,30 @@ function guardFiles(cwd, dirs) {
 const snapshot = (files) =>
   files.map((f) => {
     try {
-      return fs.lstatSync(f).isSymbolicLink() ? { f, link: true } : { f, text: fs.readFileSync(f) };
+      const st = fs.lstatSync(f);
+      return st.isFile() ? { f, text: fs.readFileSync(f) } : { f, odd: true };
     } catch {
       return { f, text: null };
     }
   });
 // Puts every guarded file back as it was; returns the ones the agent had changed.
+// Each file on its own: one failure must not leave the rest unchecked. A file it cannot restore is reported too.
 function restore(before) {
   const changed = [];
-  for (const { f, text } of before) {
-    const now = snapshot([f])[0];
-    if (!now.link && (now.text === null ? text === null : text !== null && now.text.equals(text)))
-      continue;
-    changed.push(f);
-    fs.rmSync(f, { force: true });
-    if (text !== null) fs.writeFileSync(f, text);
+  for (const { f, text, odd } of before) {
+    try {
+      const now = snapshot([f])[0];
+      const same =
+        !odd &&
+        !now.odd &&
+        (now.text === null ? text === null : text !== null && now.text.equals(text));
+      if (same) continue;
+      changed.push(f);
+      fs.rmSync(f, { recursive: true, force: true });
+      if (text != null) fs.writeFileSync(f, text, { flag: "wx" });
+    } catch {
+      changed.push(`${f} (geri yazılamadı)`);
+    }
   }
   return changed;
 }
@@ -190,7 +217,7 @@ function runCodex({ model, prompt, cwd, repo, logPath, timeoutMs }) {
     promise: promise.then((r) => {
       const changed = restore(before);
       if (changed.length)
-        fs.appendFileSync(
+        appendNoFollow(
           logPath,
           `\n[kokpit] Ajan git yönlendirme dosyalarını değiştirdi, geri alındı: ${changed.join(", ")}\n`
         );

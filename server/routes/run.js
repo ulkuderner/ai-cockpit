@@ -437,6 +437,7 @@ router.post("/", (req, res) => {
     return res.status(400).json({ error: { code: err.code, message: err.message } });
   }
   try {
+    require("../lib/repo-label").enforceLabel(cwd, provider);
     if (totalLiveCount() >= claudeRuns.getMaxConcurrent()) {
       const err = new Error(`concurrency limit ${claudeRuns.getMaxConcurrent()} reached`);
       err.code = "ECONCURRENCY";
@@ -463,6 +464,9 @@ router.post("/", (req, res) => {
         error: { code: err.code, message: err.message },
         running: err.running || [],
       });
+    }
+    if (err.code === "ELABEL") {
+      return res.status(err.status).json({ error: { code: err.code, message: err.message } });
     }
     if (err.code && err.code.startsWith("E")) {
       return res.status(400).json({ error: { code: err.code, message: err.message } });

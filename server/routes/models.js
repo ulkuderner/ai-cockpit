@@ -4,7 +4,10 @@
  */
 
 const { Router } = require("express");
+const fs = require("fs");
+const path = require("path");
 const registry = require("../lib/model-registry");
+const repoLabel = require("../lib/repo-label");
 const { __sameOriginGuard } = require("./run");
 
 const router = Router();
@@ -43,5 +46,34 @@ router.delete(
 router.get("/local", async (_req, res) => {
   res.json(await require("../lib/local-models").discoverAll());
 });
+
+const dirOf = (cwd) => {
+  if (
+    typeof cwd !== "string" ||
+    !path.isAbsolute(cwd) ||
+    !fs.existsSync(cwd) ||
+    !fs.statSync(cwd).isDirectory()
+  )
+    throw Object.assign(new Error("cwd mevcut bir dizin olmalı"), { status: 400 });
+  return cwd;
+};
+
+router.get(
+  "/repo-label",
+  wrap((req) => ({
+    ...repoLabel.getLabel(dirOf(req.query.cwd)),
+    enforceUnlabeled: repoLabel.enforceUnlabeled(),
+  }))
+);
+router.put(
+  "/repo-label",
+  __sameOriginGuard,
+  wrap((req) => repoLabel.setLabel(dirOf(req.body?.cwd), req.body?.label))
+);
+router.put(
+  "/settings",
+  __sameOriginGuard,
+  wrap((req) => repoLabel.setEnforceUnlabeled(req.body?.enforceUnlabeled))
+);
 
 module.exports = router;

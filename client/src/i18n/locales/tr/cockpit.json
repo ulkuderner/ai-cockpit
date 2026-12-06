@@ -423,6 +423,14 @@
     "emptyDesigns": "Bu projede tasarım dosyası bulunmuyor.",
     "emptySearch": "Aramaya uyan kayıt yok. Aramayı temizleyin ya da başka bir sözcük deneyin.",
     "pendingHint": "Claude Code oturumundaki soru kokpitten cevaplanamaz; oturuma geçip cevaplayın.",
+    "answer": {
+      "own": "Kendi cevabım (seçenek yerine)",
+      "send": "Gönder",
+      "sendCount": "Gönder ({{count}} seçili)",
+      "final": "Gönderilen cevap geri alınamaz.",
+      "failed": "Cevap gönderilemedi: {{message}}",
+      "region": "Ajanın sorusu"
+    },
     "pendingStrip": "{{count}} soru cevap bekliyor",
     "expandPlan": "Planın tamamını aç veya kapat",
     "showMore": "Daha fazla göster ({{count}} kaldı)"

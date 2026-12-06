@@ -142,6 +142,7 @@ import type {
   WSMessage,
 } from "../lib/types";
 import { MarkdownContent } from "../components/conversation/MarkdownContent";
+import { RunQuestions } from "../components/decisions/AnswerForm";
 import { Select } from "../components/Select";
 
 // ── Stream-json envelope shapes (the bits we render) ──────────────────
@@ -4414,6 +4415,8 @@ function RunSession(props: RunSessionProps) {
           )}
         </div>
       )}
+
+      {props.isLive && <RunQuestions runId={props.handle.id} />}
 
       {/* Follow-up input - only for conversation mode while live */}
       {props.mode === "conversation" && props.isLive && (

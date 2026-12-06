@@ -423,6 +423,14 @@
     "emptyDesigns": "This project has no design files.",
     "emptySearch": "Nothing matches the search. Clear it or try another word.",
     "pendingHint": "A question in a Claude Code session cannot be answered from the cockpit; switch to the session and answer there.",
+    "answer": {
+      "own": "My own answer (instead of an option)",
+      "send": "Send",
+      "sendCount": "Send ({{count}} selected)",
+      "final": "A sent answer cannot be undone.",
+      "failed": "Could not send the answer: {{message}}",
+      "region": "Question from the agent"
+    },
     "pendingStrip": "{{count}} questions waiting for an answer",
     "expandPlan": "Expand or collapse the full plan",
     "showMore": "Show more ({{count}} left)"

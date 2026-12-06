@@ -105,6 +105,7 @@ vi.mock("../../lib/cockpit", async (importOriginal) => {
       designs: vi.fn(() => Promise.resolve({ designs })),
       openDesign: vi.fn(() => Promise.resolve()),
       exportDecisions: vi.fn(() => Promise.resolve()),
+      answerRunQuestion: vi.fn(() => Promise.resolve({})),
     },
   };
 });
@@ -230,5 +231,36 @@ describe("Decisions page", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent("boom");
     fireEvent.click(screen.getByRole("button", { name: "Yeniden dene" }));
     expect(await screen.findByRole("tabpanel")).toBeInTheDocument();
+  });
+
+  it("run-question rows in Bekleyen are answerable and reload the list after sending", async () => {
+    vi.mocked(cockpit.decisions).mockResolvedValue({
+      pending: 1,
+      decisions: [
+        {
+          ...base,
+          id: "rq1",
+          header: "DB",
+          message: "Hangi veritabanı?",
+          options: [{ label: "SQLite" }, { label: "PostgreSQL" }],
+          multiSelect: false,
+          status: "pending",
+          selected: [],
+          other: false,
+          askedAt: new Date().toISOString(),
+          metadata: { kind: "run-question", runId: "r1", qid: "q1", index: 0 },
+        },
+      ],
+    } as never);
+    await renderAt("/decisions?tab=pending&project=%2Fp%2Fapp");
+    fireEvent.click(await screen.findByRole("radio", { name: /SQLite/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Gönder" }));
+    await waitFor(() =>
+      expect(cockpit.answerRunQuestion).toHaveBeenCalledWith("r1", "q1", {
+        index: 0,
+        selected: ["SQLite"],
+      })
+    );
+    await waitFor(() => expect(vi.mocked(cockpit.decisions).mock.calls.length).toBeGreaterThan(1));
   });
 });

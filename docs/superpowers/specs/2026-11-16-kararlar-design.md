@@ -109,3 +109,30 @@ AG-UI konuşan bir ajan (Mastra, LangGraph, Claude Agent SDK bağdaştırıcıs�
 **Kararlar'da:** `agent: "ag-ui"`. `reason` aynen; seçenekler `responseSchema` içindeki `enum`'dan (varsa), cevap `payload`'dan. Bekleyen sekmesinde görünür ama kokpitten cevaplanamaz (bu K6).
 
 **Kapsam dışı:** kokpitten cevap verme (K6), olayların canlı akış olarak gösterilmesi, AG-UI SDK bağımlılığı.
+
+## K6: Kokpitten cevap (taslak, 6 Aralık 2026)
+
+Ajan Çalıştır'dan başlatılan Claude Code oturumu seçenekli soru sorduğunda soru Kararlar'ın Bekleyen sekmesinde ve Ajan Çalıştır'daki oturumun altında cevaplanabilir olarak çıkar. Cevap verilene kadar ajan bekler.
+
+**Neden şimdi mümkün:** kokpitin başlattığı `claude -p` oturumlarında `AskUserQuestion` aracı hiç görünmüyor (6 Aralık denemesi). Claude Code'un belgelenmiş yolu `--permission-prompt-tool`: izin isteyen her çağrı bir MCP aracına gider; araç `{"behavior":"allow","updatedInput":{...,"answers":{"<soru metni>":"<seçilen etiket>"}}}` döndürürse Claude cevabı alır ve devam eder. Bu, sahte bir MCP sunucusuyla 6 Aralık'ta uçtan uca denendi: Claude soruyu sordu, verilen cevapla devam etti.
+
+**Parçalar:**
+- `server/mcp/permission.js`: küçük, bağımlılıksız stdio MCP sunucusu, tek araç `ask`. Ajan Çalıştır, Claude'u `--mcp-config` ve `--permission-prompt-tool mcp__cockpit__ask` ile başlatır. Sunucu, koşunun kimliğini ve kokpitin adresini ortam değişkeninden alır.
+- `AskUserQuestion` gelince sunucu soruyu kokpite kaydeder (`POST /api/run/:id/questions`), cevabı uzun yoklamayla bekler ve Claude'a `allow` + `answers` döndürür.
+- Başka bir araç izin isterse sunucu hemen `deny` döndürür. Bugün `-p` oturumunda olan da budur (izin gerektiren çağrı reddedilir); K6 bunu değiştirmez.
+- Cevap verilmezse 30 dakika sonra `deny` ile "Kullanıcı cevap vermedi" döner; soru Kararlar'da terk edilmiş görünür. Koşu durdurulursa bekleyen soru da terk edilir.
+
+**Cevap verme:**
+- Kararlar > Bekleyen: kokpitin başlattığı oturumdaki soru "Cevapla" alanıyla gelir. Tek seçimde seçenek düğmeleri, çoklu seçimde onay kutuları, her ikisinde "Kendi cevabım" metin alanı (Claude Code'daki "Other" gibi), sonra **Gönder**. Gönderilen cevap geri alınamaz; düğme gönderirken kilitlenir.
+- Ajan Çalıştır: oturumun canlı akışının altında aynı alan. İki yerden biri cevaplayınca öteki "cevaplandı" olur.
+- Panel şeridi "N soru cevap bekliyor" bu soruları da sayar ve cevaplanabilir olanı işaretler.
+- Kokpit dışından başlatılan oturumların soruları eskisi gibi yalnız gösterilir.
+
+**Güvenlik:**
+- Cevap ucu (`POST /api/run/:id/questions/:qid/answer`) normal API'nin arkasında: `DASHBOARD_TOKEN` tanımlıysa onu ister.
+- MCP sunucusunun kayıt ve bekleme uçları yalnız o koşuya ait, koşu başlarken üretilen tek kullanımlık bir anahtarla çalışır. Anahtar Claude'un ortamına değil, yalnız MCP sunucusunun ortamına verilir.
+- Cevap metni en çok 4 KB; seçenek etiketi sorunun kendi seçeneklerinden biri olmalı.
+
+**Kapsam dışı:** Codex ve Cursor (soru aracı yok ya da devre dışı), AG-UI ajanlarına cevap gönderme (cevap ajanın kendi istemcisinden gider; istenirse sonra bir "resume" çekme ucu eklenir), plan onayı (`ExitPlanMode`) kokpitten onaylama.
+
+Görsel taslak: `2026-12-06-k6-cevap-taslak.html`.

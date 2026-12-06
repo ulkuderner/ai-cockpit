@@ -41,6 +41,31 @@ const spawn = require("cross-spawn");
 const { randomUUID } = require("node:crypto");
 const { broadcast } = require("../websocket");
 const { createLineParser } = require("./stream-json-parser");
+const fs = require("node:fs");
+const os = require("node:os");
+const path = require("node:path");
+const runQuestions = require("./run-questions");
+const { getHookToken } = require("./security");
+
+// K6: AskUserQuestion waits for the user on the cockpit; the tool call must outlive that wait.
+const ASK_SCRIPT = path.join(__dirname, "..", "mcp", "permission.js");
+const ASK_TOOL_TIMEOUT_MS = 31 * 60 * 1000;
+
+/** Writes the per-run MCP config (0600, in a 0700 temp dir) that routes permission prompts to the cockpit. */
+function writeAskConfig(id) {
+  const url = runQuestions.getSelfUrl();
+  if (!url) return null; // no listening server (tests, library use): keep plain -p behaviour
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "ai-cockpit-ask-"));
+  const file = path.join(dir, "mcp.json");
+  const env = { COCKPIT_URL: url, COCKPIT_RUN_ID: id, COCKPIT_RUN_KEY: runQuestions.issueKey(id) };
+  const hookToken = getHookToken();
+  if (hookToken) env.COCKPIT_HOOK_TOKEN = hookToken;
+  const config = {
+    mcpServers: { cockpit: { command: process.execPath, args: [ASK_SCRIPT], env } },
+  };
+  fs.writeFileSync(file, JSON.stringify(config), { mode: 0o600, flag: "wx" });
+  return { dir, file };
+}
 
 // Persistence is best-effort and optional — load lazily so unit tests that
 // don't bring up the full db can still exercise the spawner.
@@ -308,10 +333,16 @@ function spawnRun(args) {
 
   const id = randomUUID();
   const argv = buildArgv({ prompt, mode, model, permissionMode, resumeSessionId, effort });
+  const env = cleanSpawnEnv();
+  const ask = writeAskConfig(id);
+  if (ask) {
+    argv.push("--mcp-config", ask.file, "--permission-prompt-tool", "mcp__cockpit__ask");
+    env.MCP_TOOL_TIMEOUT = String(ASK_TOOL_TIMEOUT_MS);
+  }
   // cross-spawn handles the Windows `.cmd` shim safely (see the require above);
   // deliberately no `shell` option, so argv is never parsed by cmd.exe.
   const child = spawn("claude", argv, {
-    env: cleanSpawnEnv(),
+    env,
     cwd: cwd || process.cwd(),
     stdio: ["pipe", "pipe", "pipe"],
     windowsHide: true,
@@ -346,6 +377,15 @@ function spawnRun(args) {
   recordRun(handle);
 
   attachStreamHandlers(handle);
+  let closed = false;
+  const closeAsk = () => {
+    if (closed) return;
+    closed = true;
+    runQuestions.closeRun(id);
+    if (ask) fs.rmSync(ask.dir, { recursive: true, force: true });
+  };
+  child.once("exit", closeAsk);
+  child.once("error", closeAsk);
 
   if (mode === "headless") {
     // Headless: prompt is in argv; close stdin so Claude knows nothing more
@@ -518,6 +558,7 @@ function __reset() {
 
 module.exports = {
   spawnRun,
+  writeAskConfig,
   sendInput,
   killRun,
   getRun,

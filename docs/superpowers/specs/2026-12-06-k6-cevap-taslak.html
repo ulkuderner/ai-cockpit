@@ -1,0 +1,430 @@
+<!doctype html>
+<html lang="tr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>K6 · Kokpitten cevap · taslak</title>
+    <style>
+      :root {
+        color-scheme: dark;
+        --s0: 6 6 10;
+        --s1: 12 12 20;
+        --s2: 19 19 30;
+        --s3: 26 26 40;
+        --s4: 34 34 51;
+        --bd: 42 42 61;
+        --bdl: 54 54 80;
+        --t1: 243 244 246;
+        --t2: 209 213 219;
+        --t3: 156 163 175;
+        --ac: 99 102 241;
+        --act: 165 180 252;
+        --acm: 99 102 241;
+        --ok: 110 231 183;
+        --bad: 252 165 165;
+        --warn: 252 211 77;
+        --info: 125 211 252;
+        --vio: 196 181 253;
+      }
+      :root[data-theme="light"] {
+        color-scheme: light;
+        --s0: 242 242 247;
+        --s1: 255 255 255;
+        --s2: 245 245 247;
+        --s3: 255 255 255;
+        --s4: 236 236 240;
+        --bd: 217 217 224;
+        --bdl: 199 199 208;
+        --t1: 29 29 31;
+        --t2: 44 44 48;
+        --t3: 88 88 94;
+        --ac: 79 70 229;
+        --act: 67 56 202;
+        --acm: 79 70 229;
+        --ok: 6 95 70;
+        --bad: 153 27 27;
+        --warn: 120 53 15;
+        --info: 3 105 161;
+        --vio: 91 33 182;
+      }
+      @media (prefers-color-scheme: light) {
+        :root:not([data-theme="dark"]) {
+          color-scheme: light;
+          --s0: 242 242 247;
+          --s1: 255 255 255;
+          --s2: 245 245 247;
+          --s3: 255 255 255;
+          --s4: 236 236 240;
+          --bd: 217 217 224;
+          --bdl: 199 199 208;
+          --t1: 29 29 31;
+          --t2: 44 44 48;
+          --t3: 88 88 94;
+          --ac: 79 70 229;
+          --act: 67 56 202;
+          --acm: 79 70 229;
+          --ok: 6 95 70;
+          --bad: 153 27 27;
+          --warn: 120 53 15;
+          --info: 3 105 161;
+          --vio: 91 33 182;
+        }
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: rgb(var(--s0));
+        color: rgb(var(--t2));
+        font:
+          14px/1.5 -apple-system,
+          BlinkMacSystemFont,
+          "Segoe UI",
+          sans-serif;
+      }
+      .wrap {
+        max-width: 980px;
+        margin: 0 auto;
+        padding: 28px 20px 60px;
+      }
+      h1 {
+        font-size: 20px;
+        color: rgb(var(--t1));
+        margin: 0 0 4px;
+      }
+      .sub {
+        color: rgb(var(--t3));
+        font-size: 13px;
+        margin: 0 0 22px;
+      }
+      .tabs {
+        display: flex;
+        gap: 4px;
+        border-bottom: 1px solid rgb(var(--bd));
+        margin-bottom: 16px;
+      }
+      .tab {
+        padding: 8px 14px;
+        font-size: 13px;
+        color: rgb(var(--t3));
+        border-bottom: 2px solid transparent;
+      }
+      .tab.on {
+        color: rgb(var(--t1));
+        border-color: rgb(var(--ac));
+      }
+      .badge {
+        display: inline-block;
+        min-width: 18px;
+        padding: 0 6px;
+        margin-left: 6px;
+        border-radius: 9px;
+        background: rgb(var(--ac));
+        color: #fff;
+        font-size: 11px;
+        text-align: center;
+      }
+      .card {
+        background: rgb(var(--s1));
+        border: 1px solid rgb(var(--bd));
+        border-radius: 12px;
+        padding: 18px 20px;
+        margin-bottom: 14px;
+      }
+      .tag {
+        display: inline-block;
+        font-size: 11px;
+        padding: 2px 8px;
+        border-radius: 6px;
+        background: rgb(var(--s4));
+        color: rgb(var(--t2));
+        margin-right: 6px;
+      }
+      .tag.live {
+        background: rgb(var(--ac) / 0.15);
+        color: rgb(var(--act));
+      }
+      .q {
+        color: rgb(var(--t1));
+        font-size: 15px;
+        margin: 10px 0 12px;
+      }
+      .opt {
+        display: flex;
+        gap: 10px;
+        align-items: flex-start;
+        width: 100%;
+        text-align: left;
+        background: rgb(var(--s2));
+        border: 1px solid rgb(var(--bd));
+        border-radius: 10px;
+        padding: 10px 12px;
+        margin-bottom: 8px;
+        color: inherit;
+        font: inherit;
+        cursor: pointer;
+      }
+      .opt:hover {
+        border-color: rgb(var(--bdl));
+      }
+      .opt[aria-checked="true"] {
+        border-color: rgb(var(--ac));
+        background: rgb(var(--ac) / 0.1);
+      }
+      .opt b {
+        color: rgb(var(--t1));
+        font-weight: 600;
+        display: block;
+      }
+      .opt small {
+        color: rgb(var(--t3));
+      }
+      .mark {
+        flex: 0 0 16px;
+        height: 16px;
+        margin-top: 2px;
+        border: 1.5px solid rgb(var(--bdl));
+        border-radius: 50%;
+      }
+      .multi .mark {
+        border-radius: 4px;
+      }
+      .opt[aria-checked="true"] .mark {
+        border-color: rgb(var(--ac));
+        background: rgb(var(--ac));
+        box-shadow: inset 0 0 0 3px rgb(var(--s1));
+      }
+      label.other {
+        display: block;
+        font-size: 12px;
+        color: rgb(var(--t3));
+        margin: 10px 0 4px;
+      }
+      textarea {
+        width: 100%;
+        min-height: 56px;
+        background: rgb(var(--s2));
+        color: rgb(var(--t1));
+        border: 1px solid rgb(var(--bd));
+        border-radius: 10px;
+        padding: 8px 10px;
+        font: inherit;
+      }
+      .row {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        margin-top: 12px;
+        flex-wrap: wrap;
+      }
+      .btn {
+        background: rgb(var(--ac));
+        color: #fff;
+        border: 0;
+        border-radius: 9px;
+        padding: 8px 16px;
+        font: inherit;
+        font-weight: 600;
+        cursor: pointer;
+      }
+      .btn[disabled] {
+        opacity: 0.45;
+        cursor: not-allowed;
+      }
+      .meta {
+        font-size: 12px;
+        color: rgb(var(--t3));
+      }
+      .note {
+        font-size: 12px;
+        color: rgb(var(--t3));
+      }
+      .done {
+        color: rgb(var(--ok));
+        font-size: 13px;
+      }
+      .ro {
+        opacity: 0.85;
+      }
+      h2 {
+        font-size: 13px;
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+        color: rgb(var(--t3));
+        margin: 30px 0 10px;
+      }
+      .run {
+        background: rgb(var(--s1));
+        border: 1px solid rgb(var(--bd));
+        border-radius: 12px;
+        overflow: hidden;
+      }
+      .stream {
+        font:
+          12px/1.6 ui-monospace,
+          SFMono-Regular,
+          Menlo,
+          monospace;
+        padding: 12px 16px;
+        color: rgb(var(--t3));
+        border-bottom: 1px solid rgb(var(--bd));
+      }
+      .ask {
+        padding: 14px 16px;
+        background: rgb(var(--warn) / 0.06);
+      }
+      .ask .q {
+        margin-top: 4px;
+      }
+      :focus-visible {
+        outline: 2px solid rgb(var(--ac));
+        outline-offset: 2px;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+      <h1>Kararlar</h1>
+      <p class="sub">
+        Taslak · K6: kokpitin başlattığı Claude oturumlarının sorularını buradan cevapla
+      </p>
+      <div class="tabs" role="tablist">
+        <div class="tab on" role="tab" aria-selected="true">
+          Bekleyen<span class="badge">3</span>
+        </div>
+        <div class="tab" role="tab">Kararlar</div>
+        <div class="tab" role="tab">Planlar</div>
+        <div class="tab" role="tab">Tasarımlar</div>
+      </div>
+
+      <div class="card" id="c1">
+        <span class="tag live">Ajan Çalıştır · cevap bekliyor</span
+        ><span class="tag">Veritabanı</span>
+        <p class="q">Not akışı için hangi veritabanını kullanayım?</p>
+        <div role="radiogroup" aria-label="Seçenekler">
+          <button class="opt" role="radio" aria-checked="false">
+            <span class="mark"></span
+            ><span
+              ><b>SQLite</b
+              ><small>Tek dosya, kurulum yok. Tek kullanıcılı masaüstü için yeterli.</small></span
+            >
+          </button>
+          <button class="opt" role="radio" aria-checked="false">
+            <span class="mark"></span
+            ><span
+              ><b>PostgreSQL</b
+              ><small>Sunucu gerekir; birden çok kullanıcı ve tam metin arama hazır.</small></span
+            >
+          </button>
+        </div>
+        <label class="other" for="o1">Kendi cevabım (seçenek yerine)</label>
+        <textarea id="o1" placeholder="İstersen kendi cevabını yaz"></textarea>
+        <div class="row">
+          <button class="btn" disabled>Gönder</button
+          ><span class="meta">4 dk önce · oturum 01a2…f3 · ai-cockpit</span>
+        </div>
+        <p class="note">
+          Gönderilen cevap geri alınamaz. Ajan cevabı alınca devam eder; 30 dakika içinde cevap
+          gelmezse soru terk edilmiş sayılır.
+        </p>
+      </div>
+
+      <div class="card multi" id="c2">
+        <span class="tag live">Ajan Çalıştır · cevap bekliyor</span><span class="tag">Kapsam</span>
+        <p class="q">Bu turda hangi ekranları güncelleyeyim? (birden çok seçilebilir)</p>
+        <div role="group" aria-label="Seçenekler">
+          <button class="opt" role="checkbox" aria-checked="true">
+            <span class="mark"></span><span><b>Panel</b><small>Bekleyen soru şeridi</small></span>
+          </button>
+          <button class="opt" role="checkbox" aria-checked="true">
+            <span class="mark"></span><span><b>Kararlar</b><small>Cevap alanı</small></span>
+          </button>
+          <button class="opt" role="checkbox" aria-checked="false">
+            <span class="mark"></span
+            ><span><b>Ajan Çalıştır</b><small>Akışın altındaki soru</small></span>
+          </button>
+        </div>
+        <label class="other" for="o2">Kendi cevabım (seçenek yerine)</label>
+        <textarea id="o2"></textarea>
+        <div class="row">
+          <button class="btn">Gönder (2 seçili)</button
+          ><span class="meta">1 dk önce · oturum 01a2…f3</span>
+        </div>
+      </div>
+
+      <div class="card ro">
+        <span class="tag">Kokpit dışı oturum</span><span class="tag">Dağıtım</span>
+        <p class="q">Staging'e şimdi mi gönderelim?</p>
+        <p class="meta">
+          Bu oturum terminalden açıldı; kokpitten cevaplanamaz. Cevabı oturumun kendisinde ver. · 12
+          dk önce · <a href="#" style="color: rgb(var(--act))">oturuma git</a>
+        </p>
+      </div>
+
+      <h2>Ajan Çalıştır'da aynı soru</h2>
+      <div class="run">
+        <div class="stream">
+          ▸ Read docs/plan.md<br />▸ Grep "notes" src/<br />▸ AskUserQuestion · cevap bekleniyor…
+        </div>
+        <div class="ask">
+          <span class="tag live">Cevap bekliyor · 4 dk</span>
+          <p class="q">Not akışı için hangi veritabanını kullanayım?</p>
+          <div role="radiogroup" aria-label="Seçenekler">
+            <button class="opt" role="radio" aria-checked="true">
+              <span class="mark"></span
+              ><span><b>SQLite</b><small>Tek dosya, kurulum yok.</small></span>
+            </button>
+            <button class="opt" role="radio" aria-checked="false">
+              <span class="mark"></span><span><b>PostgreSQL</b><small>Sunucu gerekir.</small></span>
+            </button>
+          </div>
+          <div class="row">
+            <button class="btn">Gönder</button
+            ><span class="done" hidden>Gönderildi · ajan devam ediyor</span>
+          </div>
+        </div>
+      </div>
+    </div>
+    <script>
+      // Taslak etkileşimi: seçim ve Gönder düğmesinin durumu.
+      document.querySelectorAll(".card, .ask").forEach((box) => {
+        const multi = box.classList.contains("multi");
+        const opts = [...box.querySelectorAll(".opt")];
+        const btn = box.querySelector(".btn");
+        const ta = box.querySelector("textarea");
+        const sync = () => {
+          const n = opts.filter((o) => o.getAttribute("aria-checked") === "true").length;
+          const other = ta && ta.value.trim();
+          if (!btn) return;
+          btn.disabled = !n && !other;
+          btn.textContent = multi && n ? `Gönder (${n} seçili)` : "Gönder";
+        };
+        opts.forEach((o) =>
+          o.addEventListener("click", () => {
+            if (!multi) opts.forEach((x) => x.setAttribute("aria-checked", "false"));
+            o.setAttribute(
+              "aria-checked",
+              String(!(multi && o.getAttribute("aria-checked") === "true"))
+            );
+            if (ta) ta.value = "";
+            sync();
+          })
+        );
+        ta &&
+          ta.addEventListener("input", () => {
+            if (ta.value.trim()) opts.forEach((x) => x.setAttribute("aria-checked", "false"));
+            sync();
+          });
+        btn &&
+          btn.addEventListener("click", () => {
+            btn.disabled = true;
+            btn.textContent = "Gönderildi";
+            const d = box.querySelector(".done");
+            if (d) d.hidden = false;
+          });
+        sync();
+      });
+    </script>
+  </body>
+</html>

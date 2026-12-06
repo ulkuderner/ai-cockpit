@@ -11,6 +11,7 @@ const { workRepo, checkoutRoot } = require("./plan");
 const { areasOverlap } = require("./task-fields");
 const { flowDecisions } = require("./flows/gates");
 const { agUiDecisions } = require("./ag-ui");
+const runQuestions = require("./run-questions");
 
 // shortcut: unbounded per-process cache, add LRU if memory grows past a few hundred transcripts
 const cache = new Map();
@@ -244,7 +245,11 @@ async function listDecisions(db, { project, status, q, limit = 200 } = {}) {
       if (!project || d.project === project) all.push(d);
     }
   }
-  all.push(...flowDecisions(db, { project }), ...agUiDecisions(db, { project }));
+  // Questions a cockpit run is waiting on replace their transcript rows: same id, but answerable.
+  const live = runQuestions.decisions({ project, workRepo });
+  const liveIds = new Set(live.map((d) => d.id));
+  all = all.filter((d) => !liveIds.has(d.id));
+  all.push(...live, ...flowDecisions(db, { project }), ...agUiDecisions(db, { project }));
   if (status) all = all.filter((d) => d.status === status);
   if (needle) {
     all = all.filter((d) =>

@@ -128,7 +128,9 @@ Ajanların çalışırken sorduğu sorular (Claude Code'un seçenekli soruları)
 - **İlk açılış yavaştır**: dökümler ilk seferde okunur (birkaç yüz oturumda 10-15 saniye), sonra yalnız değişen döküm yeniden okunur.
 - **Proje**: üstteki seçiciden. Soru, oturumun o soruya en yakın zamanda (3 saat içinde) dosya yazdığı depoya yazılır; yakında yazım yoksa oturumun açıldığı depoya. Tasarım dosyası dosyanın kendi deposuna yazılır.
 - **Sekmeler**:
-  - *Bekleyen*: canlı bir oturumda cevap bekleyen sorular ve ne zamandır beklediği. Bu sorular kokpitten cevaplanamaz; oturuma geçip orada cevaplarsın. Panel'in üstünde de "N soru cevap bekliyor" şeridi çıkar.
+  - *Bekleyen*: canlı bir oturumda cevap bekleyen sorular ve ne zamandır beklediği. Panel'in üstünde de "N soru cevap bekliyor" şeridi çıkar.
+    - **Kokpitin başlattığı Claude çalıştırmaları** (Çalıştır sayfası) sorularını buraya sorar: seçeneği işaretleyip ya da "Kendi cevabım" kutusuna yazıp *Gönder*'e basarsın, ajan cevabı alıp devam eder. Aynı soru çalıştırmanın sayfasında da çıkar. Ajan en çok 30 dakika bekler; cevap gelmezse ya da çalıştırma durursa soru terk edilmiş sayılır. Bu çalıştırmalarda soru dışındaki izin istekleri eskisi gibi reddedilir.
+    - Terminalde ya da başka bir uygulamada açtığın oturumların soruları kokpitten cevaplanamaz; oturuma geçip orada cevaplarsın.
   - *Kararlar*: cevaplanmış ve terk edilmiş sorular. Seçilen seçenek işaretlidir; seçeneklerden biri yerine kendi yazdığın cevap "Kendi cevabı" olarak, notun varsa altında görünür.
   - *Planlar*: plan onayları. Satıra tıklayınca planın tamamı açılır; reddettiğin planda notun görünür.
   - *Tasarımlar*: `docs/superpowers/specs/**`, `design/**` altına ve görsel uzantılı (`.png .jpg .jpeg .svg .webp`) yazılan dosyalar, son yazan oturumla. HTML taslak ve kanvaslar "Aç" ile ayrı sekmede, korumalı (sandbox) olarak açılır. Silinmiş dosyalar üstü çizili görünür.

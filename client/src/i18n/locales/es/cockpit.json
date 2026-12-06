@@ -423,6 +423,14 @@
     "emptyDesigns": "Este proyecto no tiene archivos de diseño.",
     "emptySearch": "Nada coincide con la búsqueda. Bórrala o prueba otra palabra.",
     "pendingHint": "Una pregunta de una sesión de Claude Code no se puede responder desde el cockpit; pasa a la sesión y respóndela allí.",
+    "answer": {
+      "own": "Mi propia respuesta (en lugar de una opción)",
+      "send": "Enviar",
+      "sendCount": "Enviar ({{count}} seleccionadas)",
+      "final": "Una respuesta enviada no se puede deshacer.",
+      "failed": "No se pudo enviar la respuesta: {{message}}",
+      "region": "Pregunta del agente"
+    },
     "pendingStrip": "{{count}} preguntas esperando respuesta",
     "expandPlan": "Expandir o contraer el plan completo",
     "showMore": "Mostrar más (quedan {{count}})"

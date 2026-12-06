@@ -84,6 +84,7 @@ function createApp() {
   app.use("/api", tokenGuard);
   app.use("/api/hooks", hookGuard);
   app.use("/api/hooks/ag-ui", require("./routes/ag-ui"));
+  app.use("/api/hooks/run-questions", require("./routes/run-questions"));
 
   app.use("/api/sessions", sessionsRouter);
   app.use("/api/agents", agentsRouter);
@@ -258,6 +259,11 @@ function startServer(app, port) {
 
   return new Promise((resolve) => {
     server.listen(port, host, () => {
+      // K6: the run permission tool calls back here; wildcard binds are reached over loopback.
+      const self = /^(0\.0\.0\.0|::|)$/.test(host) ? "127.0.0.1" : host;
+      require("./lib/run-questions").setSelfUrl(
+        `http://${self.includes(":") ? `[${self}]` : self}:${server.address().port}`
+      );
       // Publish the live port so the Claude Code hook handler can find this
       // server even when it bound a non-default port (the desktop app falls
       // back off 4820 when that port is already taken).

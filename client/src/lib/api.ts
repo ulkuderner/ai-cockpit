@@ -519,7 +519,9 @@ export async function request<T>(path: string, options?: RequestInit): Promise<T
     // isn't JSON (or json() throws), fall back to an empty object so the `?.`
     // chain below cleanly degrades to the generic `HTTP <status>` message.
     const body = await res.json().catch(() => ({}));
-    throw new Error(body?.error?.message || `HTTP ${res.status}`);
+    throw Object.assign(new Error(body?.error?.message || `HTTP ${res.status}`), {
+      status: res.status,
+    });
   }
   return res.json();
 }

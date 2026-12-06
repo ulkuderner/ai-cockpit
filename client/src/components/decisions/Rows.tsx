@@ -10,6 +10,7 @@ import { useTranslation } from "react-i18next";
 import { Check } from "lucide-react";
 import { cockpit, formatDuration, type Decision, type DesignFile } from "../../lib/cockpit";
 import { MarkdownContent } from "../conversation/MarkdownContent";
+import { AnswerForm } from "./AnswerForm";
 
 const TONE = {
   plain: "bg-surface-5 text-gray-300 ring-white/5",
@@ -61,7 +62,10 @@ function SessionLink({ id }: { id: string }) {
 
 const answerText = (d: Decision) => [d.payload?.answer ?? []].flat().join(" ");
 
-export function QuestionRow({ d }: { d: Decision }) {
+export const isAnswerable = (d: Decision) =>
+  d.status === "pending" && d.metadata?.kind === "run-question";
+
+export function QuestionRow({ d, onAnswered }: { d: Decision; onAnswered?: () => void }) {
   const { t } = useTranslation("cockpit");
   const date = useDate();
   const [all, setAll] = useState(false);
@@ -70,6 +74,8 @@ export function QuestionRow({ d }: { d: Decision }) {
   const options = d.options ?? [];
   const shown = all ? options : options.slice(0, 4);
   const sel = new Set(d.selected);
+  const { runId, qid, index } = d.metadata ?? {};
+  const answerable = isAnswerable(d) && !!runId && !!qid && !!onAnswered;
   return (
     <li className={`px-4 py-4 space-y-2.5 ${cancelled ? "opacity-60" : ""}`}>
       <div className="flex flex-wrap items-center gap-2">
@@ -79,7 +85,18 @@ export function QuestionRow({ d }: { d: Decision }) {
         {pending && <Chip tone="info">{t("decisions.waitingChip")}</Chip>}
         {d.multiSelect && <Chip>{t("decisions.multi")}</Chip>}
       </div>
-      {options.length > 0 && (
+      {answerable && (
+        <AnswerForm
+          runId={runId!}
+          qid={qid!}
+          index={index ?? 0}
+          question={d.message}
+          options={options}
+          multiSelect={d.multiSelect}
+          onDone={onAnswered!}
+        />
+      )}
+      {!answerable && options.length > 0 && (
         <ul className="space-y-1.5">
           {shown.map((o) => {
             const on = sel.has(o.label);
@@ -103,7 +120,7 @@ export function QuestionRow({ d }: { d: Decision }) {
           })}
         </ul>
       )}
-      {options.length > 4 && !all && (
+      {!answerable && options.length > 4 && !all && (
         <button
           type="button"
           onClick={() => setAll(true)}

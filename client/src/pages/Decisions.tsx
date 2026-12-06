@@ -11,7 +11,7 @@ import { useSearchParams } from "react-router";
 import { useTranslation } from "react-i18next";
 import { Download, Loader2, MessageSquareQuote } from "lucide-react";
 import { cockpit, type Decision, type DecisionProject, type DesignFile } from "../lib/cockpit";
-import { DesignsTable, PlanRow, QuestionRow } from "../components/decisions/Rows";
+import { DesignsTable, PlanRow, QuestionRow, isAnswerable } from "../components/decisions/Rows";
 import { GateCard } from "../components/flows/GateCard";
 
 const TABS = ["pending", "decisions", "plans", "designs"] as const;
@@ -135,7 +135,7 @@ export default function Decisions() {
                   d.metadata?.kind === "gate" ? (
                     <GateCard key={d.id} d={d} onAnswered={load} />
                   ) : (
-                    <QuestionRow key={d.id} d={d} />
+                    <QuestionRow key={d.id} d={d} onAnswered={load} />
                   )
                 )}
               </ul>
@@ -143,7 +143,7 @@ export default function Decisions() {
               empty(t("decisions.emptyPending"))
             )}
           </div>
-          {lists.pending.some((d) => d.metadata?.kind !== "gate") && (
+          {lists.pending.some((d) => d.metadata?.kind !== "gate" && !isAnswerable(d)) && (
             <p className="text-xs text-gray-500">{t("decisions.pendingHint")}</p>
           )}
         </>

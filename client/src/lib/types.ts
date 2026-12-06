@@ -1537,6 +1537,13 @@ export interface RunStreamPayload {
    *  Typed as `unknown` because it's forwarded verbatim and narrowed at render. */
   envelope: unknown;
 }
+/** Payload for the `run_question` WebSocket message: a run question opened or closed. */
+export interface RunQuestionPayload {
+  runId: string;
+  qid: string;
+  status: "pending" | "resolved" | "cancelled";
+}
+
 /** Payload for the `run_status` WebSocket message: a lifecycle transition for
  *  a run started via POST /api/run (mirrors `RunHandle.status`). */
 export interface RunStatusPayload {
@@ -1904,6 +1911,7 @@ export interface WSMessage {
     | "run_stream"
     | "run_status"
     | "run_input_ack"
+    | "run_question"
     | "cc_config_changed"
     | "codex_config_changed"
     | "alert_triggered"
@@ -1921,6 +1929,7 @@ export interface WSMessage {
     | RunStreamPayload
     | RunStatusPayload
     | RunInputAckPayload
+    | RunQuestionPayload
     | CcConfigChangedPayload
     | AlertEvent
     | WorkflowRun

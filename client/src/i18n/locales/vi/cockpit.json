@@ -423,6 +423,14 @@
     "emptyDesigns": "Dự án này không có tệp thiết kế.",
     "emptySearch": "Không có kết quả khớp. Hãy xóa tìm kiếm hoặc thử từ khác.",
     "pendingHint": "Câu hỏi trong phiên Claude Code không thể trả lời từ cockpit; hãy chuyển sang phiên đó để trả lời.",
+    "answer": {
+      "own": "Câu trả lời của tôi (thay cho lựa chọn)",
+      "send": "Gửi",
+      "sendCount": "Gửi ({{count}} đã chọn)",
+      "final": "Câu trả lời đã gửi không thể hoàn tác.",
+      "failed": "Không gửi được câu trả lời: {{message}}",
+      "region": "Câu hỏi từ tác tử"
+    },
     "pendingStrip": "{{count}} câu hỏi đang chờ trả lời",
     "expandPlan": "Mở rộng hoặc thu gọn toàn bộ kế hoạch",
     "showMore": "Xem thêm (còn {{count}})"

@@ -26,6 +26,7 @@ const claudeRuns = require("../lib/run-spawner");
 const codexRuns = require("../lib/codex-run-spawner");
 const cursorRuns = require("../lib/cursor-run-spawner");
 const { startCodexAppServer } = require("../lib/codex-app-server");
+const runQuestions = require("../lib/run-questions");
 
 const router = Router();
 
@@ -498,6 +499,24 @@ router.get("/:id", (req, res) => {
     return res.status(404).json({ error: { code: "ENOTFOUND", message: "run not found" } });
   }
   return res.json(handle);
+});
+
+router.get("/:id/questions", (req, res) =>
+  res.json({ questions: runQuestions.forRun(req.params.id) })
+);
+
+router.post("/:id/questions/:qid/answer", (req, res) => {
+  const body = req.body || {};
+  try {
+    const e = runQuestions.answer(req.params.id, req.params.qid, {
+      index: body.index,
+      selected: body.selected,
+      other: body.other,
+    });
+    return res.json(runQuestions.publicEntry(e));
+  } catch (err) {
+    return res.status(err.status || 400).json({ error: { code: err.code, message: err.message } });
+  }
 });
 
 router.delete("/:id", (req, res) => {

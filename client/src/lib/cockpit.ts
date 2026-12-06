@@ -49,10 +49,36 @@ export interface Decision {
     threadId?: string;
     gate?: string;
     runId?: string;
+    /** run-question rows: question id and the index inside a multi-question entry. */
+    qid?: string;
+    index?: number;
     step?: string;
     shown?: string[];
     sendBack?: string[];
   };
+}
+
+/** One question a cockpit-started Claude run is waiting on (K6). */
+export interface RunQuestionEntry {
+  qid: string;
+  runId: string;
+  toolUseId: string;
+  questions: Array<{
+    question: string;
+    header?: string;
+    multiSelect?: boolean;
+    options: DecisionOption[];
+  }>;
+  answers: Array<null | { selected: string[]; other?: string }>;
+  status: "pending" | "resolved" | "cancelled";
+  askedAt: string;
+  resolvedAt?: string;
+}
+
+export interface RunQuestionAnswer {
+  index: number;
+  selected: string[];
+  other?: string;
 }
 
 export type FlowStatus = "running" | "gate" | "done" | "failed" | "stopped" | "interrupted";
@@ -387,6 +413,13 @@ export const cockpit = {
   decisionProjects: () => request<{ projects: DecisionProject[] }>("/decisions/projects"),
   decisions: (a: { project: string; status?: string; q?: string; limit?: number }) =>
     request<{ decisions: Decision[]; pending: number }>(`/decisions?${qs(a)}`),
+  runQuestions: (runId: string) =>
+    request<{ questions: RunQuestionEntry[] }>(`/run/${encodeURIComponent(runId)}/questions`),
+  answerRunQuestion: (runId: string, qid: string, a: RunQuestionAnswer) =>
+    request<RunQuestionEntry>(
+      `/run/${encodeURIComponent(runId)}/questions/${encodeURIComponent(qid)}/answer`,
+      { method: "POST", ...json(a) }
+    ),
   designs: (project: string) =>
     request<{ designs: DesignFile[] }>(`/decisions/designs?${qs({ project })}`),
   /** Relative URL only: the API may need a token header, so open files with {@link openDesign}. */

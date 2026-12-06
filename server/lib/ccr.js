@@ -154,4 +154,76 @@ function writeConfig(built) {
   return { written: true, path: file };
 }
 
-module.exports = { ccrDir, installPreview, installRun, status, buildConfig, writeConfig };
+// Output field -> candidate column names, first match wins. Body, request, response and error
+// columns are deliberately absent: only names listed here are ever selected.
+const LOG_COLUMNS = {
+  at: ["request_time", "created_at", "timestamp", "time", "ts"],
+  provider: ["resolved_provider", "provider"],
+  model: ["resolved_model", "model"],
+  status: ["status_code", "status"],
+  duration_ms: ["duration_ms", "latency_ms", "duration"],
+  input_tokens: ["input_tokens", "prompt_tokens"],
+  output_tokens: ["output_tokens", "completion_tokens"],
+  cost_usd: ["cost_usd", "estimated_cost", "cost"],
+};
+const quote = (name) => `"${String(name).replace(/"/g, '""')}"`;
+
+/** Summary rows from ccr's request log, opened read-only. Never throws, never returns bodies. */
+function readRequestLogs({ limit = 200 } = {}) {
+  const file = path.join(ccrDir(), "app-data", "request-logs.sqlite");
+  const empty = (note) => ({ items: [], note });
+  if (!fs.existsSync(file)) return empty("no-log-file");
+  let db;
+  try {
+    const Database = require("../compat-sqlite");
+    db = new Database(file, { readonly: true, fileMustExist: true });
+    const tables = db
+      .prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'")
+      .all()
+      .map((t) => t.name);
+    let best = null;
+    for (const table of tables) {
+      const cols = new Set(
+        db
+          .prepare(`PRAGMA table_info(${quote(table)})`)
+          .all()
+          .map((c) => c.name)
+      );
+      const picked = Object.entries(LOG_COLUMNS)
+        .map(([field, names]) => [field, names.find((n) => cols.has(n))])
+        .filter(([, col]) => col);
+      if (picked.length > (best?.picked.length || 0)) best = { table, picked };
+    }
+    if (!best) return empty("unknown-schema");
+    const at = best.picked.find(([f]) => f === "at");
+    const sql =
+      `SELECT ${best.picked.map(([f, c]) => `${quote(c)} AS ${quote(f)}`).join(", ")} ` +
+      `FROM ${quote(best.table)}${at ? ` ORDER BY ${quote(at[1])} DESC` : ""} LIMIT ?`;
+    const n = Math.min(Math.max(Math.trunc(Number(limit)) || 200, 1), 1000);
+    const items = db
+      .prepare(sql)
+      .all(n)
+      .map((row) => {
+        const out = {};
+        for (const f of Object.keys(LOG_COLUMNS)) out[f] = row[f] ?? null;
+        return out;
+      });
+    return { items, note: null };
+  } catch {
+    return empty("unreadable");
+  } finally {
+    try {
+      db?.close();
+    } catch {}
+  }
+}
+
+module.exports = {
+  ccrDir,
+  installPreview,
+  installRun,
+  status,
+  buildConfig,
+  writeConfig,
+  readRequestLogs,
+};

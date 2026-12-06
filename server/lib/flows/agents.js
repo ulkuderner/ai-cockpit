@@ -28,7 +28,12 @@ function killGroup(child) {
 function spawnLogged(cmd, args, opts, logPath, timeoutMs) {
   fs.mkdirSync(path.dirname(logPath), { recursive: true });
   const log = fs.createWriteStream(logPath);
-  const child = spawn(cmd, args, { ...opts, detached: process.platform !== "win32" });
+  // stdin ignored: `opencode run` reads a piped stdin until EOF and would hang forever on an open pipe.
+  const child = spawn(cmd, args, {
+    ...opts,
+    stdio: ["ignore", "pipe", "pipe"],
+    detached: process.platform !== "win32",
+  });
   child.stdout.pipe(log, { end: false });
   child.stderr.pipe(log, { end: false });
   let timedOut = false;

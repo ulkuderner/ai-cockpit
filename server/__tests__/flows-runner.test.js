@@ -293,3 +293,11 @@ it("a run without an approval hash does not start by default", async () => {
   assert.equal(store.getRun(db, run.id).status, "gate");
   assert.equal(agents.calls.length, 0);
 });
+
+it("runScript closes stdin so commands that read it do not hang", async () => {
+  const logPath = path.join(root, "log", "stdin.log");
+  // `cat` waits for EOF on stdin; an open pipe would hold it until the timeout (exit 124)
+  const res = await realAgents.runScript({ komut: "cat", cwd: root, logPath, timeoutMs: 3000 })
+    .promise;
+  assert.equal(res.exitCode, 0);
+});

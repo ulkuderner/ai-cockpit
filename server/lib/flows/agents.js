@@ -163,16 +163,25 @@ function gitWriteDirs(cwd, repo) {
 
 // Files a later git run outside the sandbox trusts: `.git` names the git dir, `commondir` the shared one,
 // `config.worktree` can set hooks. The granted worktree dir holds the last two; --add-dir takes only folders.
-function guardFiles(cwd, dirs) {
-  // Only a linked worktree has these as files; in a main checkout `.git` is the repo itself and is never touched.
+function guardFiles(cwd, dirs, repo) {
+  // A confirmed main checkout: `.git` is the repo itself, never snapshotted or touched.
+  let main = false;
+  try {
+    main =
+      fs.realpathSync(cwd) === fs.realpathSync(repo) &&
+      fs.lstatSync(path.join(cwd, ".git")).isDirectory();
+  } catch {
+    /* not confirmed: guard */
+  }
   const own = dirs.find((d) => path.basename(path.dirname(d)) === "worktrees");
-  if (!own) return [];
-  return [
-    path.join(cwd, ".git"),
-    path.join(own, "commondir"),
-    path.join(own, "config.worktree"),
-    path.join(own, "gitdir"),
-  ];
+  const files = main ? [] : [path.join(cwd, ".git")];
+  if (own)
+    files.push(
+      path.join(own, "commondir"),
+      path.join(own, "config.worktree"),
+      path.join(own, "gitdir")
+    );
+  return files;
 }
 const snapshot = (files) =>
   files.map((f) => {
@@ -213,7 +222,7 @@ function runCodex({ model, prompt, cwd, repo, logPath, timeoutMs }) {
   for (const d of dirs) args.push("--add-dir", d);
   if (model) args.push("-m", model);
   args.push("--", prompt);
-  const before = snapshot(guardFiles(cwd, dirs));
+  const before = snapshot(guardFiles(cwd, dirs, repo));
   const { promise, kill } = spawnLogged("codex", args, { cwd }, logPath, timeoutMs);
   return {
     promise: promise.then((r) => {

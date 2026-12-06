@@ -461,7 +461,7 @@ it("gitWriteDirs refuses a symlinked .git", () => {
 it("restore handles a guarded file swapped for a folder and still restores the others", () => {
   const { wt, own } = fakeWorktree("dirswap");
   fs.writeFileSync(path.join(own, "commondir"), "../..\n");
-  const files = realAgents.guardFiles(wt, [own]);
+  const files = realAgents.guardFiles(wt, [own], path.dirname(own));
   const before = realAgents.snapshot(files);
   fs.rmSync(path.join(wt, ".git"));
   fs.mkdirSync(path.join(wt, ".git", "hooks"), { recursive: true });
@@ -490,7 +490,7 @@ it("a codex step in a main checkout never touches its .git folder", async () => 
   const repo = path.join(fs.realpathSync(root), "maincheckout");
   fs.mkdirSync(path.join(repo, ".git", "objects"), { recursive: true });
   fs.writeFileSync(path.join(repo, ".git", "HEAD"), "ref: refs/heads/main\n");
-  assert.deepEqual(realAgents.guardFiles(repo, realAgents.gitWriteDirs(repo, repo)), []);
+  assert.deepEqual(realAgents.guardFiles(repo, realAgents.gitWriteDirs(repo, repo), repo), []);
   const bin = path.join(root, "bin-main");
   fs.mkdirSync(bin, { recursive: true });
   fs.writeFileSync(path.join(bin, "codex"), "#!/bin/sh\nexit 0\n", { mode: 0o755 });
@@ -519,4 +519,12 @@ it("restore skips a path that was not a regular file before the step", () => {
   const before = realAgents.snapshot([dir]);
   assert.deepEqual(realAgents.restore(before), []);
   assert.ok(fs.existsSync(path.join(dir, "inner")));
+});
+
+it("a worktree whose git dir fails the check still has its .git file guarded", () => {
+  const { main, wt } = fakeWorktree("unchecked");
+  fs.writeFileSync(path.join(wt, ".git"), "gitdir: /not/the/repo\n");
+  const repo = path.dirname(main);
+  assert.deepEqual(realAgents.gitWriteDirs(wt, repo), []);
+  assert.deepEqual(realAgents.guardFiles(wt, [], repo), [path.join(wt, ".git")]);
 });

@@ -129,6 +129,8 @@ function gitWriteDirs(cwd, repo) {
       .filter((d) => fs.existsSync(d) && plainDir(d) && real(d) === d);
     if (real(cwd) === real(repo)) return dirs;
     // A worktree: its `.git` file names <common>/worktrees/<name>, whose `gitdir` file points back here.
+    const dotGit = fs.lstatSync(path.join(cwd, ".git"));
+    if (!dotGit.isFile() || dotGit.isSymbolicLink()) return [];
     const m = fs.readFileSync(path.join(cwd, ".git"), "utf8").match(/^gitdir:\s*(.+)$/m);
     if (!m) return [];
     const own = real(path.resolve(cwd, m[1].trim()));
@@ -141,13 +143,61 @@ function gitWriteDirs(cwd, repo) {
   }
 }
 
+// Files a later git run outside the sandbox trusts: `.git` names the git dir, `commondir` the shared one,
+// `config.worktree` can set hooks. The granted worktree dir holds the last two; --add-dir takes only folders.
+function guardFiles(cwd, dirs) {
+  const own = dirs.find((d) => path.basename(path.dirname(d)) === "worktrees");
+  const files = [path.join(cwd, ".git")];
+  if (own)
+    files.push(
+      path.join(own, "commondir"),
+      path.join(own, "config.worktree"),
+      path.join(own, "gitdir")
+    );
+  return files;
+}
+const snapshot = (files) =>
+  files.map((f) => {
+    try {
+      return fs.lstatSync(f).isSymbolicLink() ? { f, link: true } : { f, text: fs.readFileSync(f) };
+    } catch {
+      return { f, text: null };
+    }
+  });
+// Puts every guarded file back as it was; returns the ones the agent had changed.
+function restore(before) {
+  const changed = [];
+  for (const { f, text } of before) {
+    const now = snapshot([f])[0];
+    if (!now.link && (now.text === null ? text === null : text !== null && now.text.equals(text)))
+      continue;
+    changed.push(f);
+    fs.rmSync(f, { force: true });
+    if (text !== null) fs.writeFileSync(f, text);
+  }
+  return changed;
+}
+
 function runCodex({ model, prompt, cwd, repo, logPath, timeoutMs }) {
+  const dirs = repo ? gitWriteDirs(cwd, repo) : [];
   const args = ["exec", "--json", "-C", cwd, "-s", "workspace-write"];
-  for (const d of repo ? gitWriteDirs(cwd, repo) : []) args.push("--add-dir", d);
+  for (const d of dirs) args.push("--add-dir", d);
   if (model) args.push("-m", model);
   args.push("--", prompt);
+  const before = snapshot(guardFiles(cwd, dirs));
   const { promise, kill } = spawnLogged("codex", args, { cwd }, logPath, timeoutMs);
-  return { promise: promise.then((r) => ({ ...r, sessionId: codexThreadId(logPath) })), kill };
+  return {
+    promise: promise.then((r) => {
+      const changed = restore(before);
+      if (changed.length)
+        fs.appendFileSync(
+          logPath,
+          `\n[kokpit] Ajan git yönlendirme dosyalarını değiştirdi, geri alındı: ${changed.join(", ")}\n`
+        );
+      return { exitCode: changed.length ? 1 : r.exitCode, sessionId: codexThreadId(logPath) };
+    }),
+    kill,
+  };
 }
 
 function runAgent({ ajan, model, prompt, cwd, repo, logPath, timeoutMs }) {
@@ -198,4 +248,13 @@ function sessionCostUsd(db, sessionId) {
   return calculateCost(rows, rules).total_cost || 0;
 }
 
-module.exports = { runAgent, runScript, sessionCostUsd, codexThreadId, gitWriteDirs };
+module.exports = {
+  runAgent,
+  runScript,
+  sessionCostUsd,
+  codexThreadId,
+  gitWriteDirs,
+  guardFiles,
+  snapshot,
+  restore,
+};

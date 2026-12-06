@@ -413,3 +413,47 @@ function fakeWorktree(name) {
   fs.writeFileSync(path.join(wt, ".git"), `gitdir: ${own}\n`);
   return { main, wt, own };
 }
+
+it("a codex step that rewrites commondir or .git fails and both are put back", async () => {
+  const { main, wt, own } = fakeWorktree("tamper");
+  const bin = path.join(root, "bin-tamper");
+  fs.mkdirSync(bin, { recursive: true });
+  // Fake codex that redirects git to a folder it controls.
+  fs.writeFileSync(
+    path.join(bin, "codex"),
+    `#!/bin/sh\necho /evil > "${path.join(own, "commondir")}"\necho "gitdir: /evil" > "${path.join(wt, ".git")}"\necho "[core] hooksPath=/evil" > "${path.join(own, "config.worktree")}"\n`,
+    { mode: 0o755 }
+  );
+  fs.writeFileSync(path.join(own, "commondir"), "../..\n");
+  const gitBefore = fs.readFileSync(path.join(wt, ".git"), "utf8");
+  const logPath = path.join(root, "log", "tamper.log");
+  const oldPath = process.env.PATH;
+  process.env.PATH = `${bin}:${oldPath}`;
+  let res;
+  try {
+    res = await realAgents.runAgent({
+      ajan: "codex",
+      prompt: "x",
+      cwd: wt,
+      repo: path.dirname(main),
+      logPath,
+      timeoutMs: 5000,
+    }).promise;
+  } finally {
+    process.env.PATH = oldPath;
+  }
+  assert.equal(res.exitCode, 1);
+  assert.equal(fs.readFileSync(path.join(own, "commondir"), "utf8"), "../..\n");
+  assert.equal(fs.readFileSync(path.join(wt, ".git"), "utf8"), gitBefore);
+  assert.ok(!fs.existsSync(path.join(own, "config.worktree")));
+  assert.match(fs.readFileSync(logPath, "utf8"), /geri alındı/);
+});
+
+it("gitWriteDirs refuses a symlinked .git", () => {
+  const { main, wt, own } = fakeWorktree("dotlink");
+  fs.rmSync(path.join(wt, ".git"));
+  const f = path.join(path.dirname(wt), "dotgit-target");
+  fs.writeFileSync(f, `gitdir: ${own}\n`);
+  fs.symlinkSync(f, path.join(wt, ".git"));
+  assert.deepEqual(realAgents.gitWriteDirs(wt, path.dirname(main)), []);
+});

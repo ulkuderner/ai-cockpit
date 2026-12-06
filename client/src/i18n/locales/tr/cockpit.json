@@ -180,7 +180,7 @@
         },
         {
           "title": "Ajanını seç, işi al",
-          "text": "Özetin altından Claude Code, Codex ya da Cursor'u seç ve boştaki bir görevde \"Al ve başlat\"a bas. Görev sana atanır, deponda task/<no> dalı açılır ve Ajan Çalıştır sayfası görev metniyle açılır. Başkası senden önce aldıysa uyarı alırsın."
+          "text": "Özetin altından Claude Code, Codex ya da Cursor'u seç ve boştaki bir görevde \"Al ve başlat\"a bas. Görev sana atanır, ayrı bir çalışma klasöründe task/<no> dalı açılır ve \"Görev alındı\" paneli çıkar; klasörü, dalı ve brief'i orada görürsün. \"Ajanı başlat\" Ajan Çalıştır sayfasını görev metniyle açar. Başkası senden önce aldıysa uyarı alırsın."
         },
         {
           "title": "Ajanı başlat ve izle",
@@ -213,7 +213,7 @@
         },
         {
           "title": "Ajanını seç, işi al",
-          "text": "Özetin altından Claude Code, Codex ya da Cursor'u seç ve boştaki bir görevde \"Al ve başlat\"a bas. Görev sana atanır, deponda task/<no> dalı açılır ve Ajan Çalıştır sayfası görev metniyle açılır. Başkası senden önce aldıysa uyarı alırsın."
+          "text": "Özetin altından Claude Code, Codex ya da Cursor'u seç ve boştaki bir görevde \"Al ve başlat\"a bas. Görev sana atanır, ayrı bir çalışma klasöründe task/<no> dalı açılır ve \"Görev alındı\" paneli çıkar; klasörü, dalı ve brief'i orada görürsün. \"Ajanı başlat\" Ajan Çalıştır sayfasını görev metniyle açar. Başkası senden önce aldıysa uyarı alırsın."
         },
         {
           "title": "Ajanı başlat ve izle",
@@ -236,7 +236,7 @@
         },
         {
           "title": "Ajanını seç, işi al",
-          "text": "Özetin altından Claude Code, Codex ya da Cursor'u seç ve boştaki bir görevde \"Al ve başlat\"a bas. Görev sana atanır, deponda task/<no> dalı açılır ve Ajan Çalıştır sayfası görev metniyle açılır. Başkası senden önce aldıysa uyarı alırsın."
+          "text": "Özetin altından Claude Code, Codex ya da Cursor'u seç ve boştaki bir görevde \"Al ve başlat\"a bas. Görev sana atanır, ayrı bir çalışma klasöründe task/<no> dalı açılır ve \"Görev alındı\" paneli çıkar; klasörü, dalı ve brief'i orada görürsün. \"Ajanı başlat\" Ajan Çalıştır sayfasını görev metniyle açar. Başkası senden önce aldıysa uyarı alırsın."
         },
         {
           "title": "Ajanı başlat ve izle",

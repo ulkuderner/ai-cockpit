@@ -180,7 +180,7 @@
         },
         {
           "title": "Chọn agent, nhận tác vụ",
-          "text": "Chọn Claude Code, Codex hoặc Cursor dưới phần tóm tắt và bấm \"Nhận và bắt đầu\" ở một tác vụ đang mở. Tác vụ được giao cho bạn, nhánh task/<n> được tạo và trang Run mở ra cùng nội dung tác vụ. Nếu ai đó nhận trước, bạn sẽ thấy cảnh báo."
+          "text": "Chọn Claude Code, Codex hoặc Cursor dưới phần tóm tắt và bấm \"Nhận và bắt đầu\" ở một tác vụ đang mở. Tác vụ được giao cho bạn, nhánh task/<n> được tạo trong một thư mục làm việc riêng và bảng \"Task claimed\" hiển thị thư mục, nhánh và brief. \"Start the agent\" mở trang Run cùng nội dung tác vụ. Nếu ai đó nhận trước, bạn sẽ thấy cảnh báo."
         },
         {
           "title": "Khởi động agent và theo dõi",
@@ -213,7 +213,7 @@
         },
         {
           "title": "Chọn agent, nhận tác vụ",
-          "text": "Chọn Claude Code, Codex hoặc Cursor dưới phần tóm tắt và bấm \"Nhận và bắt đầu\" ở một tác vụ đang mở. Tác vụ được giao cho bạn, nhánh task/<n> được tạo và trang Run mở ra cùng nội dung tác vụ. Nếu ai đó nhận trước, bạn sẽ thấy cảnh báo."
+          "text": "Chọn Claude Code, Codex hoặc Cursor dưới phần tóm tắt và bấm \"Nhận và bắt đầu\" ở một tác vụ đang mở. Tác vụ được giao cho bạn, nhánh task/<n> được tạo trong một thư mục làm việc riêng và bảng \"Task claimed\" hiển thị thư mục, nhánh và brief. \"Start the agent\" mở trang Run cùng nội dung tác vụ. Nếu ai đó nhận trước, bạn sẽ thấy cảnh báo."
         },
         {
           "title": "Khởi động agent và theo dõi",
@@ -236,7 +236,7 @@
         },
         {
           "title": "Chọn agent, nhận tác vụ",
-          "text": "Chọn Claude Code, Codex hoặc Cursor dưới phần tóm tắt và bấm \"Nhận và bắt đầu\" ở một tác vụ đang mở. Tác vụ được giao cho bạn, nhánh task/<n> được tạo và trang Run mở ra cùng nội dung tác vụ. Nếu ai đó nhận trước, bạn sẽ thấy cảnh báo."
+          "text": "Chọn Claude Code, Codex hoặc Cursor dưới phần tóm tắt và bấm \"Nhận và bắt đầu\" ở một tác vụ đang mở. Tác vụ được giao cho bạn, nhánh task/<n> được tạo trong một thư mục làm việc riêng và bảng \"Task claimed\" hiển thị thư mục, nhánh và brief. \"Start the agent\" mở trang Run cùng nội dung tác vụ. Nếu ai đó nhận trước, bạn sẽ thấy cảnh báo."
         },
         {
           "title": "Khởi động agent và theo dõi",

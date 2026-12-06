@@ -4,7 +4,7 @@
  * @author Caglar Ulkuderner
  */
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router";
 import {
@@ -176,6 +176,7 @@ function DirPicker({
 }) {
   const { t } = useTranslation("cockpit");
   const [view, setView] = useState<Awaited<ReturnType<typeof cockpit.communityDirs>> | null>(null);
+  const dialogRef = useModal(onClose, false);
   const [err, setErr] = useState<string | null>(null);
   const open = useCallback((p?: string) => {
     cockpit.communityDirs(p).then(
@@ -189,6 +190,7 @@ function DirPicker({
   useEffect(() => open(start || undefined), [open, start]);
   return (
     <div
+      ref={dialogRef}
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-4 backdrop-blur-sm"
       role="dialog"
       aria-modal="true"
@@ -528,12 +530,14 @@ function ReviewDialog({
   > | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const dialogRef = useModal(onClose, busy);
   useEffect(() => {
     cockpit.communityPrPreview(task.number).then(setPreview, (x: Error) => setErr(x.message));
   }, [task.number]);
   const quote = (a: string) => (/^[\w./:@=-]+$/.test(a) ? a : `'${a.replace(/'/g, "'\\''")}'`);
   return (
     <div
+      ref={dialogRef}
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-4 backdrop-blur-sm"
       role="dialog"
       aria-modal="true"
@@ -597,16 +601,53 @@ function ReviewDialog({
   );
 }
 
-/** Escape closes a dialog (WAI-ARIA modal dialog pattern). */
-function useEscape(onClose: () => void, busy: boolean) {
+const FOCUSABLE =
+  'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+
+/**
+ * WAI-ARIA modal dialog keys: Escape closes, Tab and Shift+Tab stay inside the dialog, and focus
+ * returns to where it was when the dialog closes. Put the returned ref on the `role="dialog"` element.
+ */
+function useModal(onClose: () => void, busy: boolean) {
+  const ref = useRef<HTMLDivElement>(null);
+  // Read during the first render: an autoFocus field takes focus before any effect runs.
+  const [before] = useState(() =>
+    document.activeElement instanceof HTMLElement ? document.activeElement : null
+  );
+  useEffect(() => {
+    // An autoFocus field inside wins; otherwise land on the first control.
+    const timer = window.setTimeout(() => {
+      const box = ref.current;
+      if (box && !box.contains(document.activeElement))
+        box.querySelector<HTMLElement>(FOCUSABLE)?.focus();
+    }, 0);
+    return () => {
+      window.clearTimeout(timer);
+      before?.focus?.();
+    };
+  }, [before]);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       // While a write runs the dialog stays, so its result or error is seen.
       if (e.key === "Escape" && !busy) onClose();
+      if (e.key !== "Tab" || !ref.current) return;
+      const items = ref.current.querySelectorAll<HTMLElement>(FOCUSABLE);
+      if (items.length === 0) return;
+      const first = items[0]!;
+      const last = items[items.length - 1]!;
+      const inside = ref.current.contains(document.activeElement);
+      if (e.shiftKey && (!inside || document.activeElement === first)) {
+        e.preventDefault();
+        last.focus();
+      } else if (!e.shiftKey && (!inside || document.activeElement === last)) {
+        e.preventDefault();
+        first.focus();
+      }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [onClose, busy]);
+  return ref;
 }
 
 /** Release with a handover note: the exact comment is previewed from the API before anything is written; the branch and worktree are kept. */
@@ -626,7 +667,7 @@ function ReleaseDialog({
   const [previewFor, setPreviewFor] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  useEscape(onClose, busy);
+  const dialogRef = useModal(onClose, busy);
   useEffect(() => {
     let alive = true;
     const timer = setTimeout(() => {
@@ -650,6 +691,7 @@ function ReleaseDialog({
   const previewReady = preview !== null && previewFor === note && !err;
   return (
     <div
+      ref={dialogRef}
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-4 backdrop-blur-sm"
       role="dialog"
       aria-modal="true"
@@ -743,7 +785,7 @@ function PlanSyncDialog({
   const [err, setErr] = useState<string | null>(null);
   const [planFile, setPlanFile] = useState(cfg.planFile ?? "");
   const [busy, setBusy] = useState(false);
-  useEscape(onClose, busy);
+  const dialogRef = useModal(onClose, busy);
 
   const fetchPreview = useCallback(() => {
     setBusy(true);
@@ -778,6 +820,7 @@ function PlanSyncDialog({
 
   return (
     <div
+      ref={dialogRef}
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-4 backdrop-blur-sm"
       role="dialog"
       aria-modal="true"

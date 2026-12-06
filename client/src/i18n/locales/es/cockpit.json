@@ -180,7 +180,7 @@
         },
         {
           "title": "Elige tu agente y toma una tarea",
-          "text": "Elige Claude Code, Codex o Cursor bajo el resumen y pulsa \"Tomar y empezar\" en una tarea abierta. Se te asigna, se crea una rama task/<n> y se abre la página Run con el texto de la tarea. Si alguien la tomó antes, verás una advertencia."
+          "text": "Elige Claude Code, Codex o Cursor bajo el resumen y pulsa \"Tomar y empezar\" en una tarea abierta. Se te asigna, se crea una rama task/<n> en una carpeta de trabajo aparte y el panel \"Task claimed\" muestra la carpeta, la rama y el brief. \"Start the agent\" abre la página Run con el texto de la tarea. Si alguien la tomó antes, verás una advertencia."
         },
         {
           "title": "Inicia el agente y observa",
@@ -213,7 +213,7 @@
         },
         {
           "title": "Elige tu agente y toma una tarea",
-          "text": "Elige Claude Code, Codex o Cursor bajo el resumen y pulsa \"Tomar y empezar\" en una tarea abierta. Se te asigna, se crea una rama task/<n> y se abre la página Run con el texto de la tarea. Si alguien la tomó antes, verás una advertencia."
+          "text": "Elige Claude Code, Codex o Cursor bajo el resumen y pulsa \"Tomar y empezar\" en una tarea abierta. Se te asigna, se crea una rama task/<n> en una carpeta de trabajo aparte y el panel \"Task claimed\" muestra la carpeta, la rama y el brief. \"Start the agent\" abre la página Run con el texto de la tarea. Si alguien la tomó antes, verás una advertencia."
         },
         {
           "title": "Inicia el agente y observa",
@@ -236,7 +236,7 @@
         },
         {
           "title": "Elige tu agente y toma una tarea",
-          "text": "Elige Claude Code, Codex o Cursor bajo el resumen y pulsa \"Tomar y empezar\" en una tarea abierta. Se te asigna, se crea una rama task/<n> y se abre la página Run con el texto de la tarea. Si alguien la tomó antes, verás una advertencia."
+          "text": "Elige Claude Code, Codex o Cursor bajo el resumen y pulsa \"Tomar y empezar\" en una tarea abierta. Se te asigna, se crea una rama task/<n> en una carpeta de trabajo aparte y el panel \"Task claimed\" muestra la carpeta, la rama y el brief. \"Start the agent\" abre la página Run con el texto de la tarea. Si alguien la tomó antes, verás una advertencia."
         },
         {
           "title": "Inicia el agente y observa",

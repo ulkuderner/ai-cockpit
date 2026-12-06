@@ -180,7 +180,7 @@
         },
         {
           "title": "Pick your agent, claim a task",
-          "text": "Choose Claude Code, Codex or Cursor under the summary and press \"Claim and start\" on an open task. It is assigned to you, a task/<n> branch is created and the Run page opens with the task text. If someone claimed it first you get a warning."
+          "text": "Choose Claude Code, Codex or Cursor under the summary and press \"Claim and start\" on an open task. It is assigned to you, a task/<n> branch is created in a separate working folder and the \"Task claimed\" panel shows the folder, branch and brief. \"Start the agent\" opens the Run page with the task text. If someone claimed it first you get a warning."
         },
         {
           "title": "Start the agent and watch",
@@ -213,7 +213,7 @@
         },
         {
           "title": "Pick your agent, claim a task",
-          "text": "Choose Claude Code, Codex or Cursor under the summary and press \"Claim and start\" on an open task. It is assigned to you, a task/<n> branch is created and the Run page opens with the task text. If someone claimed it first you get a warning."
+          "text": "Choose Claude Code, Codex or Cursor under the summary and press \"Claim and start\" on an open task. It is assigned to you, a task/<n> branch is created in a separate working folder and the \"Task claimed\" panel shows the folder, branch and brief. \"Start the agent\" opens the Run page with the task text. If someone claimed it first you get a warning."
         },
         {
           "title": "Start the agent and watch",
@@ -236,7 +236,7 @@
         },
         {
           "title": "Pick your agent, claim a task",
-          "text": "Choose Claude Code, Codex or Cursor under the summary and press \"Claim and start\" on an open task. It is assigned to you, a task/<n> branch is created and the Run page opens with the task text. If someone claimed it first you get a warning."
+          "text": "Choose Claude Code, Codex or Cursor under the summary and press \"Claim and start\" on an open task. It is assigned to you, a task/<n> branch is created in a separate working folder and the \"Task claimed\" panel shows the folder, branch and brief. \"Start the agent\" opens the Run page with the task text. If someone claimed it first you get a warning."
         },
         {
           "title": "Start the agent and watch",

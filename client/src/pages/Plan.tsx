@@ -407,6 +407,7 @@ export default function Plan() {
   const [plans, setPlans] = useState<PlanData[] | null>(null);
   const [active, setActive] = useState<string | null>(null);
   const [unplanned, setUnplanned] = useState<Array<{ root: string; name: string }>>([]);
+  const [actionErr, setActionErr] = useState<string | null>(null);
 
   const load = useCallback(
     () =>
@@ -439,14 +440,19 @@ export default function Plan() {
 
   const plan = plans?.find((p) => p.id === active) ?? plans?.[0] ?? null;
 
-  const setStatus = async (taskId: string, s: "todo" | "done" | "blocked") => {
-    await cockpit.setStatus(plan!.id, taskId, s);
+  // Reload either way so the board drops any change the server refused.
+  const act = async (fn: () => Promise<unknown>) => {
+    try {
+      await fn();
+      setActionErr(null);
+    } catch (x) {
+      setActionErr((x as Error).message);
+    }
     load();
   };
-  const setOrder = async (order: string[]) => {
-    await cockpit.setOrder(plan!.id, order);
-    load();
-  };
+  const setStatus = (taskId: string, s: "todo" | "done" | "blocked") =>
+    act(() => cockpit.setStatus(plan!.id, taskId, s));
+  const setOrder = (order: string[]) => act(() => cockpit.setOrder(plan!.id, order));
 
   return (
     <div className="space-y-6 animate-fade-in">
@@ -517,6 +523,12 @@ export default function Plan() {
             label={t("planNotFound", { name: u.name })}
           />
         ))}
+
+      {actionErr && (
+        <div className="card p-5 text-sm text-red-400" role="alert">
+          {actionErr}
+        </div>
+      )}
 
       {plan?.error && (
         <div className="card p-5 text-sm text-red-400" role="alert">

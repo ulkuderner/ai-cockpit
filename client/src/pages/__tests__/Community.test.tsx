@@ -205,6 +205,38 @@ describe("Community board — D1 task states", () => {
     expect(cockpit.communityRelease).toHaveBeenCalledWith(11, "test notu");
   });
 
+  it("release dialog keeps Tab inside and gives focus back on Escape", async () => {
+    boardData = boardOf([
+      task({
+        number: 12,
+        state: "mine",
+        assignees: ["tester"],
+        claimed_at: "2026-11-04T06:00:00Z",
+      }),
+    ]);
+    await renderCommunity();
+    const opener = screen.getByRole("button", { name: "Bırak" });
+    opener.focus();
+    await act(async () => {
+      opener.click();
+    });
+    await settle();
+    const dialog = screen.getByRole("dialog");
+    const items = dialog.querySelectorAll<HTMLElement>("button:not([disabled]), textarea");
+    const first = items[0]!;
+    const last = items[items.length - 1]!;
+    last.focus();
+    fireEvent.keyDown(window, { key: "Tab" });
+    expect(document.activeElement).toBe(first);
+    fireEvent.keyDown(window, { key: "Tab", shiftKey: true });
+    expect(document.activeElement).toBe(last);
+    await act(async () => {
+      fireEvent.keyDown(window, { key: "Escape" });
+    });
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(document.activeElement).toBe(opener);
+  });
+
   it("plan-sync preview lists create/update counts and calls POST only after the confirm button", async () => {
     boardData = boardOf([task({ number: 14, state: "open" })]);
     planPreviewData = {

@@ -55,3 +55,11 @@ Tarih: 2026-12-06. Karar veren: Fable (kullanıcı vekili). Dayanak: `docs/super
 
 Planlardaki "kullanıcıya sun, onay al" adımlarını kullanıcı Fable'a devretti. Onaylar taslak hazırlandıkça buraya yazılır.
 
+| Taslak | Karar | Not | Karar veren |
+|---|---|---|---|
+| `specs/2026-12-06-d2-modeller-taslak.html` | Onaylandı (6 Aralık 2026) | Kapsam değişmiyor. Taslaktaki "Havuza ekle" düğmesi uygulamada anahtar (switch) olur | Fable (kullanıcı vekili) |
+| `specs/2026-12-06-d3-maliyet-taslak.html` | Onaylandı (6 Aralık 2026) | Kapsam değişmiyor | Fable (kullanıcı vekili) |
+| `specs/2026-12-06-d4-inceleme-taslak.html` | Onaylandı, bir düzeltmeyle (6 Aralık 2026) | "Yalnız yerel" repoda bulut inceleyici seçenekleri soluk değil, hiç gösterilmez (plan kuralı) | Fable (kullanıcı vekili) |
+| `specs/2026-12-06-d5-oneriler-taslak.html` | Onaylandı, bir düzeltmeyle (6 Aralık 2026) | Kural 5 metni tahtanın kalp atışı eşiğini (varsayılan 4 saat) söyler, "on gündür" değil | Fable (kullanıcı vekili) |
+
+Taslaklar tarayıcıda açılarak değil, içerikleri okunarak onaylandı.

@@ -261,5 +261,6 @@
     "mcp": "Quản lý máy chủ MCP",
     "plugin": "Quản lý plugin",
     "output-style": "Đổi kiểu đầu ra"
-  }
+  },
+  "localOnlyStrip": "This repo is labeled local models only: cloud agents are off. Starting an agent with a local model is not available yet."
 }

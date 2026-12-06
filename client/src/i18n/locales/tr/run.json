@@ -261,5 +261,6 @@
     "mcp": "MCP sunucularını yönet",
     "plugin": "Eklentileri yönet",
     "output-style": "Çıktı stilini değiştir"
-  }
+  },
+  "localOnlyStrip": "Bu repo yalnız yerel model etiketli: bulut ajanları kapalı. Yerel modelle ajan başlatma henüz yok."
 }

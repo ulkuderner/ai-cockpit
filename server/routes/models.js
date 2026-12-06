@@ -105,6 +105,10 @@ ccr.get(
   wrapAsync(() => require("../lib/ccr").status())
 );
 ccr.get(
+  "/logs",
+  wrap(() => require("../lib/ccr").readRequestLogs())
+);
+ccr.get(
   "/install/preview",
   wrap(() => require("../lib/ccr").installPreview())
 );

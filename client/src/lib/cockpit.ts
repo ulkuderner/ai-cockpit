@@ -458,6 +458,105 @@ export const cockpit = {
     request<{ url: string }>(`/community/tasks/${n}/pr`, { method: "POST" }),
 };
 
+export interface ModelAccount {
+  id: string;
+  provider: string;
+  account: string;
+  type: "subscription" | "api_key" | "local";
+  limit_source: string;
+  pool: boolean;
+  scope: string | null;
+  key_env?: string;
+  base_url?: string;
+}
+export interface OllamaModel {
+  name: string;
+  size: number | null;
+  cloud: boolean;
+  loaded: boolean;
+  size_vram: number | null;
+}
+export interface LocalModels {
+  ollama: { running: boolean; models: OllamaModel[] };
+  lmstudio: { running: boolean; models: Array<{ id: string; loaded: boolean | null }> };
+}
+export interface CcrStatus {
+  installed: boolean;
+  version: string | null;
+  gateway: { host: string; port: number; up: boolean };
+  hasSqlite: boolean;
+}
+export interface CcrConfigPreview {
+  redacted: unknown;
+  skipped: Array<{ id: string; reason: string }>;
+  warnings: Array<{ id: string; reason: string }>;
+  writable: boolean;
+}
+export interface CcrLogRow {
+  at: string | number | null;
+  provider: string | null;
+  model: string | null;
+  status: number | string | null;
+  duration_ms: number | null;
+  input_tokens: number | null;
+  output_tokens: number | null;
+  cost_usd: number | null;
+}
+export type RepoLabelValue = "cloud-ok" | "local-only";
+export interface RepoLabel {
+  label: RepoLabelValue;
+  explicit: boolean;
+  hint: RepoLabelValue | null;
+  enforceUnlabeled: boolean;
+}
+
+const jsonBody = (body: unknown) => ({ body: JSON.stringify(body) });
+const post = { method: "POST" };
+
+/** Models and accounts screen: registry, local model discovery, ccr and repo data label. */
+export const modelsApi = {
+  accounts: () => request<ModelAccount[]>("/models/accounts"),
+  addAccount: (a: {
+    type: "api_key" | "local";
+    provider: string;
+    account: string;
+    key_env?: string;
+    base_url?: string;
+  }) => request<ModelAccount>("/models/accounts", { ...post, ...jsonBody(a) }),
+  setPool: (id: string, pool: boolean) =>
+    request<ModelAccount>(`/models/accounts/${encodeURIComponent(id)}/pool`, {
+      method: "PUT",
+      ...jsonBody({ pool }),
+    }),
+  removeAccount: (id: string) =>
+    request(`/models/accounts/${encodeURIComponent(id)}`, { method: "DELETE" }),
+  localModels: () => request<LocalModels>("/models/local"),
+  ccrStatus: () => request<CcrStatus>("/ccr/status"),
+  ccrInstallPreview: () =>
+    request<{ command: string[]; installed: boolean; version: string | null }>(
+      "/ccr/install/preview"
+    ),
+  ccrInstall: () =>
+    request<{ ok: boolean; output: string }>("/ccr/install", {
+      ...post,
+      ...jsonBody({ confirm: true }),
+    }),
+  ccrConfigPreview: (cwd?: string) =>
+    request<CcrConfigPreview>("/ccr/config/preview", { ...post, ...jsonBody({ cwd }) }),
+  ccrConfigWrite: (cwd?: string) =>
+    request<{ written: boolean; reason?: string; path: string }>("/ccr/config", {
+      ...post,
+      ...jsonBody({ confirm: true, cwd }),
+    }),
+  ccrLogs: () => request<{ items: CcrLogRow[]; note: string | null }>("/ccr/logs"),
+  repoLabel: (cwd: string) =>
+    request<RepoLabel>(`/models/repo-label?cwd=${encodeURIComponent(cwd)}`),
+  setRepoLabel: (cwd: string, label: RepoLabelValue) =>
+    request("/models/repo-label", { method: "PUT", ...jsonBody({ cwd, label }) }),
+  setEnforceUnlabeled: (enforceUnlabeled: boolean) =>
+    request("/models/settings", { method: "PUT", ...jsonBody({ enforceUnlabeled }) }),
+};
+
 /** "3 sa 20 dk" style duration; null → "—". */
 export function formatDuration(ms: number | null, h: string, m: string): string {
   if (ms == null) return "—";

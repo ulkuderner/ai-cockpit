@@ -261,5 +261,6 @@
     "mcp": "MCP 서버 관리",
     "plugin": "플러그인 관리",
     "output-style": "출력 스타일 변경"
-  }
+  },
+  "localOnlyStrip": "This repo is labeled local models only: cloud agents are off. Starting an agent with a local model is not available yet."
 }

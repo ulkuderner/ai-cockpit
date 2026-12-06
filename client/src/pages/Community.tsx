@@ -165,7 +165,7 @@ function HowTo({
 }
 
 /** Server-side folder browser (a browser file picker cannot reveal absolute paths). Home directory only. */
-function DirPicker({
+export function DirPicker({
   start,
   onPick,
   onClose,
@@ -608,7 +608,7 @@ const FOCUSABLE =
  * WAI-ARIA modal dialog keys: Escape closes, Tab and Shift+Tab stay inside the dialog, and focus
  * returns to where it was when the dialog closes. Put the returned ref on the `role="dialog"` element.
  */
-function useModal(onClose: () => void, busy: boolean) {
+export function useModal(onClose: () => void, busy: boolean) {
   const ref = useRef<HTMLDivElement>(null);
   // Read during the first render: an autoFocus field takes focus before any effect runs.
   const [before] = useState(() =>

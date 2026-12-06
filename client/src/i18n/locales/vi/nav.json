@@ -137,5 +137,6 @@
     "actionReportIssue": "Báo lỗi trên GitHub",
     "actionReleases": "Xem ghi chú phát hành"
   },
-  "flowRun": "Lượt chạy luồng"
+  "flowRun": "Lượt chạy luồng",
+  "models": "Models"
 }

@@ -137,5 +137,6 @@
     "actionReportIssue": "GitHub에 문제 보고",
     "actionReleases": "릴리스 노트 보기"
   },
-  "flowRun": "플로우 실행"
+  "flowRun": "플로우 실행",
+  "models": "Models"
 }

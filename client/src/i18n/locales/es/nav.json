@@ -137,5 +137,6 @@
     "actionReportIssue": "Informar de un problema en GitHub",
     "actionReleases": "Ver las notas de la versión"
   },
-  "flowRun": "Ejecución del flujo"
+  "flowRun": "Ejecución del flujo",
+  "models": "Models"
 }

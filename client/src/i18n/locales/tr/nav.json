@@ -137,5 +137,6 @@
     "actionReportIssue": "GitHub'da sorun bildir",
     "actionReleases": "Sürüm notlarını gör"
   },
-  "flowRun": "Akış koşusu"
+  "flowRun": "Akış koşusu",
+  "models": "Modeller"
 }

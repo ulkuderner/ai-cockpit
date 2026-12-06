@@ -82,6 +82,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore
 import { flushSync } from "react-dom";
 import { Link, useNavigate, useSearchParams } from "react-router";
 import { Trans, useTranslation } from "react-i18next";
+import { modelsApi } from "../lib/cockpit";
 import {
   Play,
   Square,
@@ -893,6 +894,21 @@ export function Run() {
   const [sandbox, setSandbox] = useState<CodexSandbox>("workspace-write");
   const [effort, setEffort] = useState<EffortLevel>("");
   const [cwd, setCwd] = useState("");
+  // Cloud agents are off while the cwd's repo is labeled local-only (the server also answers 403 ELABEL).
+  const [cloudBlocked, setCloudBlocked] = useState(false);
+  useEffect(() => {
+    let live = true;
+    const block = (v: boolean) => live && setCloudBlocked(v);
+    if (!cwd) block(false);
+    else
+      modelsApi.repoLabel(cwd).then(
+        (r) => block(r.label === "local-only" && (r.explicit || r.enforceUnlabeled)),
+        () => block(false)
+      );
+    return () => {
+      live = false;
+    };
+  }, [cwd]);
   const [resumeSession, setResumeSession] = useState<Session | null>(null);
   const [handle, setHandle] = useState<RunHandle | null>(null);
   const [envelopes, setEnvelopes] = useState<Envelope[]>([]);
@@ -1461,7 +1477,7 @@ export function Run() {
     >
       <Header
         provider={provider || "claude"}
-        providerLocked={!!handle}
+        providerLocked={!!handle || cloudBlocked}
         onProviderChange={(next) => {
           if (handle) return;
           setProvider(next);
@@ -1509,8 +1525,15 @@ export function Run() {
         </div>
       )}
 
+      {cloudBlocked && (
+        <div className="rounded-lg border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-sm text-amber-200">
+          {t("localOnlyStrip")}
+        </div>
+      )}
+
       {!provider && (
         <ProviderChooser
+          blocked={cloudBlocked}
           onChoose={setProvider}
           onCancel={() => {
             // A direct deep-link to /run still has the browser's initial
@@ -2700,9 +2723,12 @@ function providerDisplayName(provider: RunProvider): string {
  * directly, instead of defaulting to a provider.
  */
 function ProviderChooser({
+  blocked,
   onChoose,
   onCancel,
 }: {
+  /** True while the cwd's repo is local-only: cloud agents cannot be chosen. */
+  blocked: boolean;
   /** Called with the chosen provider. */
   onChoose: (provider: RunProvider) => void;
   /** Called when the dialog is dismissed without choosing. */
@@ -2736,8 +2762,9 @@ function ProviderChooser({
           {(["claude", "codex", "cursor"] as const).map((option) => (
             <button
               key={option}
+              disabled={blocked}
               onClick={() => onChoose(option)}
-              className="group rounded-xl border border-border bg-surface-2 p-5 text-left transition-colors hover:border-accent/50 hover:bg-accent/5 focus:outline-none focus:ring-2 focus:ring-accent/40"
+              className={`group rounded-xl border border-border bg-surface-2 p-5 text-left transition-colors hover:border-accent/50 hover:bg-accent/5 focus:outline-none focus:ring-2 focus:ring-accent/40${blocked ? " cursor-not-allowed opacity-50" : ""}`}
             >
               <div className="flex items-center gap-2">
                 <span className="text-base font-semibold text-gray-100">

@@ -207,3 +207,22 @@ test("ollama: picks a qwen tag, 502 when none or unreachable, never a cloud tag"
   assert.equal(opts.redirect, "error");
   assert.ok(opts.signal);
 });
+
+test("runReview(claude) prefers structured_output and rejects an error envelope", async () => {
+  const envelope = (o) => (bin, args, opts, cb) => cb(null, JSON.stringify(o), "");
+  const out = await r.runReview({
+    reviewer: "claude",
+    prompt: "p",
+    cwd: "/w",
+    exec: envelope({
+      result: "serbest metin",
+      structured_output: { verdict: "bulgu", summary: "s", findings: [] },
+      total_cost_usd: 0.1,
+    }),
+  });
+  assert.equal(r.parseReview(out.text).review.verdict, "bulgu");
+  await assert.rejects(
+    r.runReview({ reviewer: "claude", prompt: "p", cwd: "/w", exec: envelope({ is_error: true }) }),
+    (e) => e.status === 502
+  );
+});

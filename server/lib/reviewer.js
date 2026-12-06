@@ -56,35 +56,20 @@ function validReview(o) {
   );
 }
 
-/** Index just past the balanced JSON object starting at `start`, or -1. */
-function balancedEnd(text, start) {
-  let depth = 0;
-  let inStr = false;
-  for (let i = start; i < text.length; i++) {
-    const c = text[i];
-    if (inStr) {
-      if (c === "\\") i++;
-      else if (c === '"') inStr = false;
-    } else if (c === '"') inStr = true;
-    else if (c === "{") depth++;
-    else if (c === "}" && --depth === 0) return i + 1;
-  }
-  return -1;
-}
-
-/** Fail closed: anything unparseable or off-schema becomes verdict "engel". */
+/**
+ * Fail closed: the whole output (one optional code fence aside) must be exactly one schema-valid
+ * JSON object. Searching free text for an object would let diff content echoed by the model
+ * supply a fake clean review.
+ */
 function parseReview(text) {
-  const s = typeof text === "string" ? text : "";
-  for (let i = s.indexOf("{"); i !== -1; i = s.indexOf("{", i + 1)) {
-    const end = balancedEnd(s, i);
-    if (end === -1) break;
-    try {
-      const o = JSON.parse(s.slice(i, end));
-      if (validReview(o)) return { ok: true, review: o };
-      return { ok: false, review: UNREADABLE() };
-    } catch {
-      // not JSON, try the next brace
-    }
+  let s = typeof text === "string" ? text.trim() : "";
+  const fence = /^```[a-zA-Z]*\r?\n([\s\S]*?)\r?\n```$/.exec(s);
+  if (fence) s = fence[1].trim();
+  try {
+    const o = JSON.parse(s);
+    if (s.startsWith("{") && validReview(o)) return { ok: true, review: o };
+  } catch {
+    // not a single JSON document
   }
   return { ok: false, review: UNREADABLE() };
 }
@@ -104,10 +89,31 @@ const INJECTION_PATTERNS = [
 function scanInstructions(diff) {
   const out = [];
   let file = "";
+  let prev = "";
+  // Lines left in the current hunk: inside a hunk "+++ x" is an ADDED line, not a file header.
+  let oldLeft = 0;
+  let newLeft = 0;
   for (const line of String(diff || "").split("\n")) {
-    if (line.startsWith("+++ ")) {
-      file = line.replace(/^\+\+\+ (b\/)?/, "").trim();
-      continue;
+    const inHunk = oldLeft > 0 || newLeft > 0;
+    const before = prev;
+    prev = line;
+    if (!inHunk) {
+      const h = /^@@ -\d+(?:,(\d+))? \+\d+(?:,(\d+))? @@/.exec(line);
+      if (h) {
+        oldLeft = h[1] === undefined ? 1 : Number(h[1]);
+        newLeft = h[2] === undefined ? 1 : Number(h[2]);
+        continue;
+      }
+      if (line.startsWith("+++ ")) {
+        file = line.replace(/^\+\+\+ (b\/)?/, "").trim();
+        // A real header follows "--- "; anything else is still scanned (fail closed).
+        if (before.startsWith("--- ")) continue;
+      }
+    } else if (line.startsWith("+")) newLeft--;
+    else if (line.startsWith("-")) oldLeft--;
+    else if (!line.startsWith("\\")) {
+      oldLeft--;
+      newLeft--;
     }
     if (!line.startsWith("+")) continue;
     for (const re of INJECTION_PATTERNS) {
@@ -340,8 +346,16 @@ async function runReview({
     } catch {
       throw failWith(502, "İnceleme çıktısı okunamadı");
     }
+    if (env?.is_error) throw failWith(502, "İnceleyici hata döndürdü");
+    // --json-schema puts the validated object in structured_output (verified with Claude Code, 6 Dec 2026).
+    const structured = env?.structured_output;
     return {
-      text: typeof env?.result === "string" ? env.result : "",
+      text:
+        structured && typeof structured === "object"
+          ? JSON.stringify(structured)
+          : typeof env?.result === "string"
+            ? env.result
+            : "",
       costUsd: typeof env?.total_cost_usd === "number" ? env.total_cost_usd : null,
     };
   }

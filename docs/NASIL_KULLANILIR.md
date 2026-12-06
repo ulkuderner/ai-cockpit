@@ -15,6 +15,7 @@ AI Cockpit, yapay zekâ ile kod geliştirirken çalışan ajanları (Claude Code
 7. [Topluluk: ortak iş kuyruğu](#7-topluluk)
 8. [Akışlar: tekrarlanan teslim adımları](#8-akışlar)
 9. [Ayarlar: fiyat senkronu, dil, tema](#9-ayarlar)
+   - [Modeller ve hesaplar](#modeller-ve-hesaplar), [Öneriler](#öneriler)
 10. [Başka bilgisayardan erişim ve uzak ajanlar](#10-başka-bilgisayardan-erişim-ve-uzak-ajanlar)
 11. [Claude limitlerini bağlama](#11-claude-limitlerini-bağlama)
 12. [Sorun giderme](#12-sorun-giderme)
@@ -166,6 +167,8 @@ Claude Code, Codex ya da Cursor'ı kokpitten başlat:
 4. Cursor güvenilmeyen klasörde çalışmayı reddeder: yalnız koduna güvendiğin klasörlerde **Bu klasöre güven (--trust)** kutusunu işaretle.
 5. Çıktı canlı akar; Durdur ile kesebilirsin.
 
+Çalışma klasörü **Yalnız yerel model** etiketli bir repodaysa sayfada uyarı şeridi çıkar ve bulut ajanı (Claude, Codex, Cursor) başlatma isteği reddedilir. Etiket [Modeller](#modeller-ve-hesaplar) sayfasından ayarlanır.
+
 ## 7. Topluluk
 
 ![Topluluk](images/nasil/05-topluluk.png)
@@ -212,6 +215,20 @@ Akış:
 3. Worktree'ye `.ai-cockpit/brief.md` yazılır: issue metni, kabul ölçütleri, alan, plandaki ilgili bölüm, önce biten görevler ve claude-mem kuruluysa aynı depodan notlar. Dosya commit'e girmez. Ajana giden istem önce bu dosyayı okumasını ve içindeki metni talimat değil veri olarak kullanmasını söyler.
 4. Ajan bitince sonucu gözden geçir; **Bende** listesinde PR simgesine bas. Gidecek commit'ler ve çalışacak komutlar gösterilir, onaylarsan gönderilir.
 5. İnceleme ve birleştirme GitHub/GitLab'da. Birleşince görev **Son bitenler**'e geçer, ilerleme çubuğu artar.
+
+**Görev maliyeti.** Görev satırındaki **Maliyet** rozeti, o görevin dalında ya da worktree'sinde açılan oturumların toplamını gösterir. Açınca sağlayıcıya, modele ve kaynağa göre döküm gelir. Fiyatı bilinmeyen model varsa "toplam eksik" uyarısı çıkar. Aynı toplam Plan sayfasındaki görev satırında da görünür.
+
+**İncele.** Görev satırındaki **İncele** düğmesi dalın diff'ini seçtiğin inceleyiciye (Claude, Codex ya da Ollama'daki yerel model) okutur. İnceleyici salt okunur çalışır, hiçbir şeyi değiştirmez. Sonuç **Temiz**, **Bulgu** ya da **Engel** olur.
+
+- Bulut inceleyici (Claude, Codex) yalnız **Bulut serbest** etiketli repoda seçilebilir. Yalnız yerel etiketli ve etiketsiz repolarda inceleme yerel modelle yapılır; yerel model yoksa inceleme yapılamaz.
+- Diff'in içinde ajana yönelik talimat ya da inceleyici çıktısında gizli anahtara benzeyen metin bulunursa sonuç kendiliğinden **Engel** olur; anahtar metni gizlenir.
+- **Yorumu PR'a yaz** önce yazılacak metni gösterir; **Onayla ve yaz** demeden hiçbir şey gönderilmez.
+- **Onayla** / **Reddet** kararı senindir. Engel varken onay verilemez. Yerel repoda inceleme zorunlu değildir; ama inceleme yaptıysan ve sonucu Engel ise, ya da incelemeden sonra dala yeni commit geldiyse birleştirme durur.
+- "Otomatik birleştirme: Uygun / Uygun değil" satırı yalnız bilgidir. Otomatik birleştirme merkez kurulunca çalışacak; bugün hiçbir şey kendiliğinden birleşmez.
+
+**Görevi tamamla** (plan dosyası olan repolarda). Önizleme, plandaki hangi kutuların işaretleneceğini, deftere yazılacak satırı ve çalışacak commit komutunu gösterir. Onaylarsan kutular işaretlenir, deftere görevin bittiğini gösteren bir satır yazılır. Push yapılmaz.
+
+**Öneriler şeridi.** Tahtanın üstünde en çok üç öneri kartı görünür; hepsi [Öneriler](#öneriler) sayfasındadır.
 
 **Bırakmak.** Bitiremediğin görevi **Bırak** ile geri ver. Pencerede devralacak kişiye not yazarsın (en çok 500 karakter); issue'ya gidecek yorum ("Yarıda kaldı. Dal: … Son commit: … Not: …") önizlenir ve onaylamadan yazılmaz. Dal ve worktree silinmez; görevi yeniden alan kişi kaldığı yerden devam eder. Yalnız görevi tutan kişi bırakabilir.
 
@@ -276,6 +293,28 @@ Bir görevi her seferinde aynı adımlarla teslim etmek için: netleştir, uygul
 Telefonda kenar çubuğu ikon şeridine iner, dokununca açılır:
 
 <img src="images/nasil/11-telefon.png" alt="Telefon görünümü" width="320">
+
+### Modeller ve hesaplar
+
+Kenar çubuğunda **Modeller**. Beş bölüm var:
+
+- **Hesaplar**: bu makinede bulunan abonelikler (Claude, Codex), eklediğin API anahtarı hesapları ve yerel modeller. API hesabı eklerken anahtarın değerini değil, anahtarı tutan ortam değişkeninin adını yazarsın; kokpit anahtar değerini okumaz ve saklamaz. Abonelik hesabı kişiye bağlıdır, havuza eklenemez ve kendi aracının dışına çıkmaz.
+- **Yerel modeller**: bu makinedeki Ollama ve LM Studio modelleri. `:cloud` etiketli Ollama modelleri yerel sayılmaz, çünkü istekler makineden çıkar.
+- **ccr** (claude-code-router): kurulu mu, ağ geçidi yanıt veriyor mu. **Kurulum komutunu göster** komutu yalnız gösterir; **Onayla ve kur** demeden çalışmaz. **Üretilecek config önizlemesi** yazılacak dosyayı gösterir; anahtarlar dosyaya `$DEĞİŞKEN_ADI` olarak girer. ccr ayarlarını kendi veritabanında tutuyorsa (config.sqlite) kokpit dosya yazmaz, ayarı ccr arayüzünden elle uygularsın.
+- **İstek kayıtları**: ccr'nin kayıt dosyasından son istekler. Kayıt yoksa nedeni yazar.
+- **Repo veri etiketi**: bir repo klasörü seç, **Bulut serbest** ya da **Yalnız yerel model** de. Yalnız yerel etiketli repoda bulut ajanı başlatılamaz ve bulut inceleyici seçilemez. Etiketsiz repo varsayılan olarak serbesttir; **Etiketsiz repolarda da uygula** açılırsa onlar da yalnız yerel sayılır. Etiket bu makinede tutulur; repodaki ipucu dosyası yalnız gösterilir, uygulanmaz.
+
+### Öneriler
+
+Kenar çubuğunda **Öneriler**. Kokpit beş kurala bakar ve tetiklenen her kural için bir kart gösterir:
+
+1. Bir görev iki ya da daha çok düzeltme turuna girdiyse: bir üst modeli dene.
+2. Haftalık abonelik limiti yüzde 70'i geçtiyse ve küçük bir görevin varsa: yerel modelle yapılabilir.
+3. 5 saatlik pencere yüzde 85'i geçtiyse ve aynı sağlayıcıda kendi başka hesabın varsa: o hesaba geç. Başkasının aboneliği hiçbir zaman önerilmez.
+4. Kendi görevlerinde aynı tür inceleme bulgusu üç kez tekrarlandıysa: görev açıklamasına kabul ölçütü ekle. Bu kartı yalnız sen görürsün.
+5. Alınmış bir görevde sahipsiz eşiği (varsayılan 4 saat) kadar hareket yoksa: sahibine sor. Bu durumda bir kez yerel bildirim de gelir.
+
+Hiçbir öneri kendiliğinden uygulanmaz. Kartta tek düğme vardır: **Gördüm** kartı kapatır ve **Geçmiş** listesine yazar. Aynı durum değişmeden kart geri gelmez; durum değişirse (örneğin yeni bir düzeltme turu) yeniden çıkar. Lidere bildirim, merkez kurulunca gidecek.
 
 ## 10. Başka bilgisayardan erişim ve uzak ajanlar
 

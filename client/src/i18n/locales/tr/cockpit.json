@@ -683,12 +683,12 @@
       "repeat-finding": "Aynı bulgu tekrarlıyor",
       "stale-task": "Hareketsiz görev"
     },
-    "fixRounds": "{{task}} {{rounds}} düzeltme turuna girdi ({{from}}). Bir üst modeli ({{to}}) denemek isteyebilirsiniz.",
-    "fixRoundsNoModel": "{{task}} {{rounds}} düzeltme turuna girdi. Bir üst model denemek isteyebilirsiniz.",
-    "weeklyLocal": "Haftalık pencere yüzde {{percent}}; {{task}} küçük bir görev. Yerel modelle ({{model}}) yapılabilir.",
+    "fixRounds": "Görev {{task}} {{rounds}} düzeltme turuna girdi ({{from}}). Bir üst modeli ({{to}}) denemek isteyebilirsiniz.",
+    "fixRoundsNoModel": "Görev {{task}} {{rounds}} düzeltme turuna girdi. Bir üst model denemek isteyebilirsiniz.",
+    "weeklyLocal": "Haftalık pencere yüzde {{percent}}; görev {{task}} küçük bir görev. Yerel modelle ({{model}}) yapılabilir.",
     "fiveHourSwitch": "{{provider}} 5 saatlik pencere yüzde {{percent}}. Aynı sağlayıcıda kullanabileceğiniz başka hesap: {{to}}.",
     "repeatFinding": "Gözden geçirmede \"{{kind}}\" bulgusu {{count}} kez tekrarlandı. Görev açıklamasına bir kabul ölçütü eklemek yardımcı olabilir.",
-    "staleTask": "{{task}} uzun süredir hareketsiz (sahibi: {{owner}}). Sürdürüp sürdürmediğini sorun.",
-    "staleTaskNoOwner": "{{task}} uzun süredir hareketsiz ve sahipsiz. Sürdürmek ya da bırakmak için sahibini belirleyin."
+    "staleTask": "Görev {{task}} uzun süredir hareketsiz (sahibi: {{owner}}). Sürdürüp sürdürmediğini sorun.",
+    "staleTaskNoOwner": "Görev {{task}} uzun süredir hareketsiz ve sahipsiz. Sürdürmek ya da bırakmak için sahibini belirleyin."
   }
 }

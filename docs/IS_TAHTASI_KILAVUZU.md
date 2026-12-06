@@ -145,6 +145,12 @@ Görevde uzun süre etkinlik olmazsa (canlı ajan yok ve son commit eşikten esk
    - Yerel git: görev dalı ana dala birleştirilir ve görev **Son bitenler**'e geçer.
 5. İnceleme ve birleştirme GitHub/GitLab'da yapılır. Birleşince issue kapanır, görev **Son bitenler**'e geçer, ilerleme çubuğu artar ve bu göreve bağlı görevler **Hazır** olur.
 
+**Teslimden önce incele (isteğe bağlı).** Görev satırındaki **İncele** düğmesi dalın diff'ini bir inceleyici modele okutur ve **Temiz**, **Bulgu** ya da **Engel** der. İnceleyici salt okunur çalışır. PR'a yorum ancak önizlemeyi onaylarsan yazılır. Yerel repoda inceleme sonucu Engel ise ya da incelemeden sonra dala yeni commit geldiyse birleştirme durur; yeniden incele. Bulut inceleyici yalnız Bulut serbest etiketli repoda seçilebilir. Ayrıntı: [Nasıl kullanılır, Topluluk](NASIL_KULLANILIR.md#7-topluluk).
+
+**Maliyet ve tamamlama.** Görev satırındaki **Maliyet** rozeti o görevin oturumlarının toplamını gösterir. Plan dosyası olan repoda **Görevi tamamla**, plandaki kutuları işaretler ve deftere bittiğini yazar; önce önizleme gelir, push yapılmaz.
+
+**Öneriler.** Tahtanın üstündeki şerit en çok üç öneri kartı gösterir (düzeltme turu, limit, tekrarlayan bulgu, hareketsiz görev). Kartlar yalnız öneridir; **Gördüm** ile kapanır.
+
 ## 9. Görevi bırakmak ve devralmak
 
 Bitiremeyeceğin görevi başkasına açmak için:

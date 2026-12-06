@@ -683,12 +683,12 @@
       "repeat-finding": "Same finding keeps coming back",
       "stale-task": "Inactive task"
     },
-    "fixRounds": "{{task}} went through {{rounds}} fix rounds ({{from}}). You may want to try the next model up ({{to}}).",
-    "fixRoundsNoModel": "{{task}} went through {{rounds}} fix rounds. You may want to try a higher model.",
-    "weeklyLocal": "Weekly window at {{percent}}%; {{task}} is a small task. A local model ({{model}}) can do it.",
+    "fixRounds": "Task {{task}} went through {{rounds}} fix rounds ({{from}}). You may want to try the next model up ({{to}}).",
+    "fixRoundsNoModel": "Task {{task}} went through {{rounds}} fix rounds. You may want to try a higher model.",
+    "weeklyLocal": "Weekly window at {{percent}}%; task {{task}} is a small task. A local model ({{model}}) can do it.",
     "fiveHourSwitch": "{{provider}} 5-hour window at {{percent}}%. Another account on the same provider you can use: {{to}}.",
     "repeatFinding": "The review finding \"{{kind}}\" repeated {{count}} times. Adding an acceptance criterion to the task description may help.",
-    "staleTask": "{{task}} has had no activity for a long time (owner: {{owner}}). Ask whether they are continuing.",
-    "staleTaskNoOwner": "{{task}} has had no activity for a long time and has no owner. Assign an owner to continue or drop it."
+    "staleTask": "Task {{task}} has had no activity for a long time (owner: {{owner}}). Ask whether they are continuing.",
+    "staleTaskNoOwner": "Task {{task}} has had no activity for a long time and has no owner. Assign an owner to continue or drop it."
   }
 }

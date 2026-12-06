@@ -63,3 +63,20 @@ Planlardaki "kullanıcıya sun, onay al" adımlarını kullanıcı Fable'a devre
 | `specs/2026-12-06-d5-oneriler-taslak.html` | Onaylandı, bir düzeltmeyle (6 Aralık 2026) | Kural 5 metni tahtanın kalp atışı eşiğini (varsayılan 4 saat) söyler, "on gündür" değil | Fable (kullanıcı vekili) |
 
 Taslaklar tarayıcıda açılarak değil, içerikleri okunarak onaylandı.
+
+## Uygulama sırasında alınan kararlar (Fable, kullanıcı vekili)
+
+- Ajan Çalıştır sayfası: yalnız yerel etiketli klasörde sağlayıcı seçici kapatılmadı. Uyarı şeridi gösterilir, bulut isteğini sunucu 403 ile reddeder. Neden: seçiciyi kapatmak sayfayı çıkmaza sokuyordu.
+- D4 i18n: var olan `community.review` metni korunup yeni grup `community.reviewer.*` adını aldı.
+- D5 kural 4: tekrarlayan bulgu kartı yalnız kokpit sahibinin kendi görevlerinden üretilir (sunucuda süzülür), başkasının bulguları bu makinede kart olmaz.
+- D5: görev başına model bilgisi yok (maliyet modülü model başına maliyet verir). Kural 1 kartı model adı olmadan "bir üst model deneyin" der.
+- D5: Öneriler sayfası zamanlayıcıyla yenilenmez; her açılışta bir kez okur (her okuma tahtayı sağlayıcıdan çeker).
+- D5: sahipsiz görev bildirimi gönderilemese de o durum için yeniden denenmez (bildirim yağmuru olmasın diye).
+
+## Güvenlik sıkılaştırmaları (gözden geçirme bulguları, hepsi testli)
+
+- `local-models.js`: yerel adres istekleri yönlendirmeyi izlemez (`redirect: "error"`).
+- `plan-write.js`: plan yolu dosyası yalnız yokken yazılır; defter dosyasında sembolik bağ izlenmez (`UNSAFE_PATH`).
+- `reviewer.js`: diff taraması hunk içindeki `+++` satırlarını da okur; inceleyici çıktısı tek bir JSON nesnesi olmak zorundadır.
+- `reviewer.js`: inceleyici süreci yalnız izinli ortam değişkenlerini alır; çıktıda gizli anahtara benzeyen metin gizlenir ve sonuç Engel olur.
+- `mcp/permission.js`: iptal edilen soru 401/404 dönünce beklemeyi bırakır (askıda kalan süreç).

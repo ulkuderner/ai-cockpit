@@ -242,7 +242,7 @@ Bir görevi her seferinde aynı adımlarla teslim etmek için: netleştir, uygul
 | `id` | hepsi | Adım adı: harf, rakam, `-`, `_` |
 | `tur` | hepsi | `agent`, `script` ya da `gate` |
 | `rol` | agent | Rol istemi dosyası (depoya göreli) |
-| `ajan`, `model` | agent | `claude` (ör. `opus`, `sonnet`) ya da `opencode` (ör. `zai-coding-plan/glm-5.3`). Codex ve Cursor henüz yok. |
+| `ajan`, `model` | agent | `claude` (ör. `opus`, `sonnet`) `opencode` (ör. `zai-coding-plan/glm-5.3`) ya da `codex` (model boşsa Codex'in varsayılanı). Cursor henüz yok. |
 | `girdi`, `cikti` | agent | `.ai-cockpit/run/` altındaki dosyalar; girdi önceki bir adımın çıktısı olmalı |
 | `basarisizsa`, `en_cok_tur` | agent | Çıktının ilk satırı `SONUÇ: DÜZELT` ise dönülecek önceki adım ve en çok tur (varsayılan 2) |
 | `zaman_asimi_dk` | agent, script | Varsayılan 60 (agent), 10 (script) |
@@ -253,7 +253,7 @@ Bir görevi her seferinde aynı adımlarla teslim etmek için: netleştir, uygul
 - Kokpit kapanırsa çalışan adım "kesildi" olur; kokpit açılınca o adımdan sürer.
 - Aynı görevde aynı anda tek koşu olur.
 - Akış hiçbir zaman push etmez, PR ya da issue yazmaz; teslimi bugünkü gibi sen yaparsın.
-- GLM adımları opencode'u `--auto` ile, Claude adımları `acceptEdits` izniyle çalıştırır; bu yüzden akışlar yalnız görevin kendi worktree'sinde çalışır.
+- GLM adımları opencode'u `--auto` ile, Claude adımları `acceptEdits` izniyle, Codex adımları `codex exec` ile `workspace-write` kum havuzunda (yazma yalnız worktree'ye ve deponun git klasörüne, ağ kapalı) çalıştırır. Codex adımının maliyeti, Codex oturumu kokpite düştüğünde eklenir; bu yüzden akışlar yalnız görevin kendi worktree'sinde çalışır.
 
 ## 9. Ayarlar
 

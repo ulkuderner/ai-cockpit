@@ -312,3 +312,50 @@ it("two steps sharing an output keep the earlier report", async () => {
   assert.equal(fs.readFileSync(runDir("inceleme.tur1.md"), "utf8"), "rapor 1\n");
   assert.equal(fs.readFileSync(runDir("inceleme.md"), "utf8"), "rapor 2\n");
 });
+
+it("runAgent codex passes the sandbox, git dir and prompt, and returns the thread id", async () => {
+  const bin = path.join(root, "bin");
+  fs.mkdirSync(bin, { recursive: true });
+  // Fake codex: prints its arguments one per line, then the event Codex prints first with --json.
+  fs.writeFileSync(
+    path.join(bin, "codex"),
+    '#!/bin/sh\nfor a in "$@"; do echo "ARG:$a"; done\necho \'{"type":"thread.started","thread_id":"th-1"}\'\n',
+    { mode: 0o755 }
+  );
+  const repo = path.join(root, "cxrepo");
+  fs.mkdirSync(repo, { recursive: true });
+  // A worktree checkout: `.git` is a file, the shared git dir is named by `commondir`.
+  const main = path.join(root, "cxmain", ".git");
+  fs.mkdirSync(path.join(main, "worktrees", "w1"), { recursive: true });
+  fs.writeFileSync(path.join(main, "worktrees", "w1", "commondir"), "../..\n");
+  fs.writeFileSync(path.join(repo, ".git"), `gitdir: ${path.join(main, "worktrees", "w1")}\n`);
+  const logPath = path.join(root, "log", "codex.log");
+  const oldPath = process.env.PATH;
+  process.env.PATH = `${bin}:${oldPath}`;
+  try {
+    const res = await realAgents.runAgent({
+      ajan: "codex",
+      model: "gpt-x",
+      prompt: "---\nrol",
+      cwd: repo,
+      logPath,
+      timeoutMs: 5000,
+    }).promise;
+    assert.equal(res.exitCode, 0);
+    assert.equal(res.sessionId, "th-1");
+  } finally {
+    process.env.PATH = oldPath;
+  }
+  const args = fs
+    .readFileSync(logPath, "utf8")
+    .split("\n")
+    .filter((l) => l.startsWith("ARG:"))
+    .map((l) => l.slice(4));
+  assert.deepEqual(args.slice(0, 6), ["exec", "--json", "-C", repo, "-s", "workspace-write"]);
+  assert.equal(args[6], "--add-dir");
+  assert.equal(args[7], main);
+  assert.deepEqual(args.slice(8, 10), ["-m", "gpt-x"]);
+  // "--" keeps a role file's leading "---" from parsing as an option.
+  assert.equal(args[10], "--");
+  assert.equal(args[11], "---");
+});

@@ -95,7 +95,7 @@ it("rejects input with no producer", () => {
 
 it("rejects unsupported agent", () => {
   fails(
-    flowWith("  - id: a\n    tur: agent\n    rol: r.md\n    ajan: codex\n"),
+    flowWith("  - id: a\n    tur: agent\n    rol: r.md\n    ajan: cursor\n"),
     /henüz desteklenmiyor/
   );
 });

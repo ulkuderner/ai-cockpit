@@ -5,7 +5,7 @@
  */
 const yaml = require("js-yaml");
 
-const AGENTS = ["claude", "opencode"];
+const AGENTS = ["claude", "opencode", "codex"];
 const TURLER = ["agent", "script", "gate"];
 
 function fail(msg) {
@@ -62,7 +62,7 @@ function parseFlow(text) {
       if (!isStr(raw.ajan)) fail(`${at}.ajan gerekli`);
       if (!AGENTS.includes(raw.ajan)) {
         fail(
-          ["codex", "cursor"].includes(raw.ajan)
+          raw.ajan === "cursor"
             ? `${at}.ajan: ${raw.ajan} henüz desteklenmiyor`
             : `${at}.ajan geçersiz: ${raw.ajan}`
         );

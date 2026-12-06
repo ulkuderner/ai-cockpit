@@ -100,8 +100,49 @@ function runClaude({ prompt, cwd, model, timeoutMs }) {
   return { promise, kill };
 }
 
+// The thread id Codex prints first with --json is the session id cockpit stores its token rows under.
+function codexThreadId(logPath) {
+  try {
+    const m = fs
+      .readFileSync(logPath, "utf8")
+      .match(/"type":"thread\.started","thread_id":"([^"]+)"/);
+    return m ? m[1] : null;
+  } catch {
+    return null;
+  }
+}
+
+// A worktree's `.git` is a file pointing into the main repo's git dir; its `commondir` names that dir.
+function gitCommonDir(cwd) {
+  try {
+    const dotGit = path.join(cwd, ".git");
+    if (fs.statSync(dotGit).isDirectory()) return dotGit;
+    const m = fs.readFileSync(dotGit, "utf8").match(/^gitdir:\s*(.+)$/m);
+    if (!m) return null;
+    const gitdir = path.resolve(cwd, m[1].trim());
+    const common = path.join(gitdir, "commondir");
+    return fs.existsSync(common)
+      ? path.resolve(gitdir, fs.readFileSync(common, "utf8").trim())
+      : gitdir;
+  } catch {
+    return null;
+  }
+}
+
+function runCodex({ model, prompt, cwd, logPath, timeoutMs }) {
+  // The sandbox blocks writes outside cwd, and a worktree's commits land in the main repo's git dir.
+  const gitDir = gitCommonDir(cwd);
+  const args = ["exec", "--json", "-C", cwd, "-s", "workspace-write"];
+  if (gitDir) args.push("--add-dir", gitDir);
+  if (model) args.push("-m", model);
+  args.push("--", prompt);
+  const { promise, kill } = spawnLogged("codex", args, { cwd }, logPath, timeoutMs);
+  return { promise: promise.then((r) => ({ ...r, sessionId: codexThreadId(logPath) })), kill };
+}
+
 function runAgent({ ajan, model, prompt, cwd, logPath, timeoutMs }) {
   if (ajan === "claude") return runClaude({ prompt, cwd, model, timeoutMs });
+  if (ajan === "codex") return runCodex({ model, prompt, cwd, logPath, timeoutMs });
   if (ajan !== "opencode") throw new Error(`Desteklenmeyen ajan: ${ajan}`);
   const args = [
     "run",
@@ -147,4 +188,4 @@ function sessionCostUsd(db, sessionId) {
   return calculateCost(rows, rules).total_cost || 0;
 }
 
-module.exports = { runAgent, runScript, sessionCostUsd };
+module.exports = { runAgent, runScript, sessionCostUsd, codexThreadId, gitCommonDir };

@@ -894,7 +894,8 @@ export function Run() {
   const [sandbox, setSandbox] = useState<CodexSandbox>("workspace-write");
   const [effort, setEffort] = useState<EffortLevel>("");
   const [cwd, setCwd] = useState("");
-  // Cloud agents are off while the cwd's repo is labeled local-only (the server also answers 403 ELABEL).
+  // Warns while the cwd's repo is labeled local-only; the server refuses the start with 403 ELABEL.
+  // The chooser stays usable so the user can still reach the page and pick another folder.
   const [cloudBlocked, setCloudBlocked] = useState(false);
   useEffect(() => {
     let live = true;
@@ -1477,7 +1478,7 @@ export function Run() {
     >
       <Header
         provider={provider || "claude"}
-        providerLocked={!!handle || cloudBlocked}
+        providerLocked={!!handle}
         onProviderChange={(next) => {
           if (handle) return;
           setProvider(next);
@@ -1533,7 +1534,6 @@ export function Run() {
 
       {!provider && (
         <ProviderChooser
-          blocked={cloudBlocked}
           onChoose={setProvider}
           onCancel={() => {
             // A direct deep-link to /run still has the browser's initial
@@ -2723,12 +2723,9 @@ function providerDisplayName(provider: RunProvider): string {
  * directly, instead of defaulting to a provider.
  */
 function ProviderChooser({
-  blocked,
   onChoose,
   onCancel,
 }: {
-  /** True while the cwd's repo is local-only: cloud agents cannot be chosen. */
-  blocked: boolean;
   /** Called with the chosen provider. */
   onChoose: (provider: RunProvider) => void;
   /** Called when the dialog is dismissed without choosing. */
@@ -2762,9 +2759,8 @@ function ProviderChooser({
           {(["claude", "codex", "cursor"] as const).map((option) => (
             <button
               key={option}
-              disabled={blocked}
               onClick={() => onChoose(option)}
-              className={`group rounded-xl border border-border bg-surface-2 p-5 text-left transition-colors hover:border-accent/50 hover:bg-accent/5 focus:outline-none focus:ring-2 focus:ring-accent/40${blocked ? " cursor-not-allowed opacity-50" : ""}`}
+              className="group rounded-xl border border-border bg-surface-2 p-5 text-left transition-colors hover:border-accent/50 hover:bg-accent/5 focus:outline-none focus:ring-2 focus:ring-accent/40"
             >
               <div className="flex items-center gap-2">
                 <span className="text-base font-semibold text-gray-100">

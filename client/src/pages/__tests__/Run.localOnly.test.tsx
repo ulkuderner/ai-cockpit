@@ -125,10 +125,10 @@ describe("Run page - local-only repo label", () => {
     cwdItems = [HOME];
   });
 
-  it("disables the cloud agents and shows the strip for an enforced local-only cwd", async () => {
+  it("shows the strip for an enforced local-only cwd and keeps the chooser usable", async () => {
     labelAnswer = { label: "local-only", explicit: true, hint: null, enforceUnlabeled: false };
     await renderRun();
-    expect(claudeCard()).toBeDisabled();
+    expect(claudeCard()).toBeEnabled();
     expect(screen.getByText(i18n.t("run:localOnlyStrip"))).toBeInTheDocument();
   });
 

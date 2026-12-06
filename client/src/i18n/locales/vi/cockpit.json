@@ -296,7 +296,36 @@
     "up": "Thư mục cha",
     "useFolder": "Dùng thư mục này",
     "notGit": "Thư mục này không phải repo git",
-    "noSubfolders": "Không có thư mục con"
+    "noSubfolders": "Không có thư mục con",
+    "cost": {
+      "title": "Cost",
+      "total": "Total",
+      "unpriced": "Some models have no price; the total is incomplete",
+      "unpricedModels": "No price for: {{models}}",
+      "sessions_one": "{{count}} session",
+      "sessions_other": "{{count}} sessions",
+      "show": "Cost",
+      "loading": "Loading...",
+      "empty": "No sessions bound to this task",
+      "byProvider": "By provider",
+      "byModel": "By model",
+      "bySource": "By source",
+      "basis": "Bound by",
+      "basisBranch": "branch: {{count}}",
+      "basisWorktree": "worktree: {{count}}"
+    },
+    "complete": {
+      "button": "Complete task",
+      "title": "Complete task #{{n}}",
+      "boxes": "Boxes to tick in {{file}}: {{count}}",
+      "ledgerWrite": "A ledger line will be written",
+      "ledgerAlready": "Ledger line already written",
+      "commit": "Commit command",
+      "noCommit": "No commit: {{reason}}",
+      "noPush": "No push is made.",
+      "confirm": "Confirm",
+      "done": "Task completed"
+    }
   },
   "completedWork": "Công việc đã hoàn thành",
   "completedWorkSub_one": "{{count}} tác vụ, thời gian agent",
@@ -580,5 +609,7 @@
     "hint": "hint in repo: {{label}} (not applied)",
     "enforce": "Apply to unlabeled repos too",
     "enforceNote": "Off by default. When on, unlabeled repos also count as local only."
-  }
+  },
+  "planCost": "Cost",
+  "planCostUnpriced": "Some models have no price; the total is incomplete"
 }

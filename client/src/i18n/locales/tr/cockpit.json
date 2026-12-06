@@ -296,7 +296,36 @@
     "up": "Üst klasör",
     "useFolder": "Bu klasörü seç",
     "notGit": "Bu klasör bir git deposu değil",
-    "noSubfolders": "Alt klasör yok"
+    "noSubfolders": "Alt klasör yok",
+    "cost": {
+      "title": "Maliyet",
+      "total": "Toplam",
+      "unpriced": "Bazı modellerin fiyatı yok; toplam eksik",
+      "unpricedModels": "Fiyatı olmayan: {{models}}",
+      "sessions_one": "{{count}} oturum",
+      "sessions_other": "{{count}} oturum",
+      "show": "Maliyet",
+      "loading": "Yükleniyor...",
+      "empty": "Bu göreve bağlı oturum yok",
+      "byProvider": "Sağlayıcıya göre",
+      "byModel": "Modele göre",
+      "bySource": "Kaynağa göre",
+      "basis": "Bağlama",
+      "basisBranch": "dal: {{count}}",
+      "basisWorktree": "worktree: {{count}}"
+    },
+    "complete": {
+      "button": "Görevi tamamla",
+      "title": "#{{n}} görevini tamamla",
+      "boxes": "{{file}} içinde işaretlenecek kutu: {{count}}",
+      "ledgerWrite": "Deftere bir satır yazılacak",
+      "ledgerAlready": "Deftere zaten yazılmış",
+      "commit": "Commit komutu",
+      "noCommit": "Commit yapılmaz: {{reason}}",
+      "noPush": "Push yapılmaz.",
+      "confirm": "Onayla",
+      "done": "Görev tamamlandı"
+    }
   },
   "completedWork": "Tamamlanan iş",
   "completedWorkSub_one": "{{count}} görev, ajan süresi",
@@ -580,5 +609,7 @@
     "hint": "repodaki ipucu: {{label}} (uygulanmaz)",
     "enforce": "Etiketsiz repolarda da uygula",
     "enforceNote": "Varsayılan kapalı. Açılırsa etiketsiz repolar da yalnız yerel sayılır."
-  }
+  },
+  "planCost": "Maliyet",
+  "planCostUnpriced": "Bazı modellerin fiyatı yok; toplam eksik"
 }

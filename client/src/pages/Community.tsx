@@ -25,12 +25,16 @@ import {
 import {
   cockpit,
   formatDuration,
+  formatUsd,
   type CommunityBoard,
   type CommunityConfig,
   type CommunityPlanSyncPreview,
   type CommunityProvider,
   type CommunityTask,
   type FlowRunSummary,
+  type TaskCompletePreview,
+  type TaskCostDetail,
+  type TaskCostShort,
 } from "../lib/cockpit";
 import { announceAction } from "../lib/appEvents";
 import { FlowBadge } from "../components/flows/FlowBadge";
@@ -945,6 +949,219 @@ function PlanSyncDialog({
   );
 }
 
+/** Cost badge on a task row: price, unpriced warning dot, duration and session count. Missing cost = unknown. */
+export function TaskCostBadge({ cost }: { cost?: TaskCostShort | null }) {
+  const { t } = useTranslation("cockpit");
+  const c = cost ?? { cost_usd: null, sessions: 0, duration_ms: 0, unpriced: false };
+  return (
+    <span className="inline-flex items-center gap-1.5 text-[11px] text-gray-400 tabular-nums">
+      <span className="font-mono text-gray-200">{formatUsd(c.cost_usd)}</span>
+      {c.unpriced && (
+        <span
+          role="img"
+          aria-label={t("community.cost.unpriced")}
+          title={t("community.cost.unpriced")}
+          className="inline-block h-1.5 w-1.5 rounded-full bg-amber-400"
+        />
+      )}
+      {c.sessions > 0 && (
+        <span>
+          {formatDuration(c.duration_ms, t("h"), t("m"))} ·{" "}
+          {t("community.cost.sessions", { count: c.sessions })}
+        </span>
+      )}
+    </span>
+  );
+}
+
+/** Per-key rows with a horizontal bar scaled to the largest value. */
+function CostRows({ title, rows }: { title: string; rows: Record<string, number> }) {
+  const entries = Object.entries(rows).sort((a, b) => b[1] - a[1]);
+  if (entries.length === 0) return null;
+  const max = Math.max(...entries.map(([, v]) => v), 0) || 1;
+  return (
+    <div>
+      <div className="text-[11px] text-gray-500 mb-1">{title}</div>
+      <ul className="space-y-1">
+        {entries.map(([k, v]) => (
+          <li
+            key={k}
+            className="grid grid-cols-[minmax(0,10rem)_1fr_4rem] items-center gap-2 text-xs"
+          >
+            <span className="truncate font-mono text-gray-300">{k}</span>
+            <span className="h-1.5 rounded-full bg-surface-5 overflow-hidden">
+              <span
+                className="block h-full rounded-full bg-accent"
+                style={{ width: `${Math.round((v / max) * 100)}%` }}
+              />
+            </span>
+            <span className="text-right tabular-nums text-gray-200">{formatUsd(v)}</span>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+/** "Maliyet" disclosure on a task row: loads the breakdown on demand. */
+export function TaskCostDisclosure({ number }: { number: number }) {
+  const { t } = useTranslation("cockpit");
+  const [open, setOpen] = useState(false);
+  const [d, setD] = useState<TaskCostDetail | null>(null);
+  const [err, setErr] = useState<string | null>(null);
+  const toggle = () => {
+    setOpen((v) => !v);
+    if (!d && !open) cockpit.taskCost(number).then(setD, (x: Error) => setErr(x.message));
+  };
+  return (
+    <div className="mt-1">
+      <button
+        type="button"
+        onClick={toggle}
+        aria-expanded={open}
+        className="text-[11px] text-gray-400 underline-offset-2 hover:text-gray-200 hover:underline"
+      >
+        {t("community.cost.show")}
+      </button>
+      {open && (
+        <div className="mt-2 space-y-3 rounded-md border border-border bg-surface-2 p-3">
+          {err && (
+            <p className="text-xs text-red-400" role="alert">
+              {err}
+            </p>
+          )}
+          {!d && !err && <p className="text-xs text-gray-500">{t("community.cost.loading")}</p>}
+          {d &&
+            (d.sessions === 0 ? (
+              <p className="text-xs text-gray-500">{t("community.cost.empty")}</p>
+            ) : (
+              <>
+                <div className="flex items-baseline gap-2 text-xs text-gray-400">
+                  <span>{t("community.cost.total")}</span>
+                  <span className="text-sm font-semibold text-gray-100">
+                    {formatUsd(d.cost_usd)}
+                  </span>
+                  <span>
+                    {formatDuration(d.duration_ms, t("h"), t("m"))} ·{" "}
+                    {t("community.cost.sessions", { count: d.sessions })}
+                  </span>
+                </div>
+                <CostRows title={t("community.cost.byProvider")} rows={d.by_provider} />
+                <CostRows title={t("community.cost.byModel")} rows={d.by_model} />
+                <CostRows title={t("community.cost.bySource")} rows={d.by_source} />
+                <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-gray-500">
+                  <span>{t("community.cost.basis")}</span>
+                  <span className={CHIP}>
+                    {t("community.cost.basisBranch", { count: d.bases.branch })}
+                  </span>
+                  <span className={CHIP}>
+                    {t("community.cost.basisWorktree", { count: d.bases.worktree })}
+                  </span>
+                </div>
+                {d.unpriced_models.length > 0 && (
+                  <p className="text-xs text-amber-300/90">
+                    {t("community.cost.unpricedModels", { models: d.unpriced_models.join(", ") })}
+                  </p>
+                )}
+              </>
+            ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** Confirm dialog for "Görevi tamamla": previews what will be written, POSTs only on confirm. */
+export function CompleteDialog({
+  number,
+  onClose,
+  onDone,
+}: {
+  number: number;
+  onClose: () => void;
+  onDone: () => void;
+}) {
+  const { t } = useTranslation("cockpit");
+  const [preview, setPreview] = useState<TaskCompletePreview | null>(null);
+  const [err, setErr] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const dialogRef = useModal(onClose, busy);
+  useEffect(() => {
+    cockpit.completePreview(number).then(setPreview, (x: Error) => setErr(x.message));
+  }, [number]);
+  return (
+    <div
+      ref={dialogRef}
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-4 backdrop-blur-sm"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="complete-title"
+    >
+      <div className="card w-full max-w-xl p-5 space-y-4">
+        <h2 id="complete-title" className="text-base font-semibold text-gray-100">
+          {t("community.complete.title", { n: number })}
+        </h2>
+        {preview && (
+          <ul className="space-y-1.5 text-sm text-gray-200">
+            <li>
+              {t("community.complete.boxes", { file: preview.plan_file, count: preview.boxes })}
+            </li>
+            <li>
+              {preview.ledger.already
+                ? t("community.complete.ledgerAlready")
+                : t("community.complete.ledgerWrite")}
+            </li>
+            <li>
+              {preview.commit.command ? (
+                <>
+                  <span className="text-xs text-gray-400">{t("community.complete.commit")}</span>
+                  <pre className="mt-1 rounded-md border border-border bg-surface-2 px-3 py-2 text-[11px] font-mono text-gray-300 whitespace-pre-wrap break-all">
+                    {preview.commit.command.join(" ")}
+                  </pre>
+                </>
+              ) : (
+                t("community.complete.noCommit", { reason: preview.commit.reason ?? "" })
+              )}
+            </li>
+          </ul>
+        )}
+        {preview && <p className="text-xs text-gray-500">{t("community.complete.noPush")}</p>}
+        {err && (
+          <p className="text-xs text-red-400" role="alert">
+            {err}
+          </p>
+        )}
+        <div className="flex justify-end gap-2">
+          <button
+            autoFocus
+            onClick={onClose}
+            className="rounded-lg px-4 py-2 text-sm text-gray-300 hover:bg-surface-4"
+          >
+            {t("community.cancel")}
+          </button>
+          <button
+            disabled={!preview || busy}
+            onClick={async () => {
+              setBusy(true);
+              try {
+                await cockpit.completeTask(number);
+                onDone();
+              } catch (x) {
+                setErr((x as Error).message);
+              } finally {
+                setBusy(false);
+              }
+            }}
+            className="rounded-lg bg-accent hover:bg-accent-hover disabled:opacity-40 px-4 py-2 text-sm font-medium text-white"
+          >
+            {busy ? t("community.sending") : t("community.complete.confirm")}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export default function Community() {
   const { t, i18n } = useTranslation("cockpit");
   const navigate = useNavigate();
@@ -958,6 +1175,7 @@ export default function Community() {
   const [reviewFor, setReviewFor] = useState<CommunityTask | null>(null);
   const [releaseFor, setReleaseFor] = useState<CommunityTask | null>(null);
   const [planSyncOpen, setPlanSyncOpen] = useState(false);
+  const [completeFor, setCompleteFor] = useState<number | null>(null);
   const [claimed, setClaimed] = useState<{
     number: number;
     title: string;
@@ -1434,7 +1652,9 @@ export default function Community() {
                                   </>
                                 )}
                               </div>
+                              <TaskCostDisclosure number={task.number} />
                             </div>
+                            <TaskCostBadge cost={task.cost} />
                             <span className="hidden sm:block w-20 text-right text-xs text-gray-500 tabular-nums">
                               {task.estimate_ms != null ? `~${dur(task.estimate_ms)}` : ""}
                             </span>
@@ -1556,6 +1776,13 @@ export default function Community() {
                           {d.by.length ? `@${d.by.join(", @")} · ` : ""}
                           {rel(d.at)}
                         </div>
+                        <button
+                          type="button"
+                          onClick={() => setCompleteFor(d.number)}
+                          className="mt-1 text-[11px] text-gray-400 underline-offset-2 hover:text-gray-200 hover:underline"
+                        >
+                          {t("community.complete.button")}
+                        </button>
                       </li>
                     ))}
                   </ul>
@@ -1585,6 +1812,17 @@ export default function Community() {
           onClose={() => setReleaseFor(null)}
           onDone={() => {
             setReleaseFor(null);
+            load();
+          }}
+        />
+      )}
+
+      {completeFor !== null && (
+        <CompleteDialog
+          number={completeFor}
+          onClose={() => setCompleteFor(null)}
+          onDone={() => {
+            setCompleteFor(null);
             load();
           }}
         />

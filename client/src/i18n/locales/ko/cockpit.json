@@ -296,7 +296,36 @@
     "up": "상위 폴더",
     "useFolder": "이 폴더 사용",
     "notGit": "이 폴더는 git 저장소가 아닙니다",
-    "noSubfolders": "하위 폴더 없음"
+    "noSubfolders": "하위 폴더 없음",
+    "cost": {
+      "title": "Cost",
+      "total": "Total",
+      "unpriced": "Some models have no price; the total is incomplete",
+      "unpricedModels": "No price for: {{models}}",
+      "sessions_one": "{{count}} session",
+      "sessions_other": "{{count}} sessions",
+      "show": "Cost",
+      "loading": "Loading...",
+      "empty": "No sessions bound to this task",
+      "byProvider": "By provider",
+      "byModel": "By model",
+      "bySource": "By source",
+      "basis": "Bound by",
+      "basisBranch": "branch: {{count}}",
+      "basisWorktree": "worktree: {{count}}"
+    },
+    "complete": {
+      "button": "Complete task",
+      "title": "Complete task #{{n}}",
+      "boxes": "Boxes to tick in {{file}}: {{count}}",
+      "ledgerWrite": "A ledger line will be written",
+      "ledgerAlready": "Ledger line already written",
+      "commit": "Commit command",
+      "noCommit": "No commit: {{reason}}",
+      "noPush": "No push is made.",
+      "confirm": "Confirm",
+      "done": "Task completed"
+    }
   },
   "completedWork": "완료된 작업",
   "completedWorkSub_one": "작업 {{count}}개, 에이전트 시간",
@@ -580,5 +609,7 @@
     "hint": "hint in repo: {{label}} (not applied)",
     "enforce": "Apply to unlabeled repos too",
     "enforceNote": "Off by default. When on, unlabeled repos also count as local only."
-  }
+  },
+  "planCost": "Cost",
+  "planCostUnpriced": "Some models have no price; the total is incomplete"
 }

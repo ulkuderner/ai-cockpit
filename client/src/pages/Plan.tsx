@@ -20,6 +20,7 @@ import {
 import {
   cockpit,
   formatDuration,
+  formatUsd,
   type Plan as PlanData,
   type PlanTask,
   type TaskStatus,
@@ -206,6 +207,19 @@ function TaskRow({
           </div>
         )}
         {task.spent_ms > 0 && <div>{t("spent", { d: dur(task.spent_ms) })}</div>}
+        {task.cost && (
+          <div className="tabular-nums">
+            {t("planCost")} {formatUsd(task.cost.cost_usd)}
+            {task.cost.unpriced && (
+              <span
+                role="img"
+                aria-label={t("planCostUnpriced")}
+                title={t("planCostUnpriced")}
+                className="ml-1 inline-block h-1.5 w-1.5 rounded-full bg-amber-400"
+              />
+            )}
+          </div>
+        )}
         {task.status !== "done" && task.remaining_ms != null && (
           <div>
             {t("left", {

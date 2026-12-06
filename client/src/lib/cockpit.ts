@@ -17,6 +17,15 @@ export interface PlanTask {
   remaining_ms: number | null;
   started_at: string | null;
   done_at?: string | null;
+  /** Short cost form; null when the task has no issue marker or lives in another repo. */
+  cost?: TaskCostShort | null;
+}
+
+export interface TaskCostShort {
+  cost_usd: number | null;
+  sessions: number;
+  duration_ms: number;
+  unpriced: boolean;
 }
 
 export interface DecisionOption {
@@ -262,6 +271,8 @@ export interface CommunityTask {
   /** Claimed, no live agent session and idle past the configured threshold. */
   stale: boolean;
   last_activity_at: string | null;
+  /** Missing in old payloads: treated as unknown. */
+  cost?: TaskCostShort;
   /** Uncommitted changes in the task worktree (Worktrunk path only). */
   dirty?: boolean;
   pr: {
@@ -313,6 +324,25 @@ export interface CommunityConfig {
 export interface CommunityPlanSyncPreview {
   create: Array<{ id: string; title: string }>;
   update: Array<{ id: string; title: string; number: number }>;
+}
+
+export interface TaskCostDetail {
+  sessions: number;
+  cost_usd: number | null;
+  duration_ms: number;
+  by_provider: Record<string, number>;
+  by_model: Record<string, number>;
+  by_source: Record<string, number>;
+  unpriced_models: string[];
+  bases: { branch: number; worktree: number };
+}
+
+export interface TaskCompletePreview {
+  id: string;
+  plan_file: string;
+  boxes: number;
+  ledger: { already: boolean };
+  commit: { command: string[] | null; reason?: string };
 }
 
 const json = (body: unknown) => ({ body: JSON.stringify(body) });
@@ -382,6 +412,13 @@ export const cockpit = {
       commands: string[][];
       commits: string[];
     }>(`/community/tasks/${n}/pr`),
+  taskCost: (n: number) => request<TaskCostDetail>(`/community/tasks/${n}/cost`),
+  completePreview: (n: number) => request<TaskCompletePreview>(`/community/tasks/${n}/complete`),
+  completeTask: (n: number) =>
+    request<{ ticked: unknown; ledger: unknown; committed: unknown }>(
+      `/community/tasks/${n}/complete`,
+      { method: "POST" }
+    ),
   flows: (a: { repo?: string; task?: number } = {}) =>
     request<{ runs: FlowRunSummary[] }>(`/flows?${qs(a)}`),
   flow: (id: string) => request<{ run: FlowRun }>(`/flows/${encodeURIComponent(id)}`),
@@ -558,6 +595,11 @@ export const modelsApi = {
 };
 
 /** "3 sa 20 dk" style duration; null → "—". */
+const USD = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" });
+/** "$1.23", or "-" when the price is unknown. */
+export const formatUsd = (v: number | null | undefined): string =>
+  v == null ? "-" : USD.format(v);
+
 export function formatDuration(ms: number | null, h: string, m: string): string {
   if (ms == null) return "—";
   const mins = Math.round(ms / 60000);

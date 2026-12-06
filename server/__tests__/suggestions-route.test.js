@@ -138,6 +138,19 @@ test("findingsFromReviews and listReviews", () => {
     { owner: "ben", taskId: "5", kind: "hata", at: "A" },
     { owner: "ben", taskId: "5", kind: "stil", at: "A" },
   ]);
+  // Someone else's findings never reach my cockpit.
+  const mixed = [
+    { number: 5, review: { findings: [{ type: "hata" }] } },
+    { number: 6, review: { findings: [{ type: "hata" }] } },
+  ];
+  const board = [
+    { number: 5, assignees: ["ben"] },
+    { number: 6, assignees: ["baskasi"] },
+  ];
+  assert.deepEqual(
+    inputs.findingsFromReviews(mixed, board, "ben").map((f) => f.taskId),
+    ["5"]
+  );
   const cfg = { provider: "local", localPath: path.join(home, "repo") };
   const slug = path.basename(community.worktreeBase(cfg));
   fs.mkdirSync(path.join(home, "reviews"), { recursive: true });

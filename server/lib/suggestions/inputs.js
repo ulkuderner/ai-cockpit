@@ -78,15 +78,20 @@ function localModelsFromDiscovery(d) {
   return [...ollama, ...lm];
 }
 
-/** Review records (D4) to findings; the owner is the task's first assignee on the board. */
-function findingsFromReviews(records, boardTasks) {
+/**
+ * Review records (D4) to findings; the owner is the task's first assignee on the board.
+ * With `me`, only my own findings are kept: a repeat-finding card is for its owner alone.
+ */
+function findingsFromReviews(records, boardTasks, me) {
   const owners = new Map(list(boardTasks).map((t) => [t.number, list(t.assignees)[0] || null]));
   const out = [];
   for (const rec of list(records)) {
     for (const f of list(rec && rec.review && rec.review.findings)) {
       if (!f || typeof f.type !== "string") continue;
+      const owner = owners.get(rec.number) ?? null;
+      if (me !== undefined && owner !== me) continue;
       out.push({
-        owner: owners.get(rec.number) ?? null,
+        owner,
         taskId: String(rec.number),
         kind: f.type,
         at: rec.at ?? null,
@@ -136,7 +141,10 @@ async function collect(deps = {}) {
     deps.findings !== undefined
       ? deps.findings
       : await attempt(
-          () => (cfg ? findingsFromReviews(community.listReviews(cfg), board && board.tasks) : []),
+          () =>
+            cfg && board
+              ? findingsFromReviews(community.listReviews(cfg), board.tasks, board.me)
+              : [],
           []
         );
   return { tasks, accounts, localModels, findings };

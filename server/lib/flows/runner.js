@@ -31,13 +31,16 @@ function buildPrompt(run, step) {
   return parts.join("\n\n");
 }
 
-// Keeps the previous round's output as <name>.tur<N>.md before the step runs again.
-function keepPreviousOutput(run, step, previousRound) {
-  if (!step.cikti || previousRound < 1) return;
+// Keeps an existing output as <name>.tur<N>.md (next free N) before a step writes it again.
+// Per file, not per step: two steps may share one output (incele and yeniden-incele both write inceleme.md).
+function keepPreviousOutput(run, step) {
+  if (!step.cikti) return;
   const file = path.join(run.cwd, RUN_DIR, step.cikti);
   if (!fs.existsSync(file)) return;
   const { dir, name, ext } = path.parse(file);
-  fs.renameSync(file, path.join(dir, `${name}.tur${previousRound}${ext || ".md"}`));
+  let n = 1;
+  while (fs.existsSync(path.join(dir, `${name}.tur${n}${ext || ".md"}`))) n++;
+  fs.renameSync(file, path.join(dir, `${name}.tur${n}${ext || ".md"}`));
 }
 
 // requireApproval=false is for unit tests that build runs straight from the store.
@@ -84,7 +87,7 @@ function createRunner({ db, agents = require("./agents"), requireApproval = true
       return toGate(run, step, "Maliyet tavanı aşıldı");
     }
     const round = store.roundsOf(db, run.id, step.id) + 1;
-    keepPreviousOutput(run, step, store.executedRounds(db, run.id, step.id));
+    keepPreviousOutput(run, step);
     const logPath = path.join(run.cwd, RUN_DIR, "log", `${step.id}-${round}.log`);
     const row = store.startStep(db, run.id, step.id);
     store.finishStep(db, row.id, { log_path: logPath });

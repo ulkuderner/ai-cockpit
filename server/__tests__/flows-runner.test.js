@@ -301,3 +301,14 @@ it("runScript closes stdin so commands that read it do not hang", async () => {
     .promise;
   assert.equal(res.exitCode, 0);
 });
+
+it("two steps sharing an output keep the earlier report", async () => {
+  const run = mkRun([
+    agentStep("incele", { cikti: "inceleme.md" }),
+    agentStep("yeniden", { cikti: "inceleme.md" }),
+  ]);
+  const agents = fakeAgents((c) => ({ files: { "inceleme.md": `rapor ${c.n + 1}\n` } }));
+  await createRunner({ db, requireApproval: false, agents }).start(run.id);
+  assert.equal(fs.readFileSync(runDir("inceleme.tur1.md"), "utf8"), "rapor 1\n");
+  assert.equal(fs.readFileSync(runDir("inceleme.md"), "utf8"), "rapor 2\n");
+});

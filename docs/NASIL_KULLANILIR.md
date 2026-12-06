@@ -249,7 +249,7 @@ Bir görevi her seferinde aynı adımlarla teslim etmek için: netleştir, uygul
 | `komut` | script | Worktree'de çalışan kabuk komutu |
 | `gosterilen`, `geri_gonderilebilir`, `mesaj` | gate | Kapıda gösterilecek dosyalar, geri gönderilebilecek önceki adımlar, soru metni |
 
-- Bir adımın önceki turunun çıktısı `<ad>.tur<N>.md` olarak saklanır.
+- Bir çıktı dosyası yeniden yazılmadan önce eskisi `<ad>.tur<N>.md` olarak saklanır; iki adım aynı dosyaya yazsa da önceki rapor kaybolmaz.
 - Kokpit kapanırsa çalışan adım "kesildi" olur; kokpit açılınca o adımdan sürer.
 - Aynı görevde aynı anda tek koşu olur.
 - Akış hiçbir zaman push etmez, PR ya da issue yazmaz; teslimi bugünkü gibi sen yaparsın.

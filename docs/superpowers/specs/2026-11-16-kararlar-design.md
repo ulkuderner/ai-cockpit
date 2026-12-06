@@ -85,3 +85,27 @@ Görsel taslak kodlamadan önce `docs/superpowers/specs/` altına HTML olarak ha
 1. Tasarım sayılan dosyalar: `docs/superpowers/specs/**`, `design/**` ve görseller (`.png`, `.jpg`, `.jpeg`, `.svg`, `.webp`). `*.dc.html` kanvasları yalnız bu klasörlerin içindeyse girer.
 2. Brief'e giren kararlar: görevin `Alan:` desenindeki dosyalara Write/Edit yapmış oturumlarda verilen kararlar; görevde `Alan:` yoksa aynı depodaki son 20 karar. En çok 4 KB.
 3. K5 (AG-UI girişi) ve K6 (kokpitten cevap) ayrı faz; bu plan K1-K4 ile biter.
+
+## K5: AG-UI olay girişi (taslak, 6 Aralık 2026)
+
+AG-UI konuşan bir ajan (Mastra, LangGraph, Claude Agent SDK bağdaştırıcısı) olay akışını kokpite gönderir; içindeki interrupt'lar Kararlar'da Claude Code soruları gibi görünür. AG-UI 1.0 şekli context7 üzerinden doğrulandı.
+
+**Uç:** `POST /api/hooks/ag-ui/events`, gövde `{ "cwd": "<depo yolu>", "events": [ ... ] }`.
+- `/api/hooks` altında: hook anahtarı tanımlıysa (`ai-cockpit connect` ile uzak gönderim) o anahtarı ister, tanımlı değilse yalnız bu bilgisayardan (loopback) kabul edilir. Yeni anahtar türü yok.
+- En çok 500 olay; gövde 1 MB. Metin alanları kırpılır (mesaj 4 KB, şema ve payload 16 KB).
+- `cwd` depoya çözülür (`workRepo`); Kararlar'ın proje filtresi bunu kullanır.
+
+**Okunan olaylar:** yalnız interrupt yaşam döngüsü; mesaj ve araç olayları saklanmaz.
+
+| Olay | Etki |
+| --- | --- |
+| `RUN_FINISHED` ve `outcome.type = "interrupt"` | her `outcome.interrupts[]` için bekleyen kayıt (`threadId` + `interrupt.id`) |
+| `RUN_STARTED` ve `input.resume[]` | eşleşen kayıt `resolved` (payload ile) ya da `cancelled` |
+| `RUN_ERROR` | o koşunun bekleyen kayıtları dokunulmaz (AG-UI'de hata interrupt'ı kapatmaz) |
+| `expiresAt` geçmiş, cevap yok | listede `cancelled` |
+
+**Saklama:** yeni `ag_ui_interrupts` tablosu (`thread_id`, `interrupt_id` birlikte tekil; `run_id`, `project`, `reason`, `message`, `tool_call_id`, `response_schema`, `metadata`, `status`, `payload`, `asked_at`, `resolved_at`, `expires_at`). Aynı olay iki kez gelirse kayıt değişmez (idempotent).
+
+**Kararlar'da:** `agent: "ag-ui"`. `reason` aynen; seçenekler `responseSchema` içindeki `enum`'dan (varsa), cevap `payload`'dan. Bekleyen sekmesinde görünür ama kokpitten cevaplanamaz (bu K6).
+
+**Kapsam dışı:** kokpitten cevap verme (K6), olayların canlı akış olarak gösterilmesi, AG-UI SDK bağımlılığı.

@@ -30,7 +30,8 @@ export interface Decision {
   sessionId: string;
   project: string;
   agent: string;
-  reason: "input_required" | "plan_approval" | "confirmation";
+  /** AG-UI interrupts carry an open reason string (e.g. "tool_call"). */
+  reason: "input_required" | "plan_approval" | "confirmation" | (string & {});
   header?: string;
   message: string;
   options?: DecisionOption[];
@@ -44,6 +45,8 @@ export interface Decision {
   /** Set on flow (akislar) gates: `kind` is "gate", `gate` "flow-approval" for the start approval. */
   metadata?: {
     kind?: string;
+    /** AG-UI conversation the interrupt came from. */
+    threadId?: string;
     gate?: string;
     runId?: string;
     step?: string;

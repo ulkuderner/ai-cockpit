@@ -124,7 +124,7 @@ Plan dosyası iki biçimden birinde olabilir:
 
 Ajanların çalışırken sorduğu sorular (Claude Code'un seçenekli soruları), verdiğin cevaplar, plan onayları ve ajanların yazdığı tasarım dosyaları proje bazında burada toplanır. "Bunu neden böyle yapmıştık" sorusunun cevabı oturum oturum aranmaz.
 
-- **Kaynak**: Claude Code oturum dökümleri (`~/.claude/projects/.../*.jsonl`). Yeni bir ayar ya da hook gerekmez; kokpitin bildiği her oturum taranır. Codex ve Cursor soruları henüz görünmez.
+- **Kaynak**: Claude Code oturum dökümleri (`~/.claude/projects/.../*.jsonl`). Yeni bir ayar ya da hook gerekmez; kokpitin bildiği her oturum taranır. Codex ve Cursor soruları henüz görünmez; AG-UI ajanlarının soruları aşağıdaki uçtan gelir.
 - **İlk açılış yavaştır**: dökümler ilk seferde okunur (birkaç yüz oturumda 10-15 saniye), sonra yalnız değişen döküm yeniden okunur.
 - **Proje**: üstteki seçiciden. Soru, oturumun o soruya en yakın zamanda (3 saat içinde) dosya yazdığı depoya yazılır; yakında yazım yoksa oturumun açıldığı depoya. Tasarım dosyası dosyanın kendi deposuna yazılır.
 - **Sekmeler**:
@@ -134,6 +134,11 @@ Ajanların çalışırken sorduğu sorular (Claude Code'un seçenekli soruları)
   - *Tasarımlar*: `docs/superpowers/specs/**`, `design/**` altına ve görsel uzantılı (`.png .jpg .jpeg .svg .webp`) yazılan dosyalar, son yazan oturumla. HTML taslak ve kanvaslar "Aç" ile ayrı sekmede, korumalı (sandbox) olarak açılır. Silinmiş dosyalar üstü çizili görünür.
 - **Bekleyen ile terk edilmiş ayrımı**: cevapsız soru, oturum canlıysa ve dökümün son satırıysa *bekleyen*; oturum devam ettiyse ya da kapandıysa *terk edilmiş* sayılır.
 - **Dışa aktar**: seçili projenin kararlarını dosya olarak indirir. *AG-UI* biçimi [AG-UI](https://github.com/ag-ui-protocol/ag-ui) interrupt ve resume alanlarıyla yazılır; *Düz JSON* kokpitin kendi şeklidir. Veri yalnız sen indirince makineden çıkar.
+- **AG-UI ajanları**: [AG-UI](https://github.com/ag-ui-protocol/ag-ui) konuşan bir ajan (Mastra, LangGraph, Claude Agent SDK bağdaştırıcıları) olay akışını kokpite gönderirse soruları da burada görünür; satırda "AG-UI" yazar. Bekleyen sorular kokpitten cevaplanamaz.
+  - Uç: `POST http://localhost:4820/api/hooks/ag-ui/events`, gövde `{"cwd": "<depo yolu>", "events": [ ... ]}`, en çok 500 olay.
+  - `RUN_FINISHED` olayının `outcome.type` değeri `"interrupt"` ise içindeki her soru bekleyen olur; sonraki `RUN_STARTED` olayının `input.resume` listesi soruyu cevaplanmış ya da terk edilmiş yapar. `expiresAt` geçen soru terk edilmiş sayılır. Mesaj ve araç olayları saklanmaz.
+  - Seçenekler sorunun `responseSchema` içindeki `enum`'dan okunur.
+  - Hook anahtarı tanımlıysa (`DASHBOARD_HOOK_TOKEN`) istek `Authorization: Bearer <anahtar>` taşımalı; tanımlı değilse uç yalnız bu bilgisayardan erişilir.
 - **İş tahtası bağlantısı**: Topluluk'tan bir görev alındığında brief'e "Önceki kararlar" bölümü girer: görevin `Alan:` desenindeki dosyalara yazmış oturumlarda, o yazımlardan en çok 3 saat önce ya da sonra cevaplanmış sorular. Görevde `Alan:` yoksa projenin son 20 kararı. Bölüm en çok 4 KB'tır; sığmayan eski kararlar düşer. Ajan aynı soruyu yeniden sormaz.
 
 ## 5. Giden istemler

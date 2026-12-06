@@ -443,6 +443,12 @@ db.exec(`
   CREATE TABLE IF NOT EXISTS flow_approvals (
     repo TEXT NOT NULL, flow TEXT NOT NULL, hash TEXT NOT NULL, approved_at TEXT NOT NULL,
     PRIMARY KEY (repo, flow, hash));
+  CREATE TABLE IF NOT EXISTS ag_ui_interrupts (
+    thread_id TEXT NOT NULL, interrupt_id TEXT NOT NULL, run_id TEXT, project TEXT,
+    reason TEXT NOT NULL, message TEXT, tool_call_id TEXT, response_schema TEXT, metadata TEXT,
+    status TEXT NOT NULL DEFAULT 'pending', payload TEXT, asked_at TEXT NOT NULL,
+    resolved_at TEXT, expires_at TEXT, PRIMARY KEY (thread_id, interrupt_id));
+  CREATE INDEX IF NOT EXISTS idx_ag_ui_interrupts_project ON ag_ui_interrupts(project);
   CREATE TABLE IF NOT EXISTS flow_script_approvals (
     repo TEXT NOT NULL, command TEXT NOT NULL, approved_at TEXT NOT NULL, PRIMARY KEY (repo, command));
   CREATE INDEX IF NOT EXISTS idx_dashboard_runs_session ON dashboard_runs(session_id);

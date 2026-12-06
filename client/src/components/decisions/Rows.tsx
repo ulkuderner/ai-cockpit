@@ -138,6 +138,12 @@ export function QuestionRow({ d }: { d: Decision }) {
             {t("decisions.session", { id: "" }).trim()} <SessionLink id={d.sessionId} />
           </span>
         )}
+        {d.agent === "ag-ui" && (
+          <span className="font-mono">
+            AG-UI · {d.reason}
+            {d.metadata?.threadId ? ` · ${d.metadata.threadId}` : ""}
+          </span>
+        )}
       </div>
     </li>
   );

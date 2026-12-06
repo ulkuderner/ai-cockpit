@@ -83,6 +83,7 @@ function createApp() {
   app.use(express.json({ limit: "1mb" }));
   app.use("/api", tokenGuard);
   app.use("/api/hooks", hookGuard);
+  app.use("/api/hooks/ag-ui", require("./routes/ag-ui"));
 
   app.use("/api/sessions", sessionsRouter);
   app.use("/api/agents", agentsRouter);

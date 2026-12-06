@@ -10,6 +10,7 @@ const readline = require("node:readline");
 const { workRepo, checkoutRoot } = require("./plan");
 const { areasOverlap } = require("./task-fields");
 const { flowDecisions } = require("./flows/gates");
+const { agUiDecisions } = require("./ag-ui");
 
 // shortcut: unbounded per-process cache, add LRU if memory grows past a few hundred transcripts
 const cache = new Map();
@@ -243,7 +244,7 @@ async function listDecisions(db, { project, status, q, limit = 200 } = {}) {
       if (!project || d.project === project) all.push(d);
     }
   }
-  all.push(...flowDecisions(db, { project }));
+  all.push(...flowDecisions(db, { project }), ...agUiDecisions(db, { project }));
   if (status) all = all.filter((d) => d.status === status);
   if (needle) {
     all = all.filter((d) =>

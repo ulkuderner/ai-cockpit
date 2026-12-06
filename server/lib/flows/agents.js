@@ -112,28 +112,32 @@ function codexThreadId(logPath) {
   }
 }
 
-// A worktree's `.git` is a file pointing into the main repo's git dir; its `commondir` names that dir.
-function gitCommonDir(cwd) {
+// Folders a commit writes to. Never the whole git dir: hooks/ and config there run code outside the sandbox.
+// A worktree's `.git` is a file naming its own git dir, whose `commondir` names the shared one.
+function gitWriteDirs(cwd) {
   try {
     const dotGit = path.join(cwd, ".git");
-    if (fs.statSync(dotGit).isDirectory()) return dotGit;
-    const m = fs.readFileSync(dotGit, "utf8").match(/^gitdir:\s*(.+)$/m);
-    if (!m) return null;
-    const gitdir = path.resolve(cwd, m[1].trim());
-    const common = path.join(gitdir, "commondir");
-    return fs.existsSync(common)
-      ? path.resolve(gitdir, fs.readFileSync(common, "utf8").trim())
-      : gitdir;
+    let common = dotGit;
+    let own = null;
+    if (!fs.statSync(dotGit).isDirectory()) {
+      const m = fs.readFileSync(dotGit, "utf8").match(/^gitdir:\s*(.+)$/m);
+      if (!m) return [];
+      own = path.resolve(cwd, m[1].trim());
+      common = path.resolve(own, fs.readFileSync(path.join(own, "commondir"), "utf8").trim());
+      // The file is agent-writable between steps: only accept <common>/worktrees/<name>.
+      if (path.dirname(own) !== path.join(common, "worktrees")) return [];
+    }
+    const dirs = ["objects", "refs", "logs"].map((d) => path.join(common, d));
+    if (own) dirs.push(own);
+    return dirs.filter((d) => fs.existsSync(d));
   } catch {
-    return null;
+    return [];
   }
 }
 
 function runCodex({ model, prompt, cwd, logPath, timeoutMs }) {
-  // The sandbox blocks writes outside cwd, and a worktree's commits land in the main repo's git dir.
-  const gitDir = gitCommonDir(cwd);
   const args = ["exec", "--json", "-C", cwd, "-s", "workspace-write"];
-  if (gitDir) args.push("--add-dir", gitDir);
+  for (const d of gitWriteDirs(cwd)) args.push("--add-dir", d);
   if (model) args.push("-m", model);
   args.push("--", prompt);
   const { promise, kill } = spawnLogged("codex", args, { cwd }, logPath, timeoutMs);
@@ -188,4 +192,4 @@ function sessionCostUsd(db, sessionId) {
   return calculateCost(rows, rules).total_cost || 0;
 }
 
-module.exports = { runAgent, runScript, sessionCostUsd, codexThreadId, gitCommonDir };
+module.exports = { runAgent, runScript, sessionCostUsd, codexThreadId, gitWriteDirs };

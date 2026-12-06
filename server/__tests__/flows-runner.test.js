@@ -328,6 +328,7 @@ it("runAgent codex passes the sandbox, git dir and prompt, and returns the threa
   const main = path.join(root, "cxmain", ".git");
   fs.mkdirSync(path.join(main, "worktrees", "w1"), { recursive: true });
   fs.writeFileSync(path.join(main, "worktrees", "w1", "commondir"), "../..\n");
+  for (const d of ["objects", "refs", "logs", "hooks"]) fs.mkdirSync(path.join(main, d));
   fs.writeFileSync(path.join(repo, ".git"), `gitdir: ${path.join(main, "worktrees", "w1")}\n`);
   const logPath = path.join(root, "log", "codex.log");
   const oldPath = process.env.PATH;
@@ -352,10 +353,33 @@ it("runAgent codex passes the sandbox, git dir and prompt, and returns the threa
     .filter((l) => l.startsWith("ARG:"))
     .map((l) => l.slice(4));
   assert.deepEqual(args.slice(0, 6), ["exec", "--json", "-C", repo, "-s", "workspace-write"]);
-  assert.equal(args[6], "--add-dir");
-  assert.equal(args[7], main);
-  assert.deepEqual(args.slice(8, 10), ["-m", "gpt-x"]);
+  // Commit folders only: hooks/ and config would let the agent run code outside the sandbox.
+  const w1 = path.join(main, "worktrees", "w1");
+  assert.deepEqual(args.slice(6, 14), [
+    "--add-dir",
+    path.join(main, "objects"),
+    "--add-dir",
+    path.join(main, "refs"),
+    "--add-dir",
+    path.join(main, "logs"),
+    "--add-dir",
+    w1,
+  ]);
+  assert.ok(!args.some((a) => a.includes("hooks")));
+  assert.deepEqual(args.slice(14, 16), ["-m", "gpt-x"]);
   // "--" keeps a role file's leading "---" from parsing as an option.
-  assert.equal(args[10], "--");
-  assert.equal(args[11], "---");
+  assert.equal(args[16], "--");
+  assert.equal(args[17], "---");
+});
+
+it("gitWriteDirs refuses a .git file that points outside the shared worktrees folder", () => {
+  const repo = path.join(root, "cxbad");
+  const main = path.join(root, "cxbadmain", ".git");
+  const fake = path.join(root, "elsewhere");
+  fs.mkdirSync(repo, { recursive: true });
+  fs.mkdirSync(path.join(main, "objects"), { recursive: true });
+  fs.mkdirSync(fake, { recursive: true });
+  fs.writeFileSync(path.join(fake, "commondir"), path.relative(fake, main));
+  fs.writeFileSync(path.join(repo, ".git"), `gitdir: ${fake}\n`);
+  assert.deepEqual(realAgents.gitWriteDirs(repo), []);
 });

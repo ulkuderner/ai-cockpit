@@ -117,3 +117,41 @@ test("providers without a branch bind through the task worktree folder", () => {
   );
   assert.equal(t.bindSession({ provider: "cursor", cwd: "/r/app", metadata: "{}" }, scope), null);
 });
+
+test("pr cost block shows total, breakdown and unknowns", () => {
+  const md = t.prCostBlock({
+    sessions: 2,
+    cost_usd: 1.234,
+    duration_ms: 5_400_000,
+    by_provider: { claude: 1, cursor: 0.234 },
+    by_model: { "claude-sonnet-5": 1 },
+    by_source: { local: 1.234 },
+    unpriced_models: ["mystery-model", "x`\ny|z"],
+    bases: { branch: 1, worktree: 1 },
+  });
+  assert.match(md, /^## Kokpit özeti\n\nBu özet kokpitin oturum kayıtlarından üretilmiştir\./);
+  assert.match(md, /\$1\.23/);
+  assert.match(md, /1 sa 30 dk/);
+  assert.match(md, /Sağlayıcı: claude \$1\.00, cursor \$0\.23/);
+  assert.match(md, /Fiyatı bilinmeyen model: mystery-model, xyz/);
+});
+
+test("pr cost block strips Markdown breakers from model names", () => {
+  const md = t.prCostBlock({
+    sessions: 1,
+    cost_usd: 0.5,
+    duration_ms: 600_000,
+    by_provider: { claude: 0.5 },
+    by_model: { "evil`|\n## injected": 0.5 },
+    by_source: {},
+    unpriced_models: [],
+  });
+  assert.match(md, /- Model: evil## injected \$0\.50/);
+  assert.doesNotMatch(md, /\n## injected/);
+  assert.match(md, /10 dk/);
+});
+
+test("pr cost block for a task without sessions", () => {
+  assert.match(t.prCostBlock({ sessions: 0, cost_usd: null }), /Oturum kaydı bulunamadı/);
+  assert.match(t.prCostBlock(null), /Oturum kaydı bulunamadı/);
+});

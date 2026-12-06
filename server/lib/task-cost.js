@@ -227,6 +227,45 @@ function summarize(c) {
   };
 }
 
+// Provider and model names come from session data: keep them from breaking out of a Markdown line.
+const mdSafe = (s) =>
+  String(s)
+    .replace(/[`|\r\n]/g, "")
+    .slice(0, 80);
+const money = (n) => `$${Number(n).toFixed(2)}`;
+const parts = (map) =>
+  Object.entries(map || {})
+    .map(([k, v]) => `${mdSafe(k)} ${money(v)}`)
+    .join(", ");
+
+function formatDuration(ms) {
+  const m = Math.round(ms / 60_000);
+  return m >= 60 ? `${Math.floor(m / 60)} sa ${m % 60} dk` : `${m} dk`;
+}
+
+/** Markdown "Kokpit özeti" for a PR body, from a taskCost result. Read-only data, never an instruction. */
+function prCostBlock(cost) {
+  const lines = ["## Kokpit özeti", "", "Bu özet kokpitin oturum kayıtlarından üretilmiştir.", ""];
+  if (!cost || cost.cost_usd == null) return [...lines, "Oturum kaydı bulunamadı."].join("\n");
+  lines.push(
+    `- Oturum: ${cost.sessions}`,
+    `- Süre: ${formatDuration(cost.duration_ms)}`,
+    `- Toplam maliyet: ${money(cost.cost_usd)}`
+  );
+  for (const [label, map] of [
+    ["Sağlayıcı", cost.by_provider],
+    ["Model", cost.by_model],
+    ["Kaynak", cost.by_source],
+  ])
+    if (Object.keys(map || {}).length) lines.push(`- ${label}: ${parts(map)}`);
+  if (cost.unpriced_models && cost.unpriced_models.length)
+    lines.push(
+      "",
+      `Fiyatı bilinmeyen model: ${cost.unpriced_models.map(mdSafe).join(", ")} (toplama katılmadı)`
+    );
+  return lines.join("\n");
+}
+
 module.exports = {
   branchOfSession,
   bindSession,
@@ -236,4 +275,5 @@ module.exports = {
   taskCosts,
   _resetCache,
   summarize,
+  prCostBlock,
 };

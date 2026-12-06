@@ -7,7 +7,8 @@ const fs = require("fs");
 const os = require("os");
 const path = require("path");
 const { execFile } = require("child_process");
-const { parsePlan, parsePlanSections, workRepo } = require("./plan");
+const { parsePlan, parsePlanSections, readLedger, workRepo } = require("./plan");
+const { tickPlanTask, appendLedger, openBoxes } = require("./plan-write");
 const { parseTaskFields, areasOverlap, taskIssueBody } = require("./task-fields");
 const { buildBrief, fetchMemories, writeBrief, planSectionFor } = require("./task-brief");
 const { gitSafeEnv } = require("./git-env");
@@ -1243,11 +1244,19 @@ async function release(cfg, number, note = "") {
 async function reviewRequest(cfg, number) {
   const issue = await adapter(cfg).issue(cfg, number);
   const base = await adapter(cfg).defaultBranch(cfg);
+  // The cost summary is a bonus: when it cannot be computed the PR body stays as before.
+  let tail = "AI Cockpit ile hazırlandı.";
+  try {
+    const { taskCost, prCostBlock } = require("./task-cost");
+    tail = prCostBlock(taskCost(require("../db").db, taskScope(cfg, number)));
+  } catch {
+    // keep the plain line
+  }
   return {
     branch: await taskBranch(cfg, issue),
     base,
     title: hasRemote(cfg) ? `#${issue.number}: ${issue.title}` : `Görev ${issue.title}`,
-    body: `Closes #${issue.number}\n\nAI Cockpit ile hazırlandı.`,
+    body: `Closes #${issue.number}\n\n${tail}`,
   };
 }
 
@@ -1271,6 +1280,79 @@ async function openPr(cfg, number) {
   const req = await reviewRequest(cfg, number);
   if (hasRemote(cfg)) await git(cfg.localPath, ["push", "-u", "origin", req.branch]);
   return { url: await a.openReview(cfg, req, number) };
+}
+
+/** Plan task id, plan file and root for completing issue `number`; 409 unless it is merged (closed) and linked to a plan task. */
+async function completionTarget(cfg, number) {
+  if (!cfg.planFile) throw fail(409, "Bu issue plan görevine bağlı değil");
+  planPathIn(cfg); // validates the plan file is a .md inside the repo
+  const planFile = path.resolve(cfg.localPath, cfg.planFile);
+  const issue = await adapter(cfg).issue(cfg, number);
+  if (issue.open !== false) throw fail(409, "Görev henüz birleşmemiş");
+  // Hosted: the id comes from the plan's issue marker, never guessed. Local: the task number is the plan task.
+  const id =
+    cfg.provider === "local"
+      ? localTasks(cfg).find((t) => t.number === number)?.id
+      : parsePlanSections(fs.readFileSync(planFile, "utf8")).find((s) => s.issue === number)?.id;
+  if (!id) throw fail(409, "Bu issue plan görevine bağlı değil");
+  return { root: cfg.localPath, planFile, id: id.toLowerCase() };
+}
+
+const writeFailure = (e) => {
+  const status = { CHANGED: 409, UNSAFE_PATH: 400, NO_SECTION: 409 }[e.code];
+  return status ? fail(status, e.message) : e;
+};
+
+const commitMessage = (id, number) => `chore(plan): Task ${id} tamam (#${number})`;
+// Not a git repo or git failing counts as "do not commit".
+const planDirty = (root, rel) =>
+  git(root, ["status", "--porcelain", "--", rel]).then(
+    (out) => out.trim() !== "",
+    () => true
+  );
+
+/** What completing the task would do; writes nothing. */
+async function completePreview(cfg, number) {
+  const { root, planFile, id } = await completionTarget(cfg, number);
+  let boxes;
+  try {
+    boxes = openBoxes({ root, planFile, id });
+  } catch (e) {
+    throw writeFailure(e);
+  }
+  const rel = path.relative(root, planFile);
+  let command = null;
+  let reason;
+  if (!boxes) reason = "İşaretlenecek kutu yok";
+  else if (await planDirty(root, rel))
+    reason = "Plan dosyasında kaydedilmemiş değişiklik var; commit atılmaz";
+  else command = ["git", "-C", root, "commit", "-m", commitMessage(id, number), "--", rel];
+  return {
+    id,
+    plan_file: rel,
+    boxes,
+    ledger: { already: readLedger(root, planFile).done.has(id) },
+    commit: reason ? { command, reason } : { command },
+  };
+}
+
+/** Tick the task's boxes, log it in the SDD ledger, commit the plan file alone when it had no other change. Safe to repeat. Never pushes. */
+async function complete(cfg, number) {
+  const { root, planFile, id } = await completionTarget(cfg, number);
+  const rel = path.relative(root, planFile);
+  const dirty = await planDirty(root, rel);
+  let ticked;
+  let ledger;
+  try {
+    ticked = tickPlanTask({ root, planFile, id });
+    ledger = appendLedger({ root, planFile, id, note: `#${number}` });
+  } catch (e) {
+    throw writeFailure(e);
+  }
+  const committed = ticked.changed && !dirty;
+  // Only the plan file: the ledger lives under .superpowers and is never added.
+  if (committed) await git(root, ["commit", "-m", commitMessage(id, number), "--", rel]);
+  return { ticked: ticked.ticked, ledger: ledger.changed, committed };
 }
 
 // ── Plan sync ("Planı tahtaya aç") ──────────────────────────────────────────
@@ -1374,6 +1456,8 @@ module.exports = {
   releaseComment,
   prPreview,
   openPr,
+  completePreview,
+  complete,
   planSyncPreview,
   planSync,
   _planSyncWith,

@@ -142,5 +142,13 @@ router.post(
   "/tasks/:number/pr",
   wrap((req) => community.openPr(config(), issueNumber(req)))
 );
+router.get(
+  "/tasks/:number/complete",
+  wrap((req) => community.completePreview(config(), issueNumber(req)))
+);
+router.post(
+  "/tasks/:number/complete",
+  wrap((req) => community.complete(config(), issueNumber(req)))
+);
 
 module.exports = router;

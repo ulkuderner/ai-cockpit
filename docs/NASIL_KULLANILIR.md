@@ -125,7 +125,7 @@ Ajanların çalışırken sorduğu sorular (Claude Code'un seçenekli soruları)
 
 - **Kaynak**: Claude Code oturum dökümleri (`~/.claude/projects/.../*.jsonl`). Yeni bir ayar ya da hook gerekmez; kokpitin bildiği her oturum taranır. Codex ve Cursor soruları henüz görünmez.
 - **İlk açılış yavaştır**: dökümler ilk seferde okunur (birkaç yüz oturumda 10-15 saniye), sonra yalnız değişen döküm yeniden okunur.
-- **Proje**: üstteki seçiciden. Soru, soran oturumun açıldığı depoya yazılır; tasarım dosyası ise dosyanın kendi deposuna.
+- **Proje**: üstteki seçiciden. Soru, oturumun o soruya en yakın zamanda (3 saat içinde) dosya yazdığı depoya yazılır; yakında yazım yoksa oturumun açıldığı depoya. Tasarım dosyası dosyanın kendi deposuna yazılır.
 - **Sekmeler**:
   - *Bekleyen*: canlı bir oturumda cevap bekleyen sorular ve ne zamandır beklediği. Bu sorular kokpitten cevaplanamaz; oturuma geçip orada cevaplarsın. Panel'in üstünde de "N soru cevap bekliyor" şeridi çıkar.
   - *Kararlar*: cevaplanmış ve terk edilmiş sorular. Seçilen seçenek işaretlidir; seçeneklerden biri yerine kendi yazdığın cevap "Kendi cevabı" olarak, notun varsa altında görünür.

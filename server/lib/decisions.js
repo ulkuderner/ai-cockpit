@@ -198,6 +198,15 @@ function decisionsFromScan(scan, { sessionId, project, live }) {
   return out;
 }
 
+function nearestRepo(writes, t) {
+  let best = null;
+  for (const w of writes) {
+    const gap = Math.abs(w.t - t);
+    if (gap <= NEAR_MS && (!best || gap < best.gap)) best = { gap, repo: w.repo };
+  }
+  return best && best.repo;
+}
+
 async function listDecisions(db, { project, status, q, limit = 200 } = {}) {
   const rows = db
     .prepare(
@@ -208,24 +217,31 @@ async function listDecisions(db, { project, status, q, limit = 200 } = {}) {
     )
     .all();
   const repoOf = new Map();
+  const resolve = writeResolver();
   const needle = q && q.toLowerCase();
   let all = [];
   for (const r of rows) {
     if (!repoOf.has(r.cwd)) repoOf.set(r.cwd, r.cwd ? workRepo(r.cwd) : null);
-    if (project && repoOf.get(r.cwd) !== project) continue;
     let scan;
     try {
       scan = await scanTranscript(r.transcript_path);
     } catch {
       continue; // transcript missing or unreadable
     }
-    all.push(
-      ...decisionsFromScan(scan, {
-        sessionId: r.id,
-        project: repoOf.get(r.cwd) || r.cwd,
-        live: r.status === "active",
-      })
-    );
+    const fallback = repoOf.get(r.cwd) || r.cwd;
+    const writes = scan.writes
+      .map((w) => ({ t: Date.parse(w.at), repo: resolve(w.file).repo }))
+      .filter((w) => w.repo && !Number.isNaN(w.t));
+    for (const d of decisionsFromScan(scan, {
+      sessionId: r.id,
+      project: fallback,
+      live: r.status === "active",
+    })) {
+      // A session opened in one repo often works in another: the question belongs to the repo
+      // the session wrote into nearest in time, else to its own folder.
+      d.project = nearestRepo(writes, Date.parse(d.askedAt)) || fallback;
+      if (!project || d.project === project) all.push(d);
+    }
   }
   all.push(...flowDecisions(db, { project }));
   if (status) all = all.filter((d) => d.status === status);
@@ -321,7 +337,7 @@ async function listDesigns(db, { project }) {
 }
 
 /** Repos with sessions that asked questions or wrote files, newest activity first. */
-function listProjects(db) {
+async function listProjects(db) {
   const rows = db
     .prepare(
       `SELECT s.cwd, COALESCE(s.ended_at, s.started_at) AS at FROM sessions s
@@ -337,6 +353,12 @@ function listProjects(db) {
     const root = workRepo(r.cwd);
     if (!root || root === os.homedir()) continue;
     if (!last.has(root) || (r.at || "") > last.get(root)) last.set(root, r.at || "");
+  }
+  // Questions are filed under the repo a session worked in, which may be no session's cwd.
+  for (const d of await listDecisions(db, { limit: Infinity })) {
+    if (!d.project || d.project === os.homedir() || workRepo(d.project) !== d.project) continue;
+    if (!last.has(d.project) || (d.askedAt || "") > last.get(d.project))
+      last.set(d.project, d.askedAt || "");
   }
   return [...last]
     .map(([root, lastAt]) => ({ root, name: path.basename(root), lastAt: lastAt || null }))

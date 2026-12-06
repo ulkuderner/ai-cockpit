@@ -39,7 +39,10 @@ router.get(
   })
 );
 
-router.get("/projects", (req, res) => res.json({ projects: listProjects(db) }));
+router.get(
+  "/projects",
+  wrap(async (req, res) => res.json({ projects: await listProjects(db) }))
+);
 
 router.get(
   "/designs",

@@ -526,3 +526,35 @@ test("replayed api-request-blob lines are not counted again", async () => {
   assert.equal(ds[0].status, "resolved");
   assert.equal(ds[0].askedAt, "2026-01-01T00:00:01Z");
 });
+
+test("a question belongs to the repo the session wrote into near it", async () => {
+  const home = path.join(root, "home-repo");
+  const work = path.join(root, "work-repo");
+  for (const d of [home, work]) fs.mkdirSync(path.join(d, ".git"), { recursive: true });
+  const Qn = q("Hangi depo?", ["a", "b"]);
+  const Qf = q("Uzak soru?", ["a", "b"]);
+  const f = writeJsonl([
+    use("n1", "AskUserQuestion", { questions: [Qn] }, "2026-06-01T10:00:00Z"),
+    result("n1", { answers: { "Hangi depo?": "a" } }, "2026-06-01T10:01:00Z"),
+    use("w1", "Write", { file_path: path.join(work, "x.js") }, "2026-06-01T10:30:00Z"),
+    // a day later, no write nearby: falls back to the session's own folder
+    use("n2", "AskUserQuestion", { questions: [Qf] }, "2026-06-02T12:00:00Z"),
+    result("n2", { answers: { "Uzak soru?": "b" } }, "2026-06-02T12:01:00Z"),
+  ]);
+  db.prepare(
+    "INSERT INTO sessions (id, cwd, transcript_path, status) VALUES ('near', ?, ?, 'completed')"
+  ).run(home, f);
+  db.prepare(
+    "INSERT INTO events (session_id, event_type, tool_name) VALUES ('near', 'PostToolUse', 'AskUserQuestion')"
+  ).run();
+  const inWork = await listDecisions(db, { project: work });
+  assert.deepEqual(
+    inWork.map((d) => d.message),
+    ["Hangi depo?"]
+  );
+  const inHome = await listDecisions(db, { project: home });
+  assert.deepEqual(
+    inHome.map((d) => d.message),
+    ["Uzak soru?"]
+  );
+});

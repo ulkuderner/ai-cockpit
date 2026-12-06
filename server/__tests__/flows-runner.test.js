@@ -485,3 +485,38 @@ it("a step log path planted as a symlink is not followed", () => {
   );
   assert.equal(fs.readFileSync(target, "utf8"), "keep");
 });
+
+it("a codex step in a main checkout never touches its .git folder", async () => {
+  const repo = path.join(fs.realpathSync(root), "maincheckout");
+  fs.mkdirSync(path.join(repo, ".git", "objects"), { recursive: true });
+  fs.writeFileSync(path.join(repo, ".git", "HEAD"), "ref: refs/heads/main\n");
+  assert.deepEqual(realAgents.guardFiles(repo, realAgents.gitWriteDirs(repo, repo)), []);
+  const bin = path.join(root, "bin-main");
+  fs.mkdirSync(bin, { recursive: true });
+  fs.writeFileSync(path.join(bin, "codex"), "#!/bin/sh\nexit 0\n", { mode: 0o755 });
+  const oldPath = process.env.PATH;
+  process.env.PATH = `${bin}:${oldPath}`;
+  let res;
+  try {
+    res = await realAgents.runAgent({
+      ajan: "codex",
+      prompt: "x",
+      cwd: repo,
+      repo,
+      logPath: path.join(root, "log", "main.log"),
+      timeoutMs: 5000,
+    }).promise;
+  } finally {
+    process.env.PATH = oldPath;
+  }
+  assert.equal(res.exitCode, 0);
+  assert.equal(fs.readFileSync(path.join(repo, ".git", "HEAD"), "utf8"), "ref: refs/heads/main\n");
+});
+
+it("restore skips a path that was not a regular file before the step", () => {
+  const dir = path.join(root, "odd-before");
+  fs.mkdirSync(path.join(dir, "inner"), { recursive: true });
+  const before = realAgents.snapshot([dir]);
+  assert.deepEqual(realAgents.restore(before), []);
+  assert.ok(fs.existsSync(path.join(dir, "inner")));
+});

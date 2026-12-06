@@ -164,15 +164,15 @@ function gitWriteDirs(cwd, repo) {
 // Files a later git run outside the sandbox trusts: `.git` names the git dir, `commondir` the shared one,
 // `config.worktree` can set hooks. The granted worktree dir holds the last two; --add-dir takes only folders.
 function guardFiles(cwd, dirs) {
+  // Only a linked worktree has these as files; in a main checkout `.git` is the repo itself and is never touched.
   const own = dirs.find((d) => path.basename(path.dirname(d)) === "worktrees");
-  const files = [path.join(cwd, ".git")];
-  if (own)
-    files.push(
-      path.join(own, "commondir"),
-      path.join(own, "config.worktree"),
-      path.join(own, "gitdir")
-    );
-  return files;
+  if (!own) return [];
+  return [
+    path.join(cwd, ".git"),
+    path.join(own, "commondir"),
+    path.join(own, "config.worktree"),
+    path.join(own, "gitdir"),
+  ];
 }
 const snapshot = (files) =>
   files.map((f) => {
@@ -188,6 +188,8 @@ const snapshot = (files) =>
 function restore(before) {
   const changed = [];
   for (const { f, text, odd } of before) {
+    // Not a regular file before the step: nothing safe to put back, and never delete what was there.
+    if (odd) continue;
     try {
       const now = snapshot([f])[0];
       const same =

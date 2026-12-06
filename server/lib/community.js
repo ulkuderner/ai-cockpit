@@ -76,6 +76,11 @@ function validateConfig(cfg) {
     throw fail(400, "worktrunk yalnız 'auto' ya da 'off' olabilir");
   if (cfg.worktrunkHooks !== undefined && typeof cfg.worktrunkHooks !== "boolean")
     throw fail(400, "worktrunkHooks true ya da false olmalı");
+  if (
+    cfg.reviewModel !== undefined &&
+    (typeof cfg.reviewModel !== "string" || /(:|-)cloud$/i.test(cfg.reviewModel))
+  )
+    throw fail(400, "reviewModel yerel bir model adı olmalı (':cloud' ya da '-cloud' ile bitemez)");
   if (!path.isAbsolute(cfg.localPath || "") || !fs.existsSync(path.join(cfg.localPath, ".git"))) {
     throw fail(400, "Yerel klasör bir git deposu olmalı (tam yol)");
   }
@@ -415,6 +420,9 @@ const github = {
   unassign: (cfg, n) =>
     gh(["issue", "edit", String(n), "-R", cfg.repo, "--remove-assignee", "@me"]),
   comment: (cfg, n, text) => gh(["issue", "comment", String(n), "-R", cfg.repo, "--body", text]),
+  async reviewComment(cfg, ref, text) {
+    return (await gh(["pr", "comment", ref, "-R", cfg.repo, "--body", text])).trim() || null;
+  },
   async createIssue(cfg, { title, body }) {
     // gh prints the new issue's URL; its last path segment is the number.
     const out = (
@@ -594,6 +602,17 @@ const gitlab = {
   comment(cfg, n, text) {
     return glab(cfg, `projects/:proj/issues/${n}/notes`, ["-X", "POST", "-f", `body=${text}`]);
   },
+  async reviewComment(cfg, ref, text) {
+    const iid = /(?:merge_requests\/)?(\d+)\/?$/.exec(ref)?.[1];
+    if (!iid) throw fail(400, "MR adresi ya da numarası geçersiz");
+    await glab(cfg, `projects/:proj/merge_requests/${iid}/notes`, [
+      "-X",
+      "POST",
+      "-f",
+      `body=${text}`,
+    ]);
+    return null;
+  },
   async createIssue(cfg, { title, body }) {
     const i = await glab(cfg, "projects/:proj/issues", [
       "-X",
@@ -767,6 +786,10 @@ const local = {
     const prev = c.claims?.[n] || {};
     c.claims = { ...(c.claims || {}), [n]: { ...prev, notes: [...(prev.notes || []), text] } };
     writeConfig(c);
+  },
+  async reviewComment(cfg, ref, text) {
+    await this.comment(cfg, Number(ref), text);
+    return null;
   },
   async defaultBranch(cfg) {
     const head = await git(cfg.localPath, [
@@ -959,13 +982,17 @@ function worktreePath(cfg, branch) {
 
 /** Folder holding every task worktree of one repo: worktrees/<repo>-<hash> under the cockpit home. */
 function worktreeBase(cfg) {
-  // Two repos with the same folder name must not share task folders.
+  return path.join(cockpitHome(), "worktrees", repoSlug(cfg));
+}
+
+/** `<repo>-<hash>`: two repos with the same folder name must not share task folders or review records. */
+function repoSlug(cfg) {
   const repoId = require("crypto")
     .createHash("sha1")
     .update(path.resolve(cfg.localPath))
     .digest("hex")
     .slice(0, 8);
-  return path.join(cockpitHome(), "worktrees", `${slug(path.basename(cfg.localPath))}-${repoId}`);
+  return `${slug(path.basename(cfg.localPath))}-${repoId}`;
 }
 
 // git resolves symlinks in `worktree list` output (/var -> /private/var on macOS),
@@ -1278,8 +1305,246 @@ async function prPreview(cfg, number) {
 async function openPr(cfg, number) {
   const a = adapter(cfg);
   const req = await reviewRequest(cfg, number);
+  if (!hasRemote(cfg)) {
+    // Review is optional (D4-5): no record keeps the old behaviour; a record must be approved and current.
+    const rec = readReview(cfg, number);
+    if (rec) {
+      if (rec.status !== "onaylandi") throw fail(409, "İnceleme onayı yok");
+      if ((await branchSha(cfg, req.branch)) !== rec.sha)
+        throw fail(409, "Dal incelemeden sonra değişti; yeniden incele");
+    }
+  }
   if (hasRemote(cfg)) await git(cfg.localPath, ["push", "-u", "origin", req.branch]);
   return { url: await a.openReview(cfg, req, number) };
+}
+
+const REVIEW_DIFF_CAP = 200000;
+const reviewFile = (cfg, number) =>
+  path.join(cockpitHome(), "reviews", `${repoSlug(cfg)}-${number}.json`);
+
+function readReview(cfg, number) {
+  try {
+    return JSON.parse(fs.readFileSync(reviewFile(cfg, number), "utf8"));
+  } catch {
+    return null;
+  }
+}
+
+function writeReview(cfg, rec) {
+  const file = reviewFile(cfg, rec.number);
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  const tmp = `${file}.${process.pid}.tmp`;
+  fs.writeFileSync(tmp, JSON.stringify(rec, null, 2));
+  fs.renameSync(tmp, file);
+}
+
+const branchSha = async (cfg, branch) =>
+  (await git(cfg.localPath, ["rev-parse", `refs/heads/${branch}`])).trim();
+
+/** True when `bin` exists in a PATH directory; never executes it. */
+function cliOnPath(bin) {
+  const exts = process.platform === "win32" ? ["", ".exe", ".cmd", ".bat"] : [""];
+  return String(process.env.PATH || "")
+    .split(path.delimiter)
+    .filter(Boolean)
+    .some((dir) => exts.some((x) => fs.existsSync(path.join(dir, bin + x))));
+}
+
+/**
+ * Review the task branch with a read-only agent inside a disposable detached worktree. The run
+ * is void (502, no record) if the reviewer changed that worktree or the task worktree.
+ * Nothing is merged or posted here.
+ */
+async function reviewTask(cfg, number, { preferred, deps = {} } = {}) {
+  const reviewer = require("./reviewer");
+  const d = {
+    getLabel: deps.getLabel || require("./repo-label").getLabel,
+    runReview: deps.runReview || reviewer.runReview,
+    ollamaModel: deps.ollamaModel || reviewer.ollamaModel,
+    cliAvailable: deps.cliAvailable || { claude: cliOnPath("claude"), codex: cliOnPath("codex") },
+  };
+  // Label first: a refusal must happen before any worktree or process exists.
+  const label = d.getLabel(cfg.localPath).label;
+  let model = null;
+  let modelErr = null;
+  try {
+    model = await d.ollamaModel({ configured: cfg.reviewModel });
+  } catch (e) {
+    modelErr = e;
+  }
+  let picked;
+  try {
+    picked = reviewer.pickReviewer({
+      label,
+      preferred,
+      cliAvailable: d.cliAvailable,
+      ollamaAvailable: !!model,
+    });
+  } catch (e) {
+    throw e.status === 502 && modelErr ? modelErr : e;
+  }
+
+  const a = adapter(cfg);
+  const issue = await a.issue(cfg, number);
+  const req = await reviewRequest(cfg, number);
+  const wt = await taskWorktree(cfg, number);
+  if (!wt) throw fail(409, "Görevin worktree'si yok; önce görevi al");
+  const sha = await branchSha(cfg, req.branch);
+  const taskState = async () => [
+    (await git(wt, ["rev-parse", "HEAD"])).trim(),
+    await git(wt, ["status", "--porcelain"]),
+  ];
+  const before = await taskState();
+
+  let from = req.base;
+  if (hasRemote(cfg)) {
+    const ok = await git(cfg.localPath, [
+      "rev-parse",
+      "--verify",
+      "--quiet",
+      `refs/remotes/origin/${req.base}`,
+    ]).then(
+      () => true,
+      () => false
+    );
+    if (ok) from = `origin/${req.base}`;
+  }
+  const range = `${from}...${req.branch}`;
+  let diff = await git(cfg.localPath, ["diff", "--no-renames", range]);
+  const truncated = Buffer.byteLength(diff) > REVIEW_DIFF_CAP;
+  if (truncated) diff = Buffer.from(diff).subarray(0, REVIEW_DIFF_CAP).toString();
+  const files = (await git(cfg.localPath, ["diff", "--no-renames", "--numstat", range]))
+    .split("\n")
+    .filter(Boolean)
+    .map((l) => {
+      const [add, del, ...rest] = l.split("\t");
+      // Binary files show "-": count them as huge so they never look small.
+      const changed = add === "-" || del === "-" ? 1e9 : Number(add) + Number(del);
+      return { path: rest.join("\t"), changed };
+    });
+  // Any failure counts as a conflict: the safe side.
+  const conflict = await git(cfg.localPath, ["merge-tree", "--write-tree", from, req.branch]).then(
+    () => false,
+    () => true
+  );
+
+  const parent = fs.mkdtempSync(path.join(os.tmpdir(), "ai-cockpit-review-"));
+  const tmpWt = path.join(parent, "wt");
+  let result;
+  let runErr = null;
+  let changedByReviewer = false;
+  try {
+    await git(cfg.localPath, ["worktree", "add", "--detach", tmpWt, sha]);
+    const prompt = reviewer.buildReviewPrompt({ title: req.title, body: req.body, diff });
+    try {
+      result = await d.runReview({
+        reviewer: picked.reviewer,
+        prompt,
+        cwd: tmpWt,
+        model: picked.reviewer === "ollama" ? model : undefined,
+      });
+    } catch (e) {
+      runErr = e;
+    }
+    try {
+      const after = await taskState();
+      changedByReviewer =
+        (await git(tmpWt, ["status", "--porcelain"])).trim() !== "" ||
+        after[0] !== before[0] ||
+        after[1] !== before[1];
+    } catch {
+      changedByReviewer = true;
+    }
+  } finally {
+    await git(cfg.localPath, ["worktree", "remove", "--force", tmpWt]).catch(() => {});
+    try {
+      fs.rmSync(parent, { recursive: true, force: true });
+    } catch {
+      // best effort
+    }
+  }
+  if (changedByReviewer) throw fail(502, "İnceleyici dosya değiştirdi; inceleme geçersiz");
+  if (runErr) throw runErr;
+
+  const parsed = reviewer.parseReview(result?.text);
+  const review = reviewer.mergeFindings(parsed.review, reviewer.scanInstructions(diff), {
+    truncated,
+  });
+  const flagged = (issue.labels || []).some((l) => (l?.name ?? l) === "auto-merge");
+  const rec = {
+    number,
+    branch: req.branch,
+    sha,
+    reviewer: picked.reviewer,
+    fallback: picked.fallback,
+    model: picked.reviewer === "ollama" ? model : null,
+    review,
+    costUsd: typeof result?.costUsd === "number" ? result.costUsd : null,
+    truncated,
+    files,
+    // Computed and stored only: nothing is ever merged automatically (D4-6).
+    autoMerge: {
+      flagged,
+      ...reviewer.autoMergeVerdict({
+        flagged,
+        label,
+        reviewer: picked.reviewer,
+        review,
+        files,
+        conflict,
+        ciGreen: null,
+      }),
+      ciGreen: null,
+    },
+    status: "bekliyor",
+    posted: false,
+    posted_url: null,
+    at: new Date().toISOString(),
+  };
+  writeReview(cfg, rec);
+  return rec;
+}
+
+function requireReview(cfg, number) {
+  const rec = readReview(cfg, number);
+  if (!rec) throw fail(404, "Bu görev için inceleme yok");
+  return rec;
+}
+
+/** The exact comment postReview would write, for the UI to show before the user confirms. */
+async function reviewPreview(cfg, number) {
+  const rec = requireReview(cfg, number);
+  return {
+    comment: require("./reviewer").renderComment(rec.review, {
+      reviewer: rec.reviewer,
+      costUsd: rec.costUsd,
+    }),
+    review_name: adapter(cfg).reviewName,
+    already_posted: !!(rec.posted || rec.posted_url),
+  };
+}
+
+/** Write the review comment to the PR/MR (or local issue notes) once; a repeat returns the first result. */
+async function postReview(cfg, number, reviewRef) {
+  const rec = requireReview(cfg, number);
+  if (rec.posted || rec.posted_url) return { url: rec.posted_url };
+  const ref = String(reviewRef ?? "").trim();
+  if (!ref || /\s/.test(ref) || ref.startsWith("-")) throw fail(400, "Geçersiz inceleme adresi");
+  const { comment } = await reviewPreview(cfg, number);
+  const url = (await adapter(cfg).reviewComment(cfg, ref, comment)) || ref;
+  writeReview(cfg, { ...rec, posted: true, posted_url: url });
+  return { url };
+}
+
+async function decideReview(cfg, number, decision) {
+  if (!["approve", "reject"].includes(decision))
+    throw fail(400, "Karar approve ya da reject olmalı");
+  const rec = requireReview(cfg, number);
+  if (decision === "approve" && rec.review.verdict === "engel")
+    throw fail(409, "Engelleyici bulgu var; önce düzelt ve yeniden incele");
+  const next = { ...rec, status: decision === "approve" ? "onaylandi" : "reddedildi" };
+  writeReview(cfg, next);
+  return next;
 }
 
 /** Plan task id, plan file and root for completing issue `number`; 409 unless it is merged (closed) and linked to a plan task. */
@@ -1456,6 +1721,11 @@ module.exports = {
   releaseComment,
   prPreview,
   openPr,
+  reviewTask,
+  reviewPreview,
+  postReview,
+  decideReview,
+  readReview,
   completePreview,
   complete,
   planSyncPreview,

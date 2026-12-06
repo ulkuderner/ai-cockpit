@@ -1449,7 +1449,7 @@ async function reviewTask(cfg, number, { preferred, deps = {} } = {}) {
     try {
       const after = await taskState();
       changedByReviewer =
-        (await git(tmpWt, ["status", "--porcelain"])).trim() !== "" ||
+        (await git(tmpWt, ["status", "--porcelain", "--ignored"])).trim() !== "" ||
         after[0] !== before[0] ||
         after[1] !== before[1];
     } catch {

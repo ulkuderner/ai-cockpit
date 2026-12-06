@@ -31,6 +31,8 @@ import {
   type CommunityPlanSyncPreview,
   type CommunityProvider,
   type CommunityTask,
+  type ReviewerId,
+  type ReviewRecord,
   type FlowRunSummary,
   type TaskCompletePreview,
   type TaskCostDetail,
@@ -353,6 +355,8 @@ function Setup({
   const [staleHours, setStaleHours] = useState(String(initial?.staleHours ?? 4));
   const [worktrunk, setWorktrunk] = useState(initial?.worktrunk !== "off");
   const [worktrunkHooks, setWorktrunkHooks] = useState(!!initial?.worktrunkHooks);
+  const [reviewModel, setReviewModel] = useState(initial?.reviewModel ?? "");
+  const cloudModel = /(:|-)cloud$/i.test(reviewModel.trim());
   const [err, setErr] = useState<string | null>(null);
   const [picking, setPicking] = useState(false);
   const input =
@@ -378,6 +382,7 @@ function Setup({
       className="card p-5 space-y-4"
       onSubmit={async (e) => {
         e.preventDefault();
+        if (cloudModel) return;
         try {
           await cockpit.communitySave(
             platform === "local"
@@ -388,6 +393,7 @@ function Setup({
                   staleHours: Number(staleHours),
                   worktrunk: worktrunk ? "auto" : "off",
                   worktrunkHooks,
+                  ...(reviewModel.trim() ? { reviewModel: reviewModel.trim() } : {}),
                 }
               : {
                   provider: platform,
@@ -399,6 +405,7 @@ function Setup({
                   staleHours: Number(staleHours),
                   worktrunk: worktrunk ? "auto" : "off",
                   worktrunkHooks,
+                  ...(reviewModel.trim() ? { reviewModel: reviewModel.trim() } : {}),
                 }
           );
           setErr(null);
@@ -465,6 +472,19 @@ function Setup({
             <span className="text-xs text-gray-400">{t("community.staleHoursUnit")}</span>
           </span>
         </label>
+        <div>
+          {field(
+            t("community.review.modelLabel"),
+            reviewModel,
+            setReviewModel,
+            "qwen2.5-coder:14b"
+          )}
+          {cloudModel && (
+            <p className="mt-1 text-xs text-red-400" role="alert">
+              {t("community.review.modelCloud")}
+            </p>
+          )}
+        </div>
       </div>
       <fieldset className="space-y-2">
         <legend className="text-xs text-gray-400">{t("community.worktrunkLegend")}</legend>
@@ -1162,6 +1182,269 @@ export function CompleteDialog({
   );
 }
 
+const VERDICT_STYLE: Record<string, string> = {
+  temiz: READY_STYLE,
+  bulgu: WAITING_STYLE,
+  engel: CONFLICT_STYLE,
+};
+
+/** Review panel for a task branch: all model output below is rendered as plain text only. */
+export function TaskReviewPanel({ task, onClose }: { task: CommunityTask; onClose: () => void }) {
+  const { t } = useTranslation("cockpit");
+  const n = task.number;
+  const [data, setData] = useState<Awaited<ReturnType<typeof cockpit.taskReview>> | null>(null);
+  const [reviewer, setReviewer] = useState<ReviewerId | "">("");
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  const [comment, setComment] = useState<string | null>(null);
+  const [ref, setRef] = useState(task.pr?.url ?? String(n));
+  const dialogRef = useModal(onClose, busy);
+  const run = async (fn: () => Promise<void>) => {
+    setBusy(true);
+    setErr(null);
+    try {
+      await fn();
+    } catch (x) {
+      setErr((x as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+  useEffect(() => {
+    cockpit.taskReview(n).then(setData, (x: Error) => setErr(x.message));
+  }, [n]);
+  const setRecord = (record: ReviewRecord) => setData((d) => (d ? { ...d, record } : d));
+  const cloud = data?.label === "cloud-ok";
+  const rec = data?.record ?? null;
+  const btn =
+    "rounded-lg bg-accent hover:bg-accent-hover disabled:opacity-40 px-4 py-2 text-sm font-medium text-white";
+  return (
+    <div
+      ref={dialogRef}
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-4 backdrop-blur-sm"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="review-title"
+    >
+      <div className="card w-full max-w-2xl max-h-[90vh] overflow-y-auto p-5 space-y-4">
+        <h2 id="review-title" className="text-base font-semibold text-gray-100">
+          {t("community.review.title", { n })}
+        </h2>
+        {data && (
+          <div className="space-y-2">
+            <div className="flex flex-wrap items-center gap-2 text-xs text-gray-400">
+              <span>{t("community.review.label")}</span>
+              <span className={`${BADGE} ${cloud ? READY_STYLE : WAITING_STYLE}`}>
+                {data.label}
+              </span>
+            </div>
+            {!cloud && (
+              <p className="text-xs text-gray-500">
+                {t("community.review.localOnlyHint")}
+                {!data.explicit && ` ${t("community.review.unlabeled")}`}
+                {!data.explicit && ` ${t("community.review.unlabeledPointer")}`}
+              </p>
+            )}
+            <div className="flex items-center gap-2">
+              <label className="text-xs text-gray-400" htmlFor="review-reviewer">
+                {t("community.review.reviewer")}
+              </label>
+              <select
+                id="review-reviewer"
+                value={cloud ? reviewer : "ollama"}
+                onChange={(e) => setReviewer(e.target.value as ReviewerId)}
+                className="rounded-lg border border-border bg-surface-2 px-3 py-2 text-sm text-gray-100"
+              >
+                {cloud && <option value="">-</option>}
+                {cloud && <option value="claude">{t("community.review.claude")}</option>}
+                {cloud && <option value="codex">{t("community.review.codex")}</option>}
+                <option value="ollama">{t("community.review.ollama")}</option>
+              </select>
+              <button
+                disabled={busy}
+                className={btn}
+                onClick={() =>
+                  run(async () => {
+                    setComment(null);
+                    setRecord(
+                      await cockpit.runTaskReview(n, (cloud ? reviewer : "ollama") || undefined)
+                    );
+                  })
+                }
+              >
+                {busy ? t("community.review.running") : t("community.review.run")}
+              </button>
+            </div>
+          </div>
+        )}
+        {err && (
+          <p className="text-xs text-red-400" role="alert">
+            {err}
+          </p>
+        )}
+        {rec && (
+          <div className="space-y-3 text-sm text-gray-200">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className={`${BADGE} ${VERDICT_STYLE[rec.review.verdict] ?? ""}`}>
+                {t(`community.review.verdict.${rec.review.verdict}`)}
+              </span>
+              <span className="text-xs text-gray-400">
+                {t("community.review.by", { name: rec.model ?? rec.reviewer })}
+              </span>
+              {rec.costUsd != null && (
+                <span className="text-xs text-gray-400 tabular-nums">
+                  {t("community.review.cost", { usd: formatUsd(rec.costUsd) })}
+                </span>
+              )}
+            </div>
+            {rec.fallback && (
+              <p className="text-xs text-amber-300">{t("community.review.fallback")}</p>
+            )}
+            {rec.truncated && (
+              <p className="text-xs text-amber-300">{t("community.review.truncated")}</p>
+            )}
+            <p className="whitespace-pre-wrap">{rec.review.summary}</p>
+            {rec.review.findings.length === 0 ? (
+              <p className="text-xs text-gray-500">{t("community.review.noFindings")}</p>
+            ) : (
+              <ul className="space-y-1.5">
+                {rec.review.findings.map((f, i) => (
+                  <li
+                    key={i}
+                    className={`rounded-md border px-3 py-2 text-xs ${
+                      f.type === "talimat" ? "border-red-400/40 bg-red-500/10" : "border-border"
+                    }`}
+                  >
+                    {f.type === "talimat" && (
+                      <p className="mb-1 font-medium text-red-300">
+                        {t("community.review.instruction")}
+                      </p>
+                    )}
+                    <span className="text-gray-400">
+                      {f.severity} · {f.type} ·{" "}
+                    </span>
+                    <span className="font-mono text-gray-300">
+                      {f.file}
+                      {f.line != null ? `:${f.line}` : ""}
+                    </span>
+                    <p className="mt-1 whitespace-pre-wrap text-gray-200">{f.message}</p>
+                  </li>
+                ))}
+              </ul>
+            )}
+            {data?.label === "cloud-ok" && rec.autoMerge.flagged && (
+              <p className="text-xs text-gray-400">
+                {t("community.review.autoMerge")}:{" "}
+                {rec.autoMerge.eligible
+                  ? t("community.review.eligible")
+                  : t("community.review.notEligible", {
+                      reasons: rec.autoMerge.reasons.join(", "),
+                    })}
+                {" · "}
+                {t("community.review.autoMergeNote")}
+              </p>
+            )}
+            <div className="space-y-2 border-t border-border pt-3">
+              {rec.posted ? (
+                <p className="text-xs text-emerald-300">
+                  {t("community.review.posted")}
+                  {rec.posted_url?.startsWith("https://") && (
+                    <>
+                      {" "}
+                      <a
+                        href={rec.posted_url}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="underline"
+                      >
+                        {rec.posted_url}
+                      </a>
+                    </>
+                  )}
+                </p>
+              ) : comment === null ? (
+                <button
+                  disabled={busy}
+                  className="rounded-lg px-4 py-2 text-sm text-gray-200 ring-1 ring-border hover:bg-surface-4"
+                  onClick={() =>
+                    run(async () => setComment((await cockpit.reviewComment(n)).comment))
+                  }
+                >
+                  {t("community.review.post")}
+                </button>
+              ) : (
+                <>
+                  <span className="text-xs text-gray-400">{t("community.review.preview")}</span>
+                  <pre className="rounded-md border border-border bg-surface-2 px-3 py-2 text-[11px] font-mono text-gray-300 whitespace-pre-wrap break-words">
+                    {comment}
+                  </pre>
+                  <label className="block space-y-1">
+                    <span className="text-xs text-gray-400">{t("community.review.ref")}</span>
+                    <input
+                      value={ref}
+                      onChange={(e) => setRef(e.target.value)}
+                      className="w-full rounded-lg border border-border bg-surface-2 px-3 py-2 text-sm font-mono text-gray-100"
+                    />
+                  </label>
+                  <button
+                    disabled={busy || !ref.trim()}
+                    className={btn}
+                    onClick={() =>
+                      run(async () => {
+                        const { url } = await cockpit.postReview(n, ref.trim());
+                        setRecord({ ...rec, posted: true, posted_url: url });
+                      })
+                    }
+                  >
+                    {t("community.review.postConfirm")}
+                  </button>
+                </>
+              )}
+            </div>
+            <div className="space-y-2 border-t border-border pt-3">
+              <p className="text-xs text-gray-400">
+                {t("community.review.statusLabel")}: {t(`community.review.status.${rec.status}`)}
+              </p>
+              <div className="flex items-center gap-2">
+                <button
+                  disabled={busy || rec.review.verdict === "engel"}
+                  className={btn}
+                  onClick={() =>
+                    run(async () => setRecord(await cockpit.decideReview(n, "approve")))
+                  }
+                >
+                  {t("community.review.approve")}
+                </button>
+                <button
+                  disabled={busy}
+                  className="rounded-lg px-4 py-2 text-sm text-red-300 ring-1 ring-red-400/30 hover:bg-red-500/10 disabled:opacity-40"
+                  onClick={() =>
+                    run(async () => setRecord(await cockpit.decideReview(n, "reject")))
+                  }
+                >
+                  {t("community.review.reject")}
+                </button>
+              </div>
+              {rec.review.verdict === "engel" && (
+                <p className="text-xs text-red-300">{t("community.review.blocked")}</p>
+              )}
+            </div>
+          </div>
+        )}
+        <div className="flex justify-end">
+          <button
+            autoFocus
+            onClick={onClose}
+            className="rounded-lg px-4 py-2 text-sm text-gray-300 hover:bg-surface-4"
+          >
+            {t("community.review.close")}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export default function Community() {
   const { t, i18n } = useTranslation("cockpit");
   const navigate = useNavigate();
@@ -1176,6 +1459,7 @@ export default function Community() {
   const [releaseFor, setReleaseFor] = useState<CommunityTask | null>(null);
   const [planSyncOpen, setPlanSyncOpen] = useState(false);
   const [completeFor, setCompleteFor] = useState<number | null>(null);
+  const [aiReviewFor, setAiReviewFor] = useState<CommunityTask | null>(null);
   const [claimed, setClaimed] = useState<{
     number: number;
     title: string;
@@ -1701,6 +1985,14 @@ export default function Community() {
                                   )}
                                 </div>
                               )}
+                              {(task.state === "mine" || task.state === "review") && (
+                                <button
+                                  onClick={() => setAiReviewFor(task)}
+                                  className="rounded-lg px-2.5 py-1 text-xs text-gray-300 ring-1 ring-border hover:bg-surface-4"
+                                >
+                                  {t("community.review.open")}
+                                </button>
+                              )}
                               {task.state === "mine" && (
                                 <>
                                   <button
@@ -1816,6 +2108,8 @@ export default function Community() {
           }}
         />
       )}
+
+      {aiReviewFor && <TaskReviewPanel task={aiReviewFor} onClose={() => setAiReviewFor(null)} />}
 
       {completeFor !== null && (
         <CompleteDialog

@@ -318,6 +318,34 @@ export interface CommunityConfig {
   worktrunk?: "auto" | "off";
   /** Run repository Worktrunk hooks when opening worktrees (opt-in, untrusted by default). */
   worktrunkHooks?: boolean;
+  /** Local Ollama model used by the reviewer agent (never a cloud model). */
+  reviewModel?: string;
+}
+
+export type ReviewerId = "claude" | "codex" | "ollama";
+export interface ReviewFinding {
+  severity: "yuksek" | "orta" | "dusuk";
+  type: "hata" | "guvenlik" | "test" | "talimat" | "stil";
+  file: string;
+  line: number | null;
+  message: string;
+}
+export interface ReviewRecord {
+  number: number;
+  branch: string;
+  sha: string;
+  reviewer: ReviewerId;
+  fallback: boolean;
+  model: string | null;
+  review: { verdict: "temiz" | "bulgu" | "engel"; summary: string; findings: ReviewFinding[] };
+  costUsd: number | null;
+  truncated: boolean;
+  files: Array<{ path: string; changed: boolean }>;
+  autoMerge: { flagged: boolean; eligible: boolean; reasons: string[]; ciGreen: null };
+  status: "bekliyor" | "onaylandi" | "reddedildi";
+  posted: boolean;
+  posted_url: string | null;
+  at: string;
 }
 
 /** Plan-sync preview: unmarked plan tasks to open, marked ones to refresh. */
@@ -419,6 +447,29 @@ export const cockpit = {
       `/community/tasks/${n}/complete`,
       { method: "POST" }
     ),
+  taskReview: (n: number) =>
+    request<{ record: ReviewRecord | null; label: "cloud-ok" | "local-only"; explicit: boolean }>(
+      `/community/tasks/${n}/review`
+    ),
+  runTaskReview: (n: number, reviewer?: ReviewerId) =>
+    request<ReviewRecord>(`/community/tasks/${n}/review`, {
+      method: "POST",
+      ...json(reviewer ? { reviewer } : {}),
+    }),
+  reviewComment: (n: number) =>
+    request<{ comment: string; review_name: string; already_posted: boolean }>(
+      `/community/tasks/${n}/review/comment`
+    ),
+  postReview: (n: number, ref: string) =>
+    request<{ url: string }>(`/community/tasks/${n}/review/post`, {
+      method: "POST",
+      ...json({ ref }),
+    }),
+  decideReview: (n: number, decision: "approve" | "reject") =>
+    request<ReviewRecord>(`/community/tasks/${n}/review/decision`, {
+      method: "POST",
+      ...json({ decision }),
+    }),
   flows: (a: { repo?: string; task?: number } = {}) =>
     request<{ runs: FlowRunSummary[] }>(`/flows?${qs(a)}`),
   flow: (id: string) => request<{ run: FlowRun }>(`/flows/${encodeURIComponent(id)}`),

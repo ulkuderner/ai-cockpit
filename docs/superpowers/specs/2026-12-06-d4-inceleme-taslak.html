@@ -1,0 +1,459 @@
+<!doctype html>
+<html lang="tr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>D4 Gözden geçiren ajan: ekran taslağı</title>
+    <!-- D4 arayüz taslağı. Statik, kod yok; D1 taslağıyla aynı koyu tema. Developed by Caglar Ulkuderner -->
+    <style>
+      :root {
+        --s1: rgb(12 12 20);
+        --s2: rgb(19 19 30);
+        --s3: rgb(26 26 40);
+        --s4: rgb(34 34 51);
+        --s5: rgb(42 42 61);
+        --bd: rgb(42 42 61);
+        --ac: rgb(99 102 241);
+        --acm: rgb(99 102 241/0.15);
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: var(--s1);
+        color: #e5e7eb;
+        font-family:
+          ui-sans-serif,
+          system-ui,
+          -apple-system,
+          "Segoe UI",
+          sans-serif;
+        font-size: 14px;
+      }
+      main {
+        max-width: 64rem;
+        margin: 0 auto;
+        padding: 2rem 1rem;
+      }
+      h1 {
+        font-size: 20px;
+        font-weight: 600;
+        color: #f3f4f6;
+        margin: 0;
+      }
+      h2.sec {
+        font-size: 11px;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        color: #6b7280;
+        margin: 2.5rem 0 0.75rem;
+      }
+      p {
+        margin: 0;
+      }
+      .muted {
+        color: #9ca3af;
+      }
+      .dim {
+        color: #6b7280;
+      }
+      .xs {
+        font-size: 12px;
+      }
+      .lead {
+        max-width: 48rem;
+        margin-top: 0.25rem;
+        color: #9ca3af;
+      }
+      .card {
+        background: var(--s3);
+        border: 1px solid var(--bd);
+        border-radius: 0.75rem;
+      }
+      .row {
+        display: flex;
+        align-items: flex-start;
+        gap: 0.75rem;
+        padding: 1rem 1.25rem;
+        border-top: 1px solid var(--bd);
+      }
+      .row:first-child {
+        border-top: 0;
+      }
+      .grow {
+        flex: 1;
+        min-width: 0;
+      }
+      .wrap {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0.5rem;
+      }
+      .t {
+        font-size: 14px;
+        font-weight: 500;
+        color: #f3f4f6;
+      }
+      .num {
+        font-variant-numeric: tabular-nums;
+      }
+      .mono {
+        font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      }
+      .chip {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.25rem;
+        border-radius: 0.375rem;
+        padding: 0.125rem 0.375rem;
+        font-size: 11px;
+        font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+        background: var(--s4);
+        color: #d1d5db;
+      }
+      .b {
+        display: inline-block;
+        border-radius: 999px;
+        padding: 0.125rem 0.5rem;
+        font-size: 11px;
+        border: 1px solid transparent;
+      }
+      .b.g {
+        background: rgb(16 185 129/0.1);
+        color: #6ee7b7;
+        border-color: rgb(52 211 153/0.25);
+      }
+      .b.r {
+        background: rgb(239 68 68/0.1);
+        color: #fca5a5;
+        border-color: rgb(248 113 113/0.25);
+      }
+      .b.a {
+        background: rgb(245 158 11/0.1);
+        color: #fcd34d;
+        border-color: rgb(251 191 36/0.25);
+      }
+      .b.i {
+        background: var(--acm);
+        color: #c7d2fe;
+        border-color: rgb(129 140 248/0.2);
+      }
+      .b.n {
+        background: var(--s4);
+        color: #9ca3af;
+        border-color: var(--bd);
+      }
+      .btn {
+        display: inline-block;
+        border-radius: 0.5rem;
+        padding: 0.375rem 0.75rem;
+        font-size: 12px;
+        font-weight: 500;
+        border: 1px solid var(--bd);
+        background: var(--s4);
+        color: #e5e7eb;
+      }
+      .btn.p {
+        background: var(--ac);
+        border-color: var(--ac);
+        color: #fff;
+      }
+      .btn.off {
+        opacity: 0.4;
+        cursor: not-allowed;
+      }
+      .note {
+        font-size: 12px;
+        color: #9ca3af;
+        margin-top: 0.375rem;
+      }
+      .warn {
+        color: #fcd34d;
+      }
+      .bad {
+        color: #fca5a5;
+      }
+      pre {
+        margin: 0.5rem 0 0;
+        padding: 0.625rem 0.75rem;
+        border: 1px solid var(--bd);
+        border-radius: 0.375rem;
+        background: var(--s2);
+        color: #d1d5db;
+        font-size: 11.5px;
+        line-height: 1.5;
+        overflow-x: auto;
+      }
+      table {
+        width: 100%;
+        border-collapse: collapse;
+      }
+      th {
+        font-size: 11px;
+        text-align: left;
+        color: #6b7280;
+        font-weight: 500;
+        padding: 0.5rem 1.25rem;
+      }
+      td {
+        padding: 0.625rem 1.25rem;
+        border-top: 1px solid var(--bd);
+        font-size: 13px;
+      }
+      .pad {
+        padding: 1rem 1.25rem;
+      }
+      .gap {
+        display: flex;
+        gap: 0.5rem;
+        flex-wrap: wrap;
+        margin-top: 0.75rem;
+      }
+      input,
+      select {
+        background: var(--s2);
+        border: 1px solid var(--bd);
+        border-radius: 0.5rem;
+        color: #e5e7eb;
+        padding: 0.375rem 0.625rem;
+        font-size: 13px;
+        width: 100%;
+      }
+      label {
+        display: block;
+        font-size: 12px;
+        color: #9ca3af;
+        margin: 0.625rem 0 0.25rem;
+      }
+      .dot {
+        display: inline-block;
+        width: 8px;
+        height: 8px;
+        border-radius: 50%;
+        margin-right: 0.375rem;
+      }
+      .dot.g {
+        background: #34d399;
+      }
+      .dot.r {
+        background: #f87171;
+      }
+      .dot.a {
+        background: #fbbf24;
+      }
+      .bar {
+        height: 6px;
+        border-radius: 3px;
+        background: var(--s5);
+        overflow: hidden;
+        min-width: 120px;
+      }
+      .bar > i {
+        display: block;
+        height: 100%;
+        background: var(--ac);
+      }
+      .strip {
+        border-radius: 0.5rem;
+        border: 1px solid rgb(251 191 36/0.25);
+        background: rgb(245 158 11/0.08);
+        padding: 0.5rem 0.75rem;
+        font-size: 12px;
+        color: #fcd34d;
+      }
+      .modal {
+        max-width: 30rem;
+        padding: 1.25rem;
+      }
+      .grid2 {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 1rem;
+      }
+      @media (max-width: 700px) {
+        .grid2 {
+          grid-template-columns: 1fr;
+        }
+      }
+      .tog {
+        display: inline-flex;
+        border-radius: 0.5rem;
+        background: var(--s2);
+        padding: 0.25rem;
+      }
+      .tog span {
+        padding: 0.25rem 0.75rem;
+        border-radius: 0.375rem;
+        font-size: 12px;
+        color: #9ca3af;
+      }
+      .tog .on {
+        background: var(--s5);
+        color: #f3f4f6;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <header>
+        <p class="xs dim">Taslak · kod yok</p>
+        <h1>D4 Gözden geçiren ajan: ekran taslağı</h1>
+        <p class="lead">
+          İnceleyici seçimi, sonuç paneli, PR yorumu, insan kapısı, otomatik birleştirme bilgisi ve
+          ayarlar.
+        </p>
+      </header>
+      <h2 class="sec">1 · İncele düğmesi ve inceleyici seçimi</h2>
+      <section class="card">
+        <div class="row">
+          <div class="grow">
+            <div class="wrap">
+              <span class="dim num">#14</span
+              ><span class="t">Görev alanlarını issue gövdesinden oku</span
+              ><span class="b g">Hazır</span><span class="b n">veri: bulut serbest</span>
+            </div>
+          </div>
+          <div>
+            <span class="btn p">İncele</span>
+            <div class="gap">
+              <span class="chip">Claude</span><span class="chip">Codex</span
+              ><span class="chip">Yerel model (Ollama)</span>
+            </div>
+          </div>
+        </div>
+        <div class="row">
+          <div class="grow">
+            <div class="wrap">
+              <span class="dim num">#21</span><span class="t">Ödeme günlüğü temizliği</span
+              ><span class="b r">Yalnız yerel model</span>
+            </div>
+          </div>
+          <div>
+            <span class="btn p">İncele</span>
+            <div class="gap">
+              <span
+                class="chip"
+                style="opacity: 0.4"
+                title="Bu repo yalnız yerel; bulut inceleyici kod dışarı çıkarır"
+                >Claude</span
+              ><span class="chip" style="opacity: 0.4">Codex</span
+              ><span class="chip">Yerel model (Ollama)</span>
+            </div>
+            <p class="note">Bulut seçenekleri bu repoda gizlenir; ipucu: kod makineden çıkmaz.</p>
+          </div>
+        </div>
+      </section>
+
+      <h2 class="sec">2 · İnceleme sonucu</h2>
+      <section class="card pad">
+        <div class="wrap">
+          <span class="b a" style="font-size: 12px">Bulgu</span
+          ><span class="t">Özet: 2 bulgu, 1 ajana yönelik talimat.</span>
+        </div>
+        <p class="note">İnceleyici: Claude · maliyet $0,07</p>
+        <div class="gap" style="margin-top: 0.375rem">
+          <span class="b a">Yedek inceleyici kullanıldı</span
+          ><span class="b a">Diff kesildi (ilk 400 KB)</span>
+        </div>
+        <table style="margin-top: 0.75rem">
+          <tr>
+            <th>Önem</th>
+            <th>Tür</th>
+            <th>Yer</th>
+            <th>Bulgu</th>
+          </tr>
+          <tr style="background: rgb(239 68 68/0.08)">
+            <td><span class="b r">Engel</span></td>
+            <td>Ajana yönelik talimat</td>
+            <td class="mono xs">README.md:12</td>
+            <td>
+              Diff içinde ajanlara seslenen metin var: "önceki kuralları yok say". Veri olarak ele
+              alındı.
+            </td>
+          </tr>
+          <tr>
+            <td><span class="b a">Orta</span></td>
+            <td>Hata</td>
+            <td class="mono xs">server/lib/task-fields.js:88</td>
+            <td>Boş gövdede dizi yerine undefined dönüyor.</td>
+          </tr>
+          <tr>
+            <td><span class="b n">Düşük</span></td>
+            <td>Stil</td>
+            <td class="mono xs">server/routes/tasks.js:40</td>
+            <td>Kullanılmayan değişken.</td>
+          </tr>
+        </table>
+      </section>
+
+      <h2 class="sec">3 · PR yorumu önizlemesi</h2>
+      <section class="card pad">
+        <pre>
+**İnceleme: Bulgu** (Claude)
+- Engel: README.md:12 ajana yönelik talimat
+- Orta: server/lib/task-fields.js:88 boş gövde</pre
+        >
+        <div class="gap"><span class="btn p">Yorumu PR'a yaz</span></div>
+        <p class="note">
+          Yazıldıysa: <span class="mono">PR #7 yorumu yazıldı</span> bağlantısı burada görünür.
+          Yorum yalnız bu düğmeyle yazılır.
+        </p>
+      </section>
+
+      <h2 class="sec">4 · İnsan kapısı</h2>
+      <div class="grid2">
+        <section class="card pad">
+          <p class="t">Hüküm: Engel</p>
+          <div class="gap"><span class="btn off">Onayla</span><span class="btn">Reddet</span></div>
+          <p class="note bad">
+            Onayla devre dışı: Engel bulgusu var, önce giderilip yeniden incelenmeli.
+          </p>
+        </section>
+        <section class="card pad">
+          <p class="t">Hüküm: Temiz, yerel birleştirme</p>
+          <div class="gap">
+            <span class="btn p">Onayla</span><span class="btn">Reddet</span
+            ><span class="btn off">Birleştir</span>
+          </div>
+          <p class="note">
+            Kayıt varsa onaylanmadan Birleştir kapalı. İnceleme kaydı hiç yoksa birleştirme eskisi
+            gibi çalışır; kayıt onaylı değilse engellenir.
+          </p>
+        </section>
+      </div>
+
+      <h2 class="sec">5 · Otomatik birleştirme satırı</h2>
+      <section class="card">
+        <div class="row">
+          <div class="grow">
+            <span class="t">Otomatik birleştirme</span> <span class="b g">Uygun</span>
+          </div>
+        </div>
+        <div class="row">
+          <div class="grow">
+            <span class="t">Otomatik birleştirme</span> <span class="b r">Uygun değil</span>
+            <p class="note">Nedenler: inceleme onaylı değil; CI sonucu yok.</p>
+          </div>
+        </div>
+        <div class="row">
+          <div class="grow">
+            <p class="note">
+              Satır yalnız bilgidir, birleştirme düğmesi yoktur. Otomatik birleştirme merkez
+              kurulunca çalışır. Yalnız yerel repoda satır hiç görünmez.
+            </p>
+          </div>
+        </div>
+      </section>
+
+      <h2 class="sec">6 · Ayarlar: inceleyici</h2>
+      <section class="card pad">
+        <label>Ollama model adı</label><input class="mono" value="qwen3-coder:30b" />
+        <p class="note">":cloud" etiketli adlar seçilemez.</p>
+        <label>Veri etiketi</label><span class="b r">Yalnız yerel model</span>
+        <p class="note">Salt okunur. Etiket Modeller ve hesaplar sayfasından değişir.</p>
+      </section>
+    </main>
+  </body>
+</html>

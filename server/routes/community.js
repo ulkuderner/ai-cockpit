@@ -63,6 +63,7 @@ router.put(
       staleHours,
       ...(b.worktrunk !== undefined ? { worktrunk: b.worktrunk } : {}),
       ...(b.worktrunkHooks !== undefined ? { worktrunkHooks: b.worktrunkHooks } : {}),
+      ...(b.reviewModel !== undefined ? { reviewModel: b.reviewModel } : {}),
     };
     community.validateConfig(cfg);
     // Saving settings must not drop local claims and their handover notes.
@@ -141,6 +142,45 @@ router.get(
 router.post(
   "/tasks/:number/pr",
   wrap((req) => community.openPr(config(), issueNumber(req)))
+);
+// Task review: a read-only agent reads the task branch; the comment is written only after preview + confirm.
+const bad = (m) => Object.assign(new Error(m), { status: 400 });
+router.get(
+  "/tasks/:number/review",
+  wrap((req) => {
+    const cfg = config();
+    const { label, explicit } = require("../lib/repo-label").getLabel(cfg.localPath);
+    return { record: community.readReview(cfg, issueNumber(req)), label, explicit };
+  })
+);
+router.post(
+  "/tasks/:number/review",
+  wrap((req) => {
+    const { reviewer } = req.body || {};
+    if (reviewer !== undefined && !["claude", "codex", "ollama"].includes(reviewer))
+      throw bad("Geçersiz inceleyici");
+    return community.reviewTask(config(), issueNumber(req), { preferred: reviewer });
+  })
+);
+router.get(
+  "/tasks/:number/review/comment",
+  wrap((req) => community.reviewPreview(config(), issueNumber(req)))
+);
+router.post(
+  "/tasks/:number/review/post",
+  wrap((req) => {
+    const ref = String((req.body || {}).ref ?? "").trim();
+    if (!ref) throw bad("İnceleme adresi boş olamaz");
+    return community.postReview(config(), issueNumber(req), ref);
+  })
+);
+router.post(
+  "/tasks/:number/review/decision",
+  wrap((req) => {
+    const { decision } = req.body || {};
+    if (!["approve", "reject"].includes(decision)) throw bad("Karar approve ya da reject olmalı");
+    return community.decideReview(config(), issueNumber(req), decision);
+  })
 );
 router.get(
   "/tasks/:number/complete",

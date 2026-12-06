@@ -125,4 +125,104 @@ function sessionsForTask(db, scope) {
   return out;
 }
 
-module.exports = { branchOfSession, bindSession, sessionsForTask };
+/** Wall time covered by [start, end] ms intervals, overlaps counted once. */
+function mergedDuration(intervals) {
+  let total = 0;
+  let curEnd = -Infinity;
+  for (const [a, b] of [...intervals].sort((x, y) => x[0] - y[0])) {
+    if (b <= curEnd) continue;
+    total += b - Math.max(a, curEnd);
+    curEnd = b;
+  }
+  return total;
+}
+
+const round4 = (n) => Math.round(n * 1e4) / 1e4;
+const add = (map, key, amount) => {
+  map[key] = round4((map[key] || 0) + amount);
+};
+
+/**
+ * Cost of one task from its bound sessions, priced only by the dashboard's own
+ * pricing rules. cost_usd is null when no session is bound (unknown, not zero);
+ * models without a price rule add nothing and are listed in unpriced_models.
+ */
+function taskCost(db, scope, now = Date.now()) {
+  // lazy: routes/pricing requires db, keep this module free of a require cycle
+  const { calculateProviderCost } = require("../routes/pricing");
+  const { stmts } = require("../db");
+  const sessions = sessionsForTask(db, scope);
+  const out = {
+    sessions: sessions.length,
+    cost_usd: null,
+    duration_ms: 0,
+    by_provider: {},
+    by_model: {},
+    by_source: {},
+    unpriced_models: [],
+    bases: { branch: 0, worktree: 0 },
+  };
+  if (!sessions.length) return out;
+  const rules = stmts.listPricing.all();
+  const gptRules = stmts.listGptPricing.all();
+  const cursorRules = stmts.listCursorPricing.all();
+  const unpriced = new Set();
+  const spans = [];
+  let total = 0;
+  for (const s of sessions) {
+    out.bases[s.basis]++;
+    const provider = s.provider || "claude";
+    const tokenRows = stmts.getTokensBySession.all(s.id).map((row) => ({ ...row, provider }));
+    // Priced as of the session's start day, like the per-session cost route.
+    const r = calculateProviderCost(
+      tokenRows,
+      rules,
+      gptRules,
+      cursorRules,
+      String(s.started_at).slice(0, 10)
+    );
+    total += r.total_cost;
+    add(out.by_provider, provider, r.total_cost);
+    add(out.by_source, s.source || "local", r.total_cost);
+    for (const b of r.breakdown) add(out.by_model, b.model, b.cost);
+    for (const u of r.unpriced_models) unpriced.add(u.model);
+    const a = Date.parse(s.started_at);
+    const e = s.ended_at ? Date.parse(s.ended_at) : now;
+    if (Number.isFinite(a) && Number.isFinite(e) && e > a) spans.push([a, e]);
+  }
+  out.cost_usd = round4(total);
+  out.duration_ms = mergedDuration(spans);
+  out.unpriced_models = [...unpriced].sort();
+  return out;
+}
+
+const CACHE_MS = 30_000;
+const costCache = new Map(); // `${repoPath}:${number}` -> { at, value }
+
+/** taskCost for many tasks of one board, cached for 30 s. */
+function taskCosts(db, scopes) {
+  const out = new Map();
+  const now = Date.now();
+  for (const scope of scopes) {
+    const key = `${scope.repoPath}:${scope.number}`;
+    let hit = costCache.get(key);
+    if (!hit || now - hit.at > CACHE_MS) {
+      hit = { at: now, value: taskCost(db, scope, now) };
+      costCache.set(key, hit);
+    }
+    out.set(scope.number, hit.value);
+  }
+  return out;
+}
+
+const _resetCache = () => costCache.clear();
+
+module.exports = {
+  branchOfSession,
+  bindSession,
+  sessionsForTask,
+  mergedDuration,
+  taskCost,
+  taskCosts,
+  _resetCache,
+};

@@ -31,7 +31,7 @@ async function api(pathname, init = {}) {
     headers: headers(),
     signal: AbortSignal.timeout(POLL_MS + 10_000),
   });
-  if (!res.ok) throw new Error(`kokpit ${res.status}`);
+  if (!res.ok) throw Object.assign(new Error(`kokpit ${res.status}`), { status: res.status });
   return res.json();
 }
 
@@ -45,7 +45,9 @@ async function ask({ input, tool_use_id }) {
     let r;
     try {
       r = await api(`/${qid}?wait=${Math.min(POLL_MS, end - Date.now())}`);
-    } catch {
+    } catch (err) {
+      // The run ended between registering and polling: its key (401) or question (404) is gone for good.
+      if (err.status === 401 || err.status === 404) return deny("Soru kokpitte iptal edildi.");
       await new Promise((ok) => setTimeout(ok, 2000)); // cockpit restarting: keep waiting until the deadline
       continue;
     }

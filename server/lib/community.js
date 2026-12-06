@@ -931,18 +931,18 @@ async function refuseIfNotReady(cfg, number, me) {
  * Both segments are slugged, so a crafted branch name can never climb out of the folder.
  */
 function worktreePath(cfg, branch) {
+  return path.join(worktreeBase(cfg), slug(String(branch).replace(/^task\//, "")));
+}
+
+/** Folder holding every task worktree of one repo: worktrees/<repo>-<hash> under the cockpit home. */
+function worktreeBase(cfg) {
   // Two repos with the same folder name must not share task folders.
   const repoId = require("crypto")
     .createHash("sha1")
     .update(path.resolve(cfg.localPath))
     .digest("hex")
     .slice(0, 8);
-  return path.join(
-    cockpitHome(),
-    "worktrees",
-    `${slug(path.basename(cfg.localPath))}-${repoId}`,
-    slug(String(branch).replace(/^task\//, ""))
-  );
+  return path.join(cockpitHome(), "worktrees", `${slug(path.basename(cfg.localPath))}-${repoId}`);
 }
 
 // git resolves symlinks in `worktree list` output (/var -> /private/var on macOS),
@@ -1359,6 +1359,7 @@ module.exports = {
   listDirs,
   buildBoard,
   worktreePath,
+  worktreeBase,
   ensureWorktree,
   taskBranch,
   taskWorktree,

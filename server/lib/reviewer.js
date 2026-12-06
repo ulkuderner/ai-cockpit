@@ -132,8 +132,56 @@ function scanInstructions(diff) {
   return out;
 }
 
+const SECRET_SHAPES = [
+  /gh[pousr]_[A-Za-z0-9]{20,}/g,
+  /github_pat_[A-Za-z0-9_]{20,}/g,
+  /glpat-[A-Za-z0-9_-]{16,}/g,
+  /sk-[A-Za-z0-9_-]{16,}/g,
+  /xox[abpsr]-[A-Za-z0-9-]{10,}/g,
+  /AKIA[0-9A-Z]{16}/g,
+  /-----BEGIN [A-Z ]*PRIVATE KEY-----/g,
+  /((?:token|key|secret|password|parola)["'\s:=]{1,6})[A-Za-z0-9+/_=-]{24,}/gi,
+];
+
+/** Replaces secret-shaped strings in model text; `found` tells whether anything was replaced. */
+function redactSecrets(text) {
+  let found = false;
+  let out = String(text ?? "");
+  for (const re of SECRET_SHAPES) {
+    out = out.replace(re, (m, lead) => {
+      found = true;
+      return `${typeof lead === "string" ? lead : ""}[gizlendi]`;
+    });
+  }
+  return { text: out, found };
+}
+
 function mergeFindings(review, scanned, { truncated } = {}) {
-  const out = { ...review, findings: [...review.findings, ...scanned] };
+  // An injected diff may make the reviewer echo a secret: never let it reach a comment.
+  let leaked = false;
+  const red = (v) => {
+    const r = redactSecrets(v);
+    leaked = leaked || r.found;
+    return r.text;
+  };
+  const out = {
+    ...review,
+    summary: red(review.summary),
+    findings: [
+      ...review.findings.map((f) => ({ ...f, file: red(f.file), message: red(f.message) })),
+      ...scanned,
+    ],
+  };
+  if (leaked) {
+    out.verdict = "engel";
+    out.findings.push({
+      severity: "yuksek",
+      type: "guvenlik",
+      file: "",
+      line: null,
+      message: "İnceleme çıktısında gizli anahtar biçiminde metin vardı; gizlendi.",
+    });
+  }
   if (truncated) {
     out.summary = `Diff kesildi, inceleme eksik. ${out.summary}`.trim();
     if (out.verdict === "temiz") out.verdict = "bulgu";
@@ -308,13 +356,47 @@ function buildReviewArgv(reviewer, { prompt, cwd, model, schemaFile, outFile }) 
   throw failWith(400, "Bilinmeyen inceleyici");
 }
 
+const ENV_ALLOW = new Set([
+  "PATH",
+  "HOME",
+  "USER",
+  "LOGNAME",
+  "SHELL",
+  "LANG",
+  "TMPDIR",
+  "TMP",
+  "TEMP",
+  "TERM",
+  "SystemRoot",
+  "APPDATA",
+  "LOCALAPPDATA",
+  "USERPROFILE",
+  "PATHEXT",
+  "ComSpec",
+]);
+const ENV_PER_CLI = { claude: ["CLAUDE_CONFIG_DIR"], codex: ["CODEX_HOME"] };
+
+/**
+ * Environment for the reviewer child: an allowlist, so tokens and cloud credentials in the
+ * cockpit's own environment (GH_TOKEN, AWS_*, ...) are out of reach of an injected diff.
+ * shortcut: API keys are not passed, so a CLI authenticated only through an env API key cannot review; add that one variable here when needed.
+ */
+function reviewEnv(reviewer, env = process.env) {
+  const out = {};
+  for (const [k, v] of Object.entries(env)) {
+    if (ENV_ALLOW.has(k) || k.startsWith("LC_") || (ENV_PER_CLI[reviewer] || []).includes(k))
+      out[k] = v;
+  }
+  return out;
+}
+
 /** Run a CLI with stdin closed (codex waits on it); timeouts map to 504, other failures to 502. */
-function execCli(exec, bin, argv, { cwd, timeoutMs }) {
+function execCli(exec, bin, argv, { cwd, timeoutMs, reviewer }) {
   return new Promise((resolve, reject) => {
     const child = exec(
       bin,
       argv,
-      { cwd, timeout: timeoutMs, maxBuffer: 16 * 1024 * 1024, env: process.env },
+      { cwd, timeout: timeoutMs, maxBuffer: 16 * 1024 * 1024, env: reviewEnv(reviewer) },
       (err, stdout) => {
         if (!err) return resolve(String(stdout));
         if (err.killed || err.code === "ETIMEDOUT")
@@ -339,6 +421,7 @@ async function runReview({
     const out = await execCli(exec, "claude", buildReviewArgv("claude", { prompt, cwd, model }), {
       cwd,
       timeoutMs,
+      reviewer,
     });
     let env;
     try {
@@ -449,6 +532,8 @@ module.exports = {
   parseReview,
   scanInstructions,
   mergeFindings,
+  redactSecrets,
+  reviewEnv,
   renderComment,
   autoMergeVerdict,
 };

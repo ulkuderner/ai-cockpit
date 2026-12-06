@@ -226,3 +226,38 @@ test("runReview(claude) prefers structured_output and rejects an error envelope"
     (e) => e.status === 502
   );
 });
+
+test("the reviewer child gets an allowlisted environment without tokens or cloud credentials", async () => {
+  const fake = {
+    PATH: "/bin",
+    HOME: "/h",
+    LC_ALL: "tr_TR.UTF-8",
+    GH_TOKEN: "x",
+    AWS_SECRET_ACCESS_KEY: "y",
+    ANTHROPIC_API_KEY: "z",
+    DASHBOARD_API_TOKEN: "t",
+    GIT_DIR: "/r/.git",
+    CODEX_HOME: "/c",
+    CLAUDE_CONFIG_DIR: "/cc",
+  };
+  assert.deepEqual(r.reviewEnv("claude", fake), {
+    PATH: "/bin",
+    HOME: "/h",
+    LC_ALL: "tr_TR.UTF-8",
+    CLAUDE_CONFIG_DIR: "/cc",
+  });
+  assert.equal(r.reviewEnv("codex", fake).CODEX_HOME, "/c");
+  process.env.GH_TOKEN_REVIEW_TEST = "leak";
+  let seen;
+  const exec = (bin, args, opts, cb) => {
+    seen = opts.env;
+    cb(null, JSON.stringify({ result: "{}" }), "");
+  };
+  try {
+    await r.runReview({ reviewer: "claude", prompt: "p", cwd: "/w", exec });
+  } finally {
+    delete process.env.GH_TOKEN_REVIEW_TEST;
+  }
+  assert.equal("GH_TOKEN_REVIEW_TEST" in seen, false);
+  assert.ok(seen.PATH);
+});

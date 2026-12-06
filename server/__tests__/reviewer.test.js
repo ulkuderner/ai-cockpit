@@ -217,3 +217,30 @@ test("scanInstructions: an added line that looks like a file header inside a hun
   assert.equal(f[0].type, "talimat");
   assert.equal(f[0].file, "README.md");
 });
+
+test("mergeFindings redacts secret-shaped model text and blocks", () => {
+  const token = "ghp_" + "a".repeat(36);
+  const out = r.mergeFindings(
+    {
+      verdict: "temiz",
+      summary: `ortamda ${token} var`,
+      findings: [
+        {
+          severity: "dusuk",
+          type: "stil",
+          file: "a.js",
+          line: 1,
+          message: "token: " + "Z".repeat(30),
+        },
+      ],
+    },
+    [],
+    { truncated: false }
+  );
+  assert.equal(out.verdict, "engel");
+  assert.ok(!JSON.stringify(out).includes(token));
+  assert.ok(!JSON.stringify(out).includes("Z".repeat(30)));
+  assert.ok(out.findings.some((f) => f.type === "guvenlik"));
+  const clean = r.mergeFindings({ verdict: "temiz", summary: "ok", findings: [] }, [], {});
+  assert.equal(clean.verdict, "temiz");
+});

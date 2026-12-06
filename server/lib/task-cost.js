@@ -217,6 +217,16 @@ function taskCosts(db, scopes) {
 
 const _resetCache = () => costCache.clear();
 
+/** Short card form of a taskCost result; no result (unknown) keeps cost_usd null. */
+function summarize(c) {
+  return {
+    cost_usd: c ? c.cost_usd : null,
+    sessions: c ? c.sessions : 0,
+    duration_ms: c ? c.duration_ms : 0,
+    unpriced: !!(c && c.unpriced_models && c.unpriced_models.length),
+  };
+}
+
 module.exports = {
   branchOfSession,
   bindSession,
@@ -225,4 +235,5 @@ module.exports = {
   taskCost,
   taskCosts,
   _resetCache,
+  summarize,
 };

@@ -174,6 +174,38 @@ async function withFakeAdapter(fake, fn) {
   }
 }
 
+test("board tasks carry a cost summary and unknown cost stays null", async () => {
+  const issues = [
+    { number: 12, title: "A", assignees: [], labels: [], body: "" },
+    { number: 13, title: "B", assignees: [], labels: [], body: "" },
+  ];
+  await withFakeAdapter(
+    {
+      reviewName: "PR",
+      me: async () => "me",
+      snapshot: async () => ({ issues, reviews: [], done: { total: 0, recent: [] } }),
+    },
+    async () => {
+      const costs = new Map([
+        [12, { cost_usd: 1.5, sessions: 2, duration_ms: 9e5, unpriced_models: [] }],
+      ]);
+      const b = await c.board(claimCfg, [], { costs });
+      assert.deepEqual(b.tasks.find((t) => t.number === 12).cost, {
+        cost_usd: 1.5,
+        sessions: 2,
+        duration_ms: 9e5,
+        unpriced: false,
+      });
+      assert.deepEqual(b.tasks.find((t) => t.number === 13).cost, {
+        cost_usd: null,
+        sessions: 0,
+        duration_ms: 0,
+        unpriced: false,
+      });
+    }
+  );
+});
+
 test("claim refuses with 409 while a dependency is open", async () => {
   const issues = [
     { number: 2, title: "B", assignees: [], labels: [], body: "" },

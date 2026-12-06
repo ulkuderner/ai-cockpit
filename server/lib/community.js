@@ -831,7 +831,26 @@ async function whoami(cfg) {
   return meCache.get(key);
 }
 
-async function board(cfg, liveCwds = []) {
+/** Scope the task-cost binding works in: this repo, this task number, this repo's task worktrees. */
+function taskScope(cfg, number) {
+  return { number, repoPath: cfg.localPath, worktreeBase: worktreeBase(cfg) };
+}
+
+/** Costs per task number; any failure leaves the board without costs rather than breaking it. */
+function boardCosts(cfg, tasks) {
+  try {
+    const { taskCosts } = require("./task-cost");
+    return taskCosts(
+      require("../db").db,
+      tasks.map((t) => taskScope(cfg, t.number))
+    );
+  } catch {
+    return new Map();
+  }
+}
+
+/** `opts.costs` (Map task number -> taskCost result) replaces the database lookup; tests use it. */
+async function board(cfg, liveCwds = [], opts = {}) {
   const a = adapter(cfg);
   const [snap, me] = await Promise.all([a.snapshot(cfg), whoami(cfg)]);
   const plain = buildBoard(snap.issues, snap.reviews, me, snap.done);
@@ -851,6 +870,9 @@ async function board(cfg, liveCwds = []) {
     staleHours * 3_600_000
   );
   for (const t of full.tasks) if (branches[t.number]) t.branch = branches[t.number];
+  const costs = opts.costs || boardCosts(cfg, full.tasks);
+  const { summarize } = require("./task-cost");
+  for (const t of full.tasks) t.cost = summarize(costs.get(t.number));
   return { provider: cfg.provider, review_name: a.reviewName, ...full };
 }
 
@@ -1360,6 +1382,7 @@ module.exports = {
   buildBoard,
   worktreePath,
   worktreeBase,
+  taskScope,
   ensureWorktree,
   taskBranch,
   taskWorktree,

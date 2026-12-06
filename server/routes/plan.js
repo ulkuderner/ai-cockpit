@@ -8,6 +8,7 @@ const path = require("path");
 const { Router } = require("express");
 const { db } = require("../db");
 const plan = require("../lib/plan");
+const community = require("../lib/community");
 
 const router = Router();
 
@@ -72,13 +73,55 @@ function knownPlan(state, planId) {
   return plan.discoverPlans(loadWork(), state.plans).plans.some((p) => p.id === planId);
 }
 
+/** Adds `cost` to every plan task: its issue's cost through the `<!-- issue:#n -->` marker, else null. */
+function attachPlanCosts(builtPlan, markdown, costOf) {
+  const issueOf = new Map(plan.parsePlanSections(markdown).map((s) => [s.id, s.issue]));
+  for (const phase of builtPlan.phases || [])
+    for (const task of phase.tasks) {
+      const n = issueOf.get(task.id);
+      task.cost = n ? costOf(n) || null : null;
+    }
+  return builtPlan;
+}
+
+/** Costs only come from the community repo; a plan of another repo gets cost null everywhere. */
+function withCosts(built) {
+  if (built.error) return built;
+  let costOf = () => null;
+  let markdown = "";
+  try {
+    markdown = fs.readFileSync(built.file, "utf8");
+    const cfg = community.readConfig();
+    const real = (p) => fs.realpathSync(p);
+    if (
+      cfg &&
+      cfg.localPath &&
+      plan.workRepo(built.file) &&
+      real(plan.workRepo(built.file)) === real(cfg.localPath)
+    ) {
+      const taskCost = require("../lib/task-cost");
+      costOf = (n) => {
+        try {
+          const scope = community.taskScope(cfg, n);
+          return taskCost.summarize(taskCost.taskCosts(db, [scope]).get(n));
+        } catch {
+          return null;
+        }
+      };
+    }
+  } catch {
+    /* no readable plan or community config: no costs */
+  }
+  return attachPlanCosts(built, markdown, costOf);
+}
+
 router.get("/", (_req, res) => {
   const state = plan.readState();
   const work = loadWork();
   // Plans of other projects agents work in are found on their own; the page asks for the rest.
   const found = plan.discoverPlans(work, state.plans);
   res.json({
-    plans: [...state.plans, ...found.plans].map((p) => plan.buildPlan(p, state, work)),
+    plans: [...state.plans, ...found.plans].map((p) => withCosts(plan.buildPlan(p, state, work))),
     unplanned: found.unplanned,
   });
 });
@@ -131,3 +174,4 @@ router.put("/:planId/order", (req, res) => {
 });
 
 module.exports = router;
+module.exports.attachPlanCosts = attachPlanCosts;

@@ -111,6 +111,15 @@ router.post(
   "/plan-sync",
   wrap(() => community.planSync(config()))
 );
+router.get(
+  "/tasks/:number/cost",
+  wrap((req) =>
+    require("../lib/task-cost").taskCost(
+      require("../db").db,
+      community.taskScope(config(), issueNumber(req))
+    )
+  )
+);
 router.post(
   "/tasks/:number/claim",
   wrap((req) => community.claim(config(), issueNumber(req)))

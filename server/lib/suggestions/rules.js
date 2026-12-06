@@ -139,6 +139,30 @@ function ruleFiveHourSwitch(accounts, t = DEFAULT_THRESHOLDS) {
   return out;
 }
 
+/** Rule 4: the same kind of reviewer finding keeps coming back for one person; card for that person only. */
+function ruleRepeatFinding(findings, t = DEFAULT_THRESHOLDS) {
+  const groups = new Map();
+  for (const f of list(findings)) {
+    if (typeof f.owner !== "string" || !f.owner || typeof f.kind !== "string" || !f.kind) continue;
+    const key = JSON.stringify([f.owner, f.kind]);
+    const g = groups.get(key) || { owner: f.owner, kind: f.kind, count: 0 };
+    g.count += 1;
+    groups.set(key, g);
+  }
+  return [...groups.values()]
+    .filter((g) => g.count >= t.repeatFindings)
+    .map((g) =>
+      card(
+        "repeat-finding",
+        `${g.owner}/${g.kind}`,
+        ["owner"],
+        "suggestions.repeatFinding",
+        { owner: g.owner, kind: g.kind, count: g.count },
+        g.count
+      )
+    );
+}
+
 module.exports = {
   DEFAULT_THRESHOLDS,
   MODEL_LADDER,
@@ -146,4 +170,5 @@ module.exports = {
   ruleStaleTask,
   ruleWeeklyLocal,
   ruleFiveHourSwitch,
+  ruleRepeatFinding,
 };

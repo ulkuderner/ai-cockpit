@@ -124,3 +124,29 @@ test("five hour: never another person's subscription, nor another provider", () 
   assert.deepEqual(r.ruleFiveHourSwitch([acct({ five_hour: null }), mine]), []);
   assert.deepEqual(r.ruleFiveHourSwitch(undefined), []);
 });
+
+const fnd = (owner, kind) => ({ owner, taskId: "1", kind, at: "2026-12-06T08:00:00Z" });
+
+test("repeat finding: 2 no, 3 yes, 4 changes signature", () => {
+  assert.deepEqual(r.ruleRepeatFinding([fnd("a", "hata"), fnd("a", "hata")]), []);
+  const three = [fnd("a", "hata"), fnd("a", "hata"), fnd("a", "hata")];
+  const [s] = r.ruleRepeatFinding(three);
+  assert.equal(s.params.count, 3);
+  assert.equal(s.id, "repeat-finding:a/hata");
+  assert.deepEqual(s.audience, ["owner"]);
+  assert.equal(s.titleKey, "suggestions.repeatFinding");
+  assert.equal(r.ruleRepeatFinding([...three, fnd("a", "hata")])[0].signature, "4");
+});
+
+test("repeat finding: mixed kinds, null owner, empty input", () => {
+  assert.deepEqual(
+    r.ruleRepeatFinding([fnd("a", "hata"), fnd("a", "hata"), fnd("a", "stil"), fnd("a", "stil")]),
+    []
+  );
+  assert.deepEqual(
+    r.ruleRepeatFinding([fnd(null, "hata"), fnd(null, "hata"), fnd(null, "hata")]),
+    []
+  );
+  assert.deepEqual(r.ruleRepeatFinding([]), []);
+  assert.deepEqual(r.ruleRepeatFinding(null), []);
+});

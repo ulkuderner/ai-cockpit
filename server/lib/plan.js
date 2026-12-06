@@ -601,6 +601,7 @@ module.exports = {
   TASK_HEADING,
   parsePlan,
   parsePlanSections,
+  readLedger,
   mentionRegex,
   branchTask,
   workRepo,

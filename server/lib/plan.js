@@ -285,12 +285,13 @@ function readLedger(root, planFile) {
   const open = new Set();
   let found = false;
   let last = null;
+  const fixRounds = new Map();
   const base = path.join(root, ".superpowers", "sdd");
   let runs = [];
   try {
     runs = fs.readdirSync(base);
   } catch {
-    return { done, open, found, last };
+    return { done, open, found, last, fixRounds };
   }
   for (const run of runs) {
     let text;
@@ -312,8 +313,13 @@ function readLedger(root, planFile) {
         open.delete(id);
       } else if (!done.has(id)) open.add(id);
     }
+    // "Task 3a: fix round 2/5": keep the highest round per task.
+    for (const m of text.matchAll(/(?<![\w-])Task ([0-9]+[a-z]?): fix round (\d+)/gi)) {
+      const id = m[1].toLowerCase();
+      fixRounds.set(id, Math.max(fixRounds.get(id) || 0, Number(m[2])));
+    }
   }
-  return { done, open, found, last };
+  return { done, open, found, last, fixRounds };
 }
 
 /** Plan task id a branch like `codex/17e`, `task/12-x` or `feat/T07b` ends in, or null. */

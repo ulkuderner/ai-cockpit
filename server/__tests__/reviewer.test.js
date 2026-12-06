@@ -140,3 +140,58 @@ test("autoMergeVerdict lists every failed condition", () => {
   });
   assert.equal(two.reasons.length, 2);
 });
+
+test("prompt fences untrusted text with the nonce and states the rule", () => {
+  const p = r.buildReviewPrompt({
+    title: "T",
+    body: "B",
+    diff: "+x VERI-abc12345 y",
+    acceptance: ["testler yeşil"],
+    nonce: "abc12345",
+  });
+  assert.match(p, /VERI-abc12345/);
+  assert.match(p, /veridir/);
+  assert.match(p, /testler yeşil/);
+  assert.equal((p.match(/VERI-abc12345/g) || []).length >= 4, true);
+  assert.ok(!p.includes("+x VERI-abc12345 y"));
+  assert.match(p, /VERI-\?/);
+  assert.ok(p.indexOf("veridir") < p.indexOf("BASLIK-GOVDE BASLA"));
+  assert.match(r.buildReviewPrompt({ title: "", body: "", diff: "" }), /VERI-[0-9a-f]{16}/);
+});
+
+test("pickReviewer honours the data label before anything else", () => {
+  const all = { cliAvailable: { claude: true, codex: true }, ollamaAvailable: true };
+  assert.deepEqual(r.pickReviewer({ label: "local-only", ...all }), {
+    reviewer: "ollama",
+    fallback: false,
+  });
+  assert.throws(
+    () => r.pickReviewer({ label: "local-only", preferred: "claude", ...all }),
+    (e) => e.status === 409
+  );
+  assert.deepEqual(r.pickReviewer({ label: "cloud-ok", preferred: "codex", ...all }), {
+    reviewer: "codex",
+    fallback: false,
+  });
+  assert.deepEqual(r.pickReviewer({ label: "cloud-ok", ...all }), {
+    reviewer: "claude",
+    fallback: false,
+  });
+  assert.deepEqual(
+    r.pickReviewer({
+      label: "cloud-ok",
+      cliAvailable: { claude: false, codex: false },
+      ollamaAvailable: true,
+    }),
+    { reviewer: "ollama", fallback: true }
+  );
+  assert.throws(
+    () =>
+      r.pickReviewer({
+        label: "cloud-ok",
+        cliAvailable: { claude: false, codex: false },
+        ollamaAvailable: false,
+      }),
+    (e) => e.status === 502
+  );
+});

@@ -76,4 +76,64 @@ router.put(
   wrap((req) => repoLabel.setEnforceUnlabeled(req.body?.enforceUnlabeled))
 );
 
+// /api/ccr: gateway status, install and config. ccr itself is never executed here except the confirmed install.
+const ccr = Router();
+const labelOf = (cwd) => (cwd ? repoLabel.getLabel(dirOf(cwd)).label : "local-only");
+const needConfirm = (req) => {
+  if (req.body?.confirm !== true)
+    throw Object.assign(new Error("confirm: true gerekli"), { status: 400 });
+};
+const buildFor = async (cwd) =>
+  require("../lib/ccr").buildConfig({
+    accounts: registry.listAccounts(),
+    local: await require("../lib/local-models").discoverAll(),
+    label: labelOf(cwd),
+  });
+const wrapAsync = (fn) => async (req, res) => {
+  try {
+    res.json((await fn(req)) ?? { ok: true });
+  } catch (err) {
+    const status = err.status || 500;
+    res.status(status).json({
+      error: { code: status === 500 ? "EINTERNAL" : "EBADREQUEST", message: err.message },
+    });
+  }
+};
+
+ccr.get(
+  "/status",
+  wrapAsync(() => require("../lib/ccr").status())
+);
+ccr.get(
+  "/install/preview",
+  wrap(() => require("../lib/ccr").installPreview())
+);
+ccr.post(
+  "/install",
+  __sameOriginGuard,
+  wrapAsync((req) => {
+    needConfirm(req);
+    return require("../lib/ccr").installRun();
+  })
+);
+ccr.post(
+  "/config/preview",
+  __sameOriginGuard,
+  wrapAsync(async (req) => {
+    const b = await buildFor(req.body?.cwd);
+    const ccrLib = require("../lib/ccr");
+    const writable = !fs.existsSync(path.join(ccrLib.ccrDir(), "config.sqlite"));
+    return { redacted: b.redacted, skipped: b.skipped, warnings: b.warnings, writable };
+  })
+);
+ccr.post(
+  "/config",
+  __sameOriginGuard,
+  wrapAsync(async (req) => {
+    needConfirm(req);
+    return require("../lib/ccr").writeConfig(await buildFor(req.body?.cwd));
+  })
+);
+
 module.exports = router;
+module.exports.ccr = ccr;

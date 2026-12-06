@@ -92,3 +92,17 @@ test("lm studio: v1/models ids", async () => {
   );
   assert.equal(r.models[0].loaded, null);
 });
+
+test("a redirect from the local service is not followed", async () => {
+  let hit = 0;
+  const target = await serve((req, res) => {
+    hit++;
+    json(res, { models: [{ name: "x" }] });
+  });
+  const redirecting = await serve((req, res) => {
+    res.writeHead(302, { location: `${target}${req.url}` });
+    res.end();
+  });
+  assert.deepEqual(await discoverOllama(redirecting), { running: false, models: [] });
+  assert.equal(hit, 0);
+});

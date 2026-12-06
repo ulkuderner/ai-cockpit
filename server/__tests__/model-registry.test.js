@@ -137,3 +137,26 @@ test("routes: subscription and secret fields give 400, GET never leaks a value",
   });
   assert.equal(r.status, 403);
 });
+
+test("api key accounts keep a valid base_url and refuse a bad one", () => {
+  const reg = require("../lib/model-registry");
+  const a = reg.addAccount({
+    provider: "openrouter",
+    account: "b",
+    type: "api_key",
+    key_env: "OPENROUTER_API_KEY",
+    base_url: "https://openrouter.ai/api/v1",
+  });
+  assert.equal(a.base_url, "https://openrouter.ai/api/v1");
+  assert.throws(
+    () =>
+      reg.addAccount({
+        provider: "x",
+        account: "y",
+        type: "api_key",
+        key_env: "A_KEY",
+        base_url: "file:///etc",
+      }),
+    (e) => e.status === 400
+  );
+});

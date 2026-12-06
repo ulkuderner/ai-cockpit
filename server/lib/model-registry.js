@@ -91,7 +91,8 @@ function addAccount(input) {
     if (typeof i.key_env !== "string" || !KEY_ENV.test(i.key_env))
       throw fail("key_env büyük harf ve altçizgili bir ortam değişkeni adı olmalı");
     acc.key_env = i.key_env;
-  } else if (i.base_url != null) {
+  }
+  if (i.base_url != null && i.base_url !== "") {
     let ok = false;
     try {
       ok = /^https?:$/.test(new URL(i.base_url).protocol);

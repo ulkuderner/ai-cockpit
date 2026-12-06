@@ -8,7 +8,8 @@ const LOOPBACK = new Set(["127.0.0.1", "localhost", "[::1]", "::1"]);
 async function getJson(baseUrl, pathname, timeoutMs) {
   const u = new URL(pathname, baseUrl);
   if (!LOOPBACK.has(u.hostname)) throw new Error("not loopback");
-  const res = await fetch(u, { signal: AbortSignal.timeout(timeoutMs) });
+  // redirect: "error" so a local service cannot bounce the request to another host.
+  const res = await fetch(u, { signal: AbortSignal.timeout(timeoutMs), redirect: "error" });
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
   return res.json();
 }

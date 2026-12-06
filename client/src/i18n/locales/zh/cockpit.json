@@ -424,7 +424,8 @@
     "emptySearch": "没有匹配搜索的记录。请清除搜索或换个词。",
     "pendingHint": "Claude Code 会话中的问题无法在 cockpit 中回答，请切换到该会话作答。",
     "pendingStrip": "{{count}} 个问题等待回答",
-    "expandPlan": "展开或收起完整计划"
+    "expandPlan": "展开或收起完整计划",
+    "showMore": "显示更多（还剩 {{count}} 条）"
   },
   "flows": {
     "runTitle": "流程运行",

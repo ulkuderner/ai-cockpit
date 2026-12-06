@@ -5,6 +5,8 @@
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
+
+const PAGE = 50;
 import { useSearchParams } from "react-router";
 import { useTranslation } from "react-i18next";
 import { Download, Loader2, MessageSquareQuote } from "lucide-react";
@@ -80,6 +82,17 @@ export default function Decisions() {
     };
   }, [data, needle]);
   const shownAsks = lists.asks.filter((d) => status === "all" || d.status === status);
+  // Long lists (hundreds of rows in a busy repo) render in pages; search and filters still see everything.
+  const [limit, setLimit] = useState(PAGE);
+  useEffect(() => setLimit(PAGE), [project, tab, needle, status]);
+  const more = (total: number) =>
+    total > limit && (
+      <div className="border-t border-border p-3 text-center">
+        <button type="button" className="btn-ghost" onClick={() => setLimit((n) => n + PAGE)}>
+          {t("decisions.showMore", { count: total - limit })}
+        </button>
+      </div>
+    );
 
   const counts: Record<Tab, number> = {
     pending: lists.pending.length,
@@ -156,13 +169,14 @@ export default function Decisions() {
           <div className="card">
             {shownAsks.length ? (
               <ul className="divide-y divide-border">
-                {shownAsks.map((d) => (
+                {shownAsks.slice(0, limit).map((d) => (
                   <QuestionRow key={d.id} d={d} />
                 ))}
               </ul>
             ) : (
               empty(t("decisions.emptyDecisions"))
             )}
+            {more(shownAsks.length)}
           </div>
         </>
       );
@@ -171,13 +185,14 @@ export default function Decisions() {
         <div className="card">
           {lists.plans.length ? (
             <ul className="divide-y divide-border">
-              {lists.plans.map((d) => (
+              {lists.plans.slice(0, limit).map((d) => (
                 <PlanRow key={d.id} d={d} />
               ))}
             </ul>
           ) : (
             empty(t("decisions.emptyPlans"))
           )}
+          {more(lists.plans.length)}
         </div>
       );
     return (

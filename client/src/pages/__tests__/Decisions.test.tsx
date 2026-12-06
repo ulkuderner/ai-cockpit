@@ -127,6 +127,28 @@ beforeEach(async () => {
 });
 
 describe("Decisions page", () => {
+  it("long lists render 50 rows and show more on request", async () => {
+    const many = Array.from({ length: 60 }, (_, i) => ({
+      ...base,
+      id: `m${i}`,
+      header: "H",
+      message: `Soru ${i}`,
+      options: [],
+      status: "resolved",
+      selected: [],
+      other: false,
+      payload: { answer: "x" },
+      askedAt: new Date(Date.UTC(2026, 10, 1, 0, i)).toISOString(),
+    }));
+    vi.mocked(cockpit.decisions).mockResolvedValueOnce({ decisions: many, pending: 0 } as never);
+    await renderAt();
+    const panel = screen.getByRole("tabpanel");
+    expect(within(panel).getAllByText(/^Soru \d+$/)).toHaveLength(50);
+    fireEvent.click(within(panel).getByRole("button", { name: "Daha fazla göster (10 kaldı)" }));
+    expect(within(panel).getAllByText(/^Soru \d+$/)).toHaveLength(60);
+    expect(within(panel).queryByRole("button", { name: /Daha fazla göster/ })).toBeNull();
+  });
+
   it("renders decisions tab by default with selected option marked", async () => {
     await renderAt();
     expect(screen.getByRole("tab", { name: /Kararlar/ })).toHaveAttribute("aria-selected", "true");

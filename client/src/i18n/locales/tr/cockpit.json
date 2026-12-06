@@ -424,7 +424,8 @@
     "emptySearch": "Aramaya uyan kayıt yok. Aramayı temizleyin ya da başka bir sözcük deneyin.",
     "pendingHint": "Claude Code oturumundaki soru kokpitten cevaplanamaz; oturuma geçip cevaplayın.",
     "pendingStrip": "{{count}} soru cevap bekliyor",
-    "expandPlan": "Planın tamamını aç veya kapat"
+    "expandPlan": "Planın tamamını aç veya kapat",
+    "showMore": "Daha fazla göster ({{count}} kaldı)"
   },
   "flows": {
     "runTitle": "Akış koşusu",

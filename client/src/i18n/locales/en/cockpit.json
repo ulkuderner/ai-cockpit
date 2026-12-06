@@ -424,7 +424,8 @@
     "emptySearch": "Nothing matches the search. Clear it or try another word.",
     "pendingHint": "A question in a Claude Code session cannot be answered from the cockpit; switch to the session and answer there.",
     "pendingStrip": "{{count}} questions waiting for an answer",
-    "expandPlan": "Expand or collapse the full plan"
+    "expandPlan": "Expand or collapse the full plan",
+    "showMore": "Show more ({{count}} left)"
   },
   "flows": {
     "runTitle": "Flow run",

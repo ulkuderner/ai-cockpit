@@ -424,7 +424,8 @@
     "emptySearch": "검색과 일치하는 항목이 없습니다. 검색어를 지우거나 다른 단어를 입력하세요.",
     "pendingHint": "Claude Code 세션의 질문은 cockpit에서 답할 수 없습니다. 해당 세션으로 이동해 답하세요.",
     "pendingStrip": "답변을 기다리는 질문 {{count}}개",
-    "expandPlan": "계획 전체 펼치기 또는 접기"
+    "expandPlan": "계획 전체 펼치기 또는 접기",
+    "showMore": "더 보기 ({{count}}개 남음)"
   },
   "flows": {
     "runTitle": "플로우 실행",

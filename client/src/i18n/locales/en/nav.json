@@ -138,5 +138,6 @@
     "actionReleases": "View release notes"
   },
   "flowRun": "Flow run",
-  "models": "Models"
+  "models": "Models",
+  "suggestions": "Suggestions"
 }

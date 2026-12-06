@@ -138,5 +138,6 @@
     "actionReleases": "릴리스 노트 보기"
   },
   "flowRun": "플로우 실행",
-  "models": "Models"
+  "models": "Models",
+  "suggestions": "Suggestions"
 }

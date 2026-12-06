@@ -657,5 +657,38 @@
     "enforceNote": "Varsayılan kapalı. Açılırsa etiketsiz repolar da yalnız yerel sayılır."
   },
   "planCost": "Maliyet",
-  "planCostUnpriced": "Bazı modellerin fiyatı yok; toplam eksik"
+  "planCostUnpriced": "Bazı modellerin fiyatı yok; toplam eksik",
+  "suggestions": {
+    "title": "Öneriler",
+    "subtitle": "Kurallardan çıkan öneriler. Hiçbiri kendiliğinden uygulanmaz; \"Gördüm\" yalnız kartı kapatır.",
+    "stripTitle": "Öneriler",
+    "more": "Tüm öneriler ({{count}})",
+    "loading": "Yükleniyor...",
+    "empty": "Şu an öneri yok.",
+    "emptyHint": "Bir kural tetiklenince kart burada görünür.",
+    "error": "Öneriler alınamadı: {{message}}",
+    "dismiss": "Gördüm",
+    "dismissLabel": "Gördüm: {{title}}",
+    "list": "Öneri kartları",
+    "historyTitle": "Geçmiş",
+    "historyEmpty": "Geçmiş boş.",
+    "historyCol": "Öneri",
+    "historyDate": "Tarih",
+    "rule": "Kural {{n}}",
+    "leaderNote": "Lidere bildirim merkez kurulunca gider.",
+    "heading": {
+      "fix-rounds": "Düzeltme turu arttı",
+      "weekly-local": "Küçük görev, haftalık limit dolmak üzere",
+      "five-hour-switch": "5 saatlik pencere dolmak üzere",
+      "repeat-finding": "Aynı bulgu tekrarlıyor",
+      "stale-task": "Hareketsiz görev"
+    },
+    "fixRounds": "{{task}} {{rounds}} düzeltme turuna girdi ({{from}}). Bir üst modeli ({{to}}) denemek isteyebilirsiniz.",
+    "fixRoundsNoModel": "{{task}} {{rounds}} düzeltme turuna girdi. Bir üst model denemek isteyebilirsiniz.",
+    "weeklyLocal": "Haftalık pencere yüzde {{percent}}; {{task}} küçük bir görev. Yerel modelle ({{model}}) yapılabilir.",
+    "fiveHourSwitch": "{{provider}} 5 saatlik pencere yüzde {{percent}}. Aynı sağlayıcıda kullanabileceğiniz başka hesap: {{to}}.",
+    "repeatFinding": "Gözden geçirmede \"{{kind}}\" bulgusu {{count}} kez tekrarlandı. Görev açıklamasına bir kabul ölçütü eklemek yardımcı olabilir.",
+    "staleTask": "{{task}} uzun süredir hareketsiz (sahibi: {{owner}}). Sürdürüp sürdürmediğini sorun.",
+    "staleTaskNoOwner": "{{task}} uzun süredir hareketsiz ve sahipsiz. Sürdürmek ya da bırakmak için sahibini belirleyin."
+  }
 }

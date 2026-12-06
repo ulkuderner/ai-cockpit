@@ -40,6 +40,7 @@ import {
 } from "../lib/cockpit";
 import { announceAction } from "../lib/appEvents";
 import { FlowBadge } from "../components/flows/FlowBadge";
+import { SuggestionStrip } from "../components/SuggestionCard";
 
 const STATE_STYLE: Record<CommunityTask["state"], string> = {
   open: "bg-accent-muted text-indigo-200 ring-indigo-400/20",
@@ -1627,6 +1628,8 @@ export default function Community() {
           {err}
         </div>
       )}
+
+      <SuggestionStrip />
 
       {board && (
         <>

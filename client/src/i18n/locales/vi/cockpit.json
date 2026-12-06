@@ -657,5 +657,38 @@
     "enforceNote": "Off by default. When on, unlabeled repos also count as local only."
   },
   "planCost": "Cost",
-  "planCostUnpriced": "Some models have no price; the total is incomplete"
+  "planCostUnpriced": "Some models have no price; the total is incomplete",
+  "suggestions": {
+    "title": "Suggestions",
+    "subtitle": "Suggestions produced by rules. None is applied automatically; \"Seen\" only closes the card.",
+    "stripTitle": "Suggestions",
+    "more": "All suggestions ({{count}})",
+    "loading": "Loading...",
+    "empty": "No suggestions right now.",
+    "emptyHint": "A card appears here when a rule triggers.",
+    "error": "Could not load suggestions: {{message}}",
+    "dismiss": "Seen",
+    "dismissLabel": "Seen: {{title}}",
+    "list": "Suggestion cards",
+    "historyTitle": "History",
+    "historyEmpty": "History is empty.",
+    "historyCol": "Suggestion",
+    "historyDate": "Date",
+    "rule": "Rule {{n}}",
+    "leaderNote": "The leader is notified once the hub is set up.",
+    "heading": {
+      "fix-rounds": "Fix rounds went up",
+      "weekly-local": "Small task, weekly limit nearly full",
+      "five-hour-switch": "5-hour window nearly full",
+      "repeat-finding": "Same finding keeps coming back",
+      "stale-task": "Inactive task"
+    },
+    "fixRounds": "{{task}} went through {{rounds}} fix rounds ({{from}}). You may want to try the next model up ({{to}}).",
+    "fixRoundsNoModel": "{{task}} went through {{rounds}} fix rounds. You may want to try a higher model.",
+    "weeklyLocal": "Weekly window at {{percent}}%; {{task}} is a small task. A local model ({{model}}) can do it.",
+    "fiveHourSwitch": "{{provider}} 5-hour window at {{percent}}%. Another account on the same provider you can use: {{to}}.",
+    "repeatFinding": "The review finding \"{{kind}}\" repeated {{count}} times. Adding an acceptance criterion to the task description may help.",
+    "staleTask": "{{task}} has had no activity for a long time (owner: {{owner}}). Ask whether they are continuing.",
+    "staleTaskNoOwner": "{{task}} has had no activity for a long time and has no owner. Assign an owner to continue or drop it."
+  }
 }

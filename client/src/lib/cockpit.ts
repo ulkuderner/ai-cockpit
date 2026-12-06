@@ -601,6 +601,30 @@ export interface RepoLabel {
 const jsonBody = (body: unknown) => ({ body: JSON.stringify(body) });
 const post = { method: "POST" };
 
+/** One rule-produced suggestion card; `titleKey` + `params` are rendered by the client. */
+export interface Suggestion {
+  id: string;
+  rule: "fix-rounds" | "weekly-local" | "five-hour-switch" | "repeat-finding" | "stale-task";
+  subject: string;
+  audience: Array<"owner" | "leader">;
+  titleKey: string;
+  params: Record<string, string | number | null>;
+  signature: string;
+}
+
+export interface SuggestionHistoryRow {
+  id: string;
+  signature: string;
+  dismissed_at: string;
+}
+
+/** Suggestions: current cards plus dismissed history; dismiss only hides a card, never applies it. */
+export const suggestionsApi = {
+  list: () => request<{ items: Suggestion[]; history: SuggestionHistoryRow[] }>("/suggestions"),
+  dismiss: (id: string, signature: string) =>
+    request<{ ok: boolean }>("/suggestions/dismiss", { ...post, ...jsonBody({ id, signature }) }),
+};
+
 /** Models and accounts screen: registry, local model discovery, ccr and repo data label. */
 export const modelsApi = {
   accounts: () => request<ModelAccount[]>("/models/accounts"),

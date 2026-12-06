@@ -1330,6 +1330,23 @@ function readReview(cfg, number) {
   }
 }
 
+/** All review records of the configured repo (unreadable files skipped). */
+function listReviews(cfg) {
+  const dir = path.join(cockpitHome(), "reviews");
+  const re = new RegExp(`^${repoSlug(cfg).replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}-\\d+\\.json$`);
+  let names = [];
+  try {
+    names = fs.readdirSync(dir).filter((n) => re.test(n));
+  } catch {}
+  const out = [];
+  for (const n of names) {
+    try {
+      out.push(JSON.parse(fs.readFileSync(path.join(dir, n), "utf8")));
+    } catch {}
+  }
+  return out;
+}
+
 function writeReview(cfg, rec) {
   const file = reviewFile(cfg, rec.number);
   fs.mkdirSync(path.dirname(file), { recursive: true });
@@ -1726,6 +1743,7 @@ module.exports = {
   postReview,
   decideReview,
   readReview,
+  listReviews,
   completePreview,
   complete,
   planSyncPreview,

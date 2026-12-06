@@ -109,6 +109,7 @@ function createApp() {
   app.use("/api/flows", require("./routes/flows"));
   app.use("/api/telemetry", require("./routes/telemetry"));
   app.use("/api/community", require("./routes/community"));
+  app.use("/api/suggestions", require("./routes/suggestions"));
   app.use("/api/prices", require("./routes/prices"));
   app.use("/api/dispatches", require("./routes/dispatches"));
   app.use("/api/rereads", require("./routes/rereads"));
@@ -587,6 +588,21 @@ function startBackgroundServices() {
     require("./lib/usage-limits").startClaudeUsagePoll();
   } catch (err) {
     console.warn("Telemetry sampler failed to start:", err.message);
+  }
+  // Local push for stale tasks: every 5 minutes, once per task (see lib/suggestions/inputs.js sweep).
+  try {
+    const { sweep } = require("./lib/suggestions/inputs");
+    const { sendPushToAll } = require("./lib/push");
+    setInterval(
+      () => {
+        sweep({ push: (title, body) => sendPushToAll(require("./db").db, title, body) }).catch(
+          (err) => console.warn("suggestion sweep failed:", err.message)
+        );
+      },
+      5 * 60 * 1000
+    ).unref();
+  } catch (err) {
+    console.warn("suggestion sweep failed to start:", err.message);
   }
   // Codex rollouts are append-only JSONL files under ~/.codex/sessions. Hooks
   // nudge this path immediately; this watcher + short poll closes the gap when

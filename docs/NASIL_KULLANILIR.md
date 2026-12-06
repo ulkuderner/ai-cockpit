@@ -38,6 +38,7 @@ Günlük kullanım:
 | `ai-cockpit stop` | Durdurur |
 | `ai-cockpit restart` | Yeniden başlatır (kod güncellemesinden sonra) |
 | `ai-cockpit status` | Çalışıyor mu, hangi modda |
+| `ai-cockpit autostart on` | macOS'ta her oturum açışında kokpiti başlatır (tarayıcı açmadan). `off` kapatır, `status` durumu söyler. Günlük: `~/.ai-cockpit/autostart.log` |
 
 Sunucu arka planda çalışır, terminali kapatsan da açık kalır. Log: `~/.ai-cockpit/server.log`.
 

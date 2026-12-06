@@ -83,7 +83,8 @@
     "open": "Đang mở",
     "mine": "Của tôi",
     "taken": "Đã nhận",
-    "review": {
+    "review": "{{name}} đang mở",
+    "reviewer": {
       "title": "Review of #{{n}}",
       "reviewer": "Reviewer",
       "claude": "Claude",

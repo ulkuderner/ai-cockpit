@@ -83,7 +83,8 @@
     "open": "Boşta",
     "mine": "Bende",
     "taken": "Başkasında",
-    "review": {
+    "review": "{{name}} açık",
+    "reviewer": {
       "title": "#{{n}} incelemesi",
       "reviewer": "İnceleyici",
       "claude": "Claude",

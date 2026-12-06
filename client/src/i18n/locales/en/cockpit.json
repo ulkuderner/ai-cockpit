@@ -83,7 +83,8 @@
     "open": "Open",
     "mine": "Mine",
     "taken": "Taken",
-    "review": {
+    "review": "{{name}} open",
+    "reviewer": {
       "title": "Review of #{{n}}",
       "reviewer": "Reviewer",
       "claude": "Claude",

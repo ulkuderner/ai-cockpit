@@ -83,7 +83,8 @@
     "open": "未认领",
     "mine": "我的",
     "taken": "已被认领",
-    "review": {
+    "review": "{{name}} 待处理",
+    "reviewer": {
       "title": "Review of #{{n}}",
       "reviewer": "Reviewer",
       "claude": "Claude",

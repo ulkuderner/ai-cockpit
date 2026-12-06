@@ -83,7 +83,8 @@
     "open": "Abiertas",
     "mine": "Mías",
     "taken": "Tomadas",
-    "review": {
+    "review": "{{name}} abierto",
+    "reviewer": {
       "title": "Review of #{{n}}",
       "reviewer": "Reviewer",
       "claude": "Claude",

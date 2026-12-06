@@ -83,7 +83,8 @@
     "open": "열림",
     "mine": "내 작업",
     "taken": "진행 중",
-    "review": {
+    "review": "{{name}} 열림",
+    "reviewer": {
       "title": "Review of #{{n}}",
       "reviewer": "Reviewer",
       "claude": "Claude",

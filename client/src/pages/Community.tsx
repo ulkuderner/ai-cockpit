@@ -474,14 +474,14 @@ function Setup({
         </label>
         <div>
           {field(
-            t("community.review.modelLabel"),
+            t("community.reviewer.modelLabel"),
             reviewModel,
             setReviewModel,
             "qwen2.5-coder:14b"
           )}
           {cloudModel && (
             <p className="mt-1 text-xs text-red-400" role="alert">
-              {t("community.review.modelCloud")}
+              {t("community.reviewer.modelCloud")}
             </p>
           )}
         </div>
@@ -1228,26 +1228,26 @@ export function TaskReviewPanel({ task, onClose }: { task: CommunityTask; onClos
     >
       <div className="card w-full max-w-2xl max-h-[90vh] overflow-y-auto p-5 space-y-4">
         <h2 id="review-title" className="text-base font-semibold text-gray-100">
-          {t("community.review.title", { n })}
+          {t("community.reviewer.title", { n })}
         </h2>
         {data && (
           <div className="space-y-2">
             <div className="flex flex-wrap items-center gap-2 text-xs text-gray-400">
-              <span>{t("community.review.label")}</span>
+              <span>{t("community.reviewer.label")}</span>
               <span className={`${BADGE} ${cloud ? READY_STYLE : WAITING_STYLE}`}>
                 {data.label}
               </span>
             </div>
             {!cloud && (
               <p className="text-xs text-gray-500">
-                {t("community.review.localOnlyHint")}
-                {!data.explicit && ` ${t("community.review.unlabeled")}`}
-                {!data.explicit && ` ${t("community.review.unlabeledPointer")}`}
+                {t("community.reviewer.localOnlyHint")}
+                {!data.explicit && ` ${t("community.reviewer.unlabeled")}`}
+                {!data.explicit && ` ${t("community.reviewer.unlabeledPointer")}`}
               </p>
             )}
             <div className="flex items-center gap-2">
               <label className="text-xs text-gray-400" htmlFor="review-reviewer">
-                {t("community.review.reviewer")}
+                {t("community.reviewer.reviewer")}
               </label>
               <select
                 id="review-reviewer"
@@ -1256,9 +1256,9 @@ export function TaskReviewPanel({ task, onClose }: { task: CommunityTask; onClos
                 className="rounded-lg border border-border bg-surface-2 px-3 py-2 text-sm text-gray-100"
               >
                 {cloud && <option value="">-</option>}
-                {cloud && <option value="claude">{t("community.review.claude")}</option>}
-                {cloud && <option value="codex">{t("community.review.codex")}</option>}
-                <option value="ollama">{t("community.review.ollama")}</option>
+                {cloud && <option value="claude">{t("community.reviewer.claude")}</option>}
+                {cloud && <option value="codex">{t("community.reviewer.codex")}</option>}
+                <option value="ollama">{t("community.reviewer.ollama")}</option>
               </select>
               <button
                 disabled={busy}
@@ -1272,7 +1272,7 @@ export function TaskReviewPanel({ task, onClose }: { task: CommunityTask; onClos
                   })
                 }
               >
-                {busy ? t("community.review.running") : t("community.review.run")}
+                {busy ? t("community.reviewer.running") : t("community.reviewer.run")}
               </button>
             </div>
           </div>
@@ -1286,26 +1286,26 @@ export function TaskReviewPanel({ task, onClose }: { task: CommunityTask; onClos
           <div className="space-y-3 text-sm text-gray-200">
             <div className="flex flex-wrap items-center gap-2">
               <span className={`${BADGE} ${VERDICT_STYLE[rec.review.verdict] ?? ""}`}>
-                {t(`community.review.verdict.${rec.review.verdict}`)}
+                {t(`community.reviewer.verdict.${rec.review.verdict}`)}
               </span>
               <span className="text-xs text-gray-400">
-                {t("community.review.by", { name: rec.model ?? rec.reviewer })}
+                {t("community.reviewer.by", { name: rec.model ?? rec.reviewer })}
               </span>
               {rec.costUsd != null && (
                 <span className="text-xs text-gray-400 tabular-nums">
-                  {t("community.review.cost", { usd: formatUsd(rec.costUsd) })}
+                  {t("community.reviewer.cost", { usd: formatUsd(rec.costUsd) })}
                 </span>
               )}
             </div>
             {rec.fallback && (
-              <p className="text-xs text-amber-300">{t("community.review.fallback")}</p>
+              <p className="text-xs text-amber-300">{t("community.reviewer.fallback")}</p>
             )}
             {rec.truncated && (
-              <p className="text-xs text-amber-300">{t("community.review.truncated")}</p>
+              <p className="text-xs text-amber-300">{t("community.reviewer.truncated")}</p>
             )}
             <p className="whitespace-pre-wrap">{rec.review.summary}</p>
             {rec.review.findings.length === 0 ? (
-              <p className="text-xs text-gray-500">{t("community.review.noFindings")}</p>
+              <p className="text-xs text-gray-500">{t("community.reviewer.noFindings")}</p>
             ) : (
               <ul className="space-y-1.5">
                 {rec.review.findings.map((f, i) => (
@@ -1317,7 +1317,7 @@ export function TaskReviewPanel({ task, onClose }: { task: CommunityTask; onClos
                   >
                     {f.type === "talimat" && (
                       <p className="mb-1 font-medium text-red-300">
-                        {t("community.review.instruction")}
+                        {t("community.reviewer.instruction")}
                       </p>
                     )}
                     <span className="text-gray-400">
@@ -1334,20 +1334,20 @@ export function TaskReviewPanel({ task, onClose }: { task: CommunityTask; onClos
             )}
             {data?.label === "cloud-ok" && rec.autoMerge.flagged && (
               <p className="text-xs text-gray-400">
-                {t("community.review.autoMerge")}:{" "}
+                {t("community.reviewer.autoMerge")}:{" "}
                 {rec.autoMerge.eligible
-                  ? t("community.review.eligible")
-                  : t("community.review.notEligible", {
+                  ? t("community.reviewer.eligible")
+                  : t("community.reviewer.notEligible", {
                       reasons: rec.autoMerge.reasons.join(", "),
                     })}
                 {" · "}
-                {t("community.review.autoMergeNote")}
+                {t("community.reviewer.autoMergeNote")}
               </p>
             )}
             <div className="space-y-2 border-t border-border pt-3">
               {rec.posted ? (
                 <p className="text-xs text-emerald-300">
-                  {t("community.review.posted")}
+                  {t("community.reviewer.posted")}
                   {rec.posted_url?.startsWith("https://") && (
                     <>
                       {" "}
@@ -1370,16 +1370,16 @@ export function TaskReviewPanel({ task, onClose }: { task: CommunityTask; onClos
                     run(async () => setComment((await cockpit.reviewComment(n)).comment))
                   }
                 >
-                  {t("community.review.post")}
+                  {t("community.reviewer.post")}
                 </button>
               ) : (
                 <>
-                  <span className="text-xs text-gray-400">{t("community.review.preview")}</span>
+                  <span className="text-xs text-gray-400">{t("community.reviewer.preview")}</span>
                   <pre className="rounded-md border border-border bg-surface-2 px-3 py-2 text-[11px] font-mono text-gray-300 whitespace-pre-wrap break-words">
                     {comment}
                   </pre>
                   <label className="block space-y-1">
-                    <span className="text-xs text-gray-400">{t("community.review.ref")}</span>
+                    <span className="text-xs text-gray-400">{t("community.reviewer.ref")}</span>
                     <input
                       value={ref}
                       onChange={(e) => setRef(e.target.value)}
@@ -1396,14 +1396,15 @@ export function TaskReviewPanel({ task, onClose }: { task: CommunityTask; onClos
                       })
                     }
                   >
-                    {t("community.review.postConfirm")}
+                    {t("community.reviewer.postConfirm")}
                   </button>
                 </>
               )}
             </div>
             <div className="space-y-2 border-t border-border pt-3">
               <p className="text-xs text-gray-400">
-                {t("community.review.statusLabel")}: {t(`community.review.status.${rec.status}`)}
+                {t("community.reviewer.statusLabel")}:{" "}
+                {t(`community.reviewer.status.${rec.status}`)}
               </p>
               <div className="flex items-center gap-2">
                 <button
@@ -1413,7 +1414,7 @@ export function TaskReviewPanel({ task, onClose }: { task: CommunityTask; onClos
                     run(async () => setRecord(await cockpit.decideReview(n, "approve")))
                   }
                 >
-                  {t("community.review.approve")}
+                  {t("community.reviewer.approve")}
                 </button>
                 <button
                   disabled={busy}
@@ -1422,11 +1423,11 @@ export function TaskReviewPanel({ task, onClose }: { task: CommunityTask; onClos
                     run(async () => setRecord(await cockpit.decideReview(n, "reject")))
                   }
                 >
-                  {t("community.review.reject")}
+                  {t("community.reviewer.reject")}
                 </button>
               </div>
               {rec.review.verdict === "engel" && (
-                <p className="text-xs text-red-300">{t("community.review.blocked")}</p>
+                <p className="text-xs text-red-300">{t("community.reviewer.blocked")}</p>
               )}
             </div>
           </div>
@@ -1437,7 +1438,7 @@ export function TaskReviewPanel({ task, onClose }: { task: CommunityTask; onClos
             onClick={onClose}
             className="rounded-lg px-4 py-2 text-sm text-gray-300 hover:bg-surface-4"
           >
-            {t("community.review.close")}
+            {t("community.reviewer.close")}
           </button>
         </div>
       </div>
@@ -1990,7 +1991,7 @@ export default function Community() {
                                   onClick={() => setAiReviewFor(task)}
                                   className="rounded-lg px-2.5 py-1 text-xs text-gray-300 ring-1 ring-border hover:bg-surface-4"
                                 >
-                                  {t("community.review.open")}
+                                  {t("community.reviewer.open")}
                                 </button>
                               )}
                               {task.state === "mine" && (

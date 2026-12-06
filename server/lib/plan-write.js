@@ -95,10 +95,16 @@ function runDir(root, rootReal, planFile, now) {
   const day = now.toISOString().slice(0, 10);
   const dir = path.join(base, `${day}-${path.basename(planFile, ".md")}`);
   mkdirInside(rootReal, dir);
-  fs.writeFileSync(
-    path.join(dir, "plan-path"),
-    path.relative(path.resolve(root), path.resolve(root, planFile)) + "\n"
-  );
+  try {
+    // "wx": a planted file or symlink at plan-path is never written through.
+    fs.writeFileSync(
+      path.join(dir, "plan-path"),
+      path.relative(path.resolve(root), path.resolve(root, planFile)) + "\n",
+      { flag: "wx" }
+    );
+  } catch {
+    throw err("UNSAFE_PATH", "Defter klasörü güvenli değil");
+  }
   return dir;
 }
 
@@ -120,14 +126,20 @@ function appendLedger({ root, planFile, id, note, now = new Date() }) {
   } catch {
     // new file
   }
-  const fd = fs.openSync(
-    file,
-    fs.constants.O_APPEND |
-      (fs.constants.O_NOFOLLOW || 0) |
-      fs.constants.O_CREAT |
-      fs.constants.O_WRONLY,
-    0o644
-  );
+  let fd;
+  try {
+    if (fs.lstatSync(file, { throwIfNoEntry: false })?.isSymbolicLink()) throw new Error("link");
+    fd = fs.openSync(
+      file,
+      fs.constants.O_APPEND |
+        (fs.constants.O_NOFOLLOW || 0) |
+        fs.constants.O_CREAT |
+        fs.constants.O_WRONLY,
+      0o644
+    );
+  } catch {
+    throw err("UNSAFE_PATH", "Defter dosyası güvenli değil");
+  }
   try {
     fs.writeSync(fd, `${lead}- ${stamp}: Task ${key}: complete${note ? ` (${note})` : ""}\n`);
   } finally {

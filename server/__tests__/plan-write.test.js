@@ -139,3 +139,36 @@ test(
     assert.equal(fs.existsSync(path.join(out2, "progress.md")), false);
   }
 );
+
+test("ledger: a planted symlink at progress.md or plan-path is refused", symlinks, () => {
+  const now = new Date("2026-12-06T09:05:00");
+  // existing run whose progress.md is a link to a file outside the run
+  const a = fresh();
+  const victim = path.join(a.root, "victim.txt");
+  fs.writeFileSync(victim, "keep\n");
+  const run = path.join(a.root, ".superpowers", "sdd", "run");
+  fs.mkdirSync(run, { recursive: true });
+  fs.writeFileSync(path.join(run, "plan-path"), path.relative(a.root, a.planFile) + "\n");
+  fs.symlinkSync(victim, path.join(run, "progress.md"));
+  assert.throws(() => appendLedger({ root: a.root, planFile: a.planFile, id: "1", now }), {
+    code: "UNSAFE_PATH",
+  });
+  assert.equal(fs.readFileSync(victim, "utf8"), "keep\n");
+
+  // the run directory a new ledger would use already holds a plan-path link
+  const b = fresh();
+  const victim2 = path.join(b.root, "victim.txt");
+  fs.writeFileSync(victim2, "keep\n");
+  const dir = path.join(
+    b.root,
+    ".superpowers",
+    "sdd",
+    `${now.toISOString().slice(0, 10)}-${path.basename(b.planFile, ".md")}`
+  );
+  fs.mkdirSync(dir, { recursive: true });
+  fs.symlinkSync(victim2, path.join(dir, "plan-path"));
+  assert.throws(() => appendLedger({ root: b.root, planFile: b.planFile, id: "1", now }), {
+    code: "UNSAFE_PATH",
+  });
+  assert.equal(fs.readFileSync(victim2, "utf8"), "keep\n");
+});

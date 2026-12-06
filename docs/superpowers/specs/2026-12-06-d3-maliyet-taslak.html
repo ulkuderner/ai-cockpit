@@ -1,0 +1,459 @@
+<!doctype html>
+<html lang="tr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>D3 Görev maliyeti: ekran taslağı</title>
+    <!-- D3 arayüz taslağı. Statik, kod yok; D1 taslağıyla aynı koyu tema. Developed by Caglar Ulkuderner -->
+    <style>
+      :root {
+        --s1: rgb(12 12 20);
+        --s2: rgb(19 19 30);
+        --s3: rgb(26 26 40);
+        --s4: rgb(34 34 51);
+        --s5: rgb(42 42 61);
+        --bd: rgb(42 42 61);
+        --ac: rgb(99 102 241);
+        --acm: rgb(99 102 241/0.15);
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: var(--s1);
+        color: #e5e7eb;
+        font-family:
+          ui-sans-serif,
+          system-ui,
+          -apple-system,
+          "Segoe UI",
+          sans-serif;
+        font-size: 14px;
+      }
+      main {
+        max-width: 64rem;
+        margin: 0 auto;
+        padding: 2rem 1rem;
+      }
+      h1 {
+        font-size: 20px;
+        font-weight: 600;
+        color: #f3f4f6;
+        margin: 0;
+      }
+      h2.sec {
+        font-size: 11px;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        color: #6b7280;
+        margin: 2.5rem 0 0.75rem;
+      }
+      p {
+        margin: 0;
+      }
+      .muted {
+        color: #9ca3af;
+      }
+      .dim {
+        color: #6b7280;
+      }
+      .xs {
+        font-size: 12px;
+      }
+      .lead {
+        max-width: 48rem;
+        margin-top: 0.25rem;
+        color: #9ca3af;
+      }
+      .card {
+        background: var(--s3);
+        border: 1px solid var(--bd);
+        border-radius: 0.75rem;
+      }
+      .row {
+        display: flex;
+        align-items: flex-start;
+        gap: 0.75rem;
+        padding: 1rem 1.25rem;
+        border-top: 1px solid var(--bd);
+      }
+      .row:first-child {
+        border-top: 0;
+      }
+      .grow {
+        flex: 1;
+        min-width: 0;
+      }
+      .wrap {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0.5rem;
+      }
+      .t {
+        font-size: 14px;
+        font-weight: 500;
+        color: #f3f4f6;
+      }
+      .num {
+        font-variant-numeric: tabular-nums;
+      }
+      .mono {
+        font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      }
+      .chip {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.25rem;
+        border-radius: 0.375rem;
+        padding: 0.125rem 0.375rem;
+        font-size: 11px;
+        font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+        background: var(--s4);
+        color: #d1d5db;
+      }
+      .b {
+        display: inline-block;
+        border-radius: 999px;
+        padding: 0.125rem 0.5rem;
+        font-size: 11px;
+        border: 1px solid transparent;
+      }
+      .b.g {
+        background: rgb(16 185 129/0.1);
+        color: #6ee7b7;
+        border-color: rgb(52 211 153/0.25);
+      }
+      .b.r {
+        background: rgb(239 68 68/0.1);
+        color: #fca5a5;
+        border-color: rgb(248 113 113/0.25);
+      }
+      .b.a {
+        background: rgb(245 158 11/0.1);
+        color: #fcd34d;
+        border-color: rgb(251 191 36/0.25);
+      }
+      .b.i {
+        background: var(--acm);
+        color: #c7d2fe;
+        border-color: rgb(129 140 248/0.2);
+      }
+      .b.n {
+        background: var(--s4);
+        color: #9ca3af;
+        border-color: var(--bd);
+      }
+      .btn {
+        display: inline-block;
+        border-radius: 0.5rem;
+        padding: 0.375rem 0.75rem;
+        font-size: 12px;
+        font-weight: 500;
+        border: 1px solid var(--bd);
+        background: var(--s4);
+        color: #e5e7eb;
+      }
+      .btn.p {
+        background: var(--ac);
+        border-color: var(--ac);
+        color: #fff;
+      }
+      .btn.off {
+        opacity: 0.4;
+        cursor: not-allowed;
+      }
+      .note {
+        font-size: 12px;
+        color: #9ca3af;
+        margin-top: 0.375rem;
+      }
+      .warn {
+        color: #fcd34d;
+      }
+      .bad {
+        color: #fca5a5;
+      }
+      pre {
+        margin: 0.5rem 0 0;
+        padding: 0.625rem 0.75rem;
+        border: 1px solid var(--bd);
+        border-radius: 0.375rem;
+        background: var(--s2);
+        color: #d1d5db;
+        font-size: 11.5px;
+        line-height: 1.5;
+        overflow-x: auto;
+      }
+      table {
+        width: 100%;
+        border-collapse: collapse;
+      }
+      th {
+        font-size: 11px;
+        text-align: left;
+        color: #6b7280;
+        font-weight: 500;
+        padding: 0.5rem 1.25rem;
+      }
+      td {
+        padding: 0.625rem 1.25rem;
+        border-top: 1px solid var(--bd);
+        font-size: 13px;
+      }
+      .pad {
+        padding: 1rem 1.25rem;
+      }
+      .gap {
+        display: flex;
+        gap: 0.5rem;
+        flex-wrap: wrap;
+        margin-top: 0.75rem;
+      }
+      input,
+      select {
+        background: var(--s2);
+        border: 1px solid var(--bd);
+        border-radius: 0.5rem;
+        color: #e5e7eb;
+        padding: 0.375rem 0.625rem;
+        font-size: 13px;
+        width: 100%;
+      }
+      label {
+        display: block;
+        font-size: 12px;
+        color: #9ca3af;
+        margin: 0.625rem 0 0.25rem;
+      }
+      .dot {
+        display: inline-block;
+        width: 8px;
+        height: 8px;
+        border-radius: 50%;
+        margin-right: 0.375rem;
+      }
+      .dot.g {
+        background: #34d399;
+      }
+      .dot.r {
+        background: #f87171;
+      }
+      .dot.a {
+        background: #fbbf24;
+      }
+      .bar {
+        height: 6px;
+        border-radius: 3px;
+        background: var(--s5);
+        overflow: hidden;
+        min-width: 120px;
+      }
+      .bar > i {
+        display: block;
+        height: 100%;
+        background: var(--ac);
+      }
+      .strip {
+        border-radius: 0.5rem;
+        border: 1px solid rgb(251 191 36/0.25);
+        background: rgb(245 158 11/0.08);
+        padding: 0.5rem 0.75rem;
+        font-size: 12px;
+        color: #fcd34d;
+      }
+      .modal {
+        max-width: 30rem;
+        padding: 1.25rem;
+      }
+      .grid2 {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 1rem;
+      }
+      @media (max-width: 700px) {
+        .grid2 {
+          grid-template-columns: 1fr;
+        }
+      }
+      .tog {
+        display: inline-flex;
+        border-radius: 0.5rem;
+        background: var(--s2);
+        padding: 0.25rem;
+      }
+      .tog span {
+        padding: 0.25rem 0.75rem;
+        border-radius: 0.375rem;
+        font-size: 12px;
+        color: #9ca3af;
+      }
+      .tog .on {
+        background: var(--s5);
+        color: #f3f4f6;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <header>
+        <p class="xs dim">Taslak · kod yok</p>
+        <h1>D3 Görev maliyeti: ekran taslağı</h1>
+        <p class="lead">
+          Tahta kartı, görev detayı, plan ekranı ve görevi tamamla penceresi. Örnek veriler
+          uydurmadır.
+        </p>
+      </header>
+      <h2 class="sec">1 · Tahta kartı: maliyet rozeti</h2>
+      <section class="card">
+        <div class="row">
+          <div class="grow">
+            <div class="wrap">
+              <span class="dim num">#14</span
+              ><span class="t">Görev alanlarını issue gövdesinden oku</span
+              ><span class="b g">Hazır</span>
+            </div>
+            <p class="note">Kabul: 2 ölçüt · açık</p>
+          </div>
+          <div class="wrap">
+            <span class="chip" title="Toplam maliyet">$1,23</span
+            ><span class="xs dim num">42 dk</span><span class="xs dim num">3 oturum</span>
+          </div>
+        </div>
+        <div class="row">
+          <div class="grow">
+            <div class="wrap">
+              <span class="dim num">#15</span><span class="t">Kısmi iş kaydı</span
+              ><span class="b i">Sürüyor</span>
+            </div>
+          </div>
+          <div class="wrap">
+            <span class="chip" title="Fiyatı bilinmeyen model kullanıldı"
+              ><span class="dot a" style="margin: 0"></span>$0,40</span
+            ><span class="xs dim num">1 sa 05</span><span class="xs dim num">2 oturum</span>
+          </div>
+        </div>
+        <div class="row">
+          <div class="grow">
+            <div class="wrap">
+              <span class="dim num">#16</span><span class="t">Eski görev: açıklama düzeltmesi</span
+              ><span class="b n">Açık</span>
+            </div>
+          </div>
+          <div class="wrap">
+            <span class="chip" title="Maliyet bilinmiyor">-</span><span class="xs dim num">-</span
+            ><span class="xs dim num">0 oturum</span>
+          </div>
+        </div>
+      </section>
+
+      <h2 class="sec">2 · Görev detayı</h2>
+      <section class="card pad">
+        <div class="wrap">
+          <span class="t">#14 Toplam maliyet</span
+          ><span class="mono" style="font-size: 20px; color: #f3f4f6">$1,23</span
+          ><span class="chip">dal</span>
+        </div>
+        <p class="note">
+          Bağ türü: <span class="chip">dal</span> (worktree olsaydı
+          <span class="chip">worktree</span> yazardı). Oturumlar bu göreve dal adıyla bağlandı.
+        </p>
+        <table style="margin-top: 0.75rem">
+          <tr>
+            <th>Sağlayıcı / model</th>
+            <th>Kaynak</th>
+            <th style="width: 40%">Pay</th>
+            <th>Tutar</th>
+          </tr>
+          <tr>
+            <td>Anthropic · sonnet</td>
+            <td><span class="chip">oturum kaydı</span></td>
+            <td>
+              <div class="bar"><i style="width: 78%"></i></div>
+            </td>
+            <td class="num">$0,96</td>
+          </tr>
+          <tr>
+            <td>OpenRouter · gpt-5-mini</td>
+            <td><span class="chip">ccr kaydı</span></td>
+            <td>
+              <div class="bar"><i style="width: 22%"></i></div>
+            </td>
+            <td class="num">$0,27</td>
+          </tr>
+          <tr>
+            <td>Ollama · qwen3-coder</td>
+            <td><span class="chip">ccr kaydı</span></td>
+            <td>
+              <div class="bar"><i style="width: 0%"></i></div>
+            </td>
+            <td class="num">$0,00</td>
+          </tr>
+        </table>
+        <p class="note warn">Bir modelin fiyatı tabloda yok: toplam eksik olabilir.</p>
+      </section>
+
+      <h2 class="sec">3 · Plan ekranı</h2>
+      <section class="card">
+        <div class="row">
+          <div class="grow">
+            <div class="wrap">
+              <span class="dim">[x]</span><span class="t">Task 3: Maliyet hesabı</span
+              ><span class="b i">işaretli</span>
+            </div>
+          </div>
+          <span class="chip">$0,84</span>
+        </div>
+        <div class="row">
+          <div class="grow">
+            <div class="wrap">
+              <span class="dim">[ ]</span><span class="t">Task 4: Plan dosyasına yazım</span
+              ><span class="b i">işaretli</span>
+            </div>
+          </div>
+          <span class="chip">$0,12</span>
+        </div>
+        <div class="row">
+          <div class="grow">
+            <div class="wrap">
+              <span class="dim">[ ]</span><span class="t">Task 5: PR gövdesi</span>
+            </div>
+            <p class="note">Görev işaretli değil: maliyet gösterilmez.</p>
+          </div>
+          <span></span>
+        </div>
+      </section>
+
+      <h2 class="sec">4 · "PR gönder" önizlemesi ve "Görevi tamamla"</h2>
+      <section class="card pad">
+        <p class="t">PR gövdesi önizlemesi</p>
+        <pre>
+## Maliyet
+Toplam: $1,23 · 3 oturum · 42 dk
+anthropic/sonnet $0,96 · openrouter/gpt-5-mini $0,27 · ollama $0,00</pre
+        >
+        <div class="gap"><span class="btn">Vazgeç</span><span class="btn p">PR gönder</span></div>
+      </section>
+      <div class="card modal" style="margin-top: 1rem">
+        <p class="t">Görevi tamamla</p>
+        <p class="note">
+          Tamamlama her zaman bu düğmeyle, önizleme ve onayla yapılır; kendiliğinden olmaz.
+        </p>
+        <ul class="note" style="padding-left: 1.25rem">
+          <li>Plan dosyasında işaretlenecek kutu: <b>3</b></li>
+          <li>Deftere eklenecek satır: <span class="mono">#14 | $1,23 | 3 oturum | 42 dk</span></li>
+        </ul>
+        <pre>
+git add docs/superpowers/plans/2026-12-06-ornek.md
+git commit -m "docs(plan): #14 tamamlandı"</pre
+        >
+        <p class="note">Commit yalnız plan dosyasını içerir. Push yapılmaz.</p>
+        <p class="note warn">Commit yok: plan dosyası bu dalda değişmemiş (örnek neden satırı).</p>
+        <div class="gap">
+          <span class="btn">Vazgeç</span><span class="btn p">Onayla ve tamamla</span>
+        </div>
+      </div>
+    </main>
+  </body>
+</html>

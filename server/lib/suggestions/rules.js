@@ -73,4 +73,77 @@ function ruleStaleTask(tasks) {
     );
 }
 
-module.exports = { DEFAULT_THRESHOLDS, MODEL_LADDER, ruleFixRounds, ruleStaleTask };
+const isCloudModel = (id) => /(:cloud|-cloud)$/i.test(id);
+const num = (w) => (w && typeof w.used_percent === "number" ? w.used_percent : null);
+
+/** Small = estimated short and exactly one concrete file; an unknown file set is never small. */
+function isSmall(task, t) {
+  const area = Array.isArray(task.area) ? task.area : [];
+  return (
+    typeof task.estimate_ms === "number" &&
+    task.estimate_ms <= t.smallEstMs &&
+    area.length === 1 &&
+    typeof area[0] === "string" &&
+    !/[*?[]/.test(area[0])
+  );
+}
+
+/** Rule 2: weekly subscription limit is nearly used; small tasks could run on a local model. */
+function ruleWeeklyLocal(tasks, accounts, localModels, t = DEFAULT_THRESHOLDS) {
+  const local = list(localModels).filter((m) => typeof m.id === "string" && !isCloudModel(m.id));
+  if (!local.length) return [];
+  const acct = list(accounts).find(
+    (a) => a.active === true && a.kind === "subscription" && (num(a.seven_day) ?? -1) >= t.weeklyPct
+  );
+  if (!acct) return [];
+  return list(tasks)
+    .filter((task) => ["mine", "taken"].includes(task.state) && isSmall(task, t))
+    .map((task) =>
+      card(
+        "weekly-local",
+        task.id,
+        ["owner"],
+        "suggestions.weeklyLocal",
+        { task: task.id, model: local[0].id, percent: num(acct.seven_day) },
+        acct.seven_day.resets_at
+      )
+    );
+}
+
+/** Rule 3: 5-hour window nearly used; offer another account of the same provider (never someone else's subscription). */
+function ruleFiveHourSwitch(accounts, t = DEFAULT_THRESHOLDS) {
+  const all = list(accounts);
+  const out = [];
+  for (const a of all) {
+    if (a.active !== true || a.kind !== "subscription" || (num(a.five_hour) ?? -1) < t.fiveHourPct)
+      continue;
+    const to = all.find(
+      (c) =>
+        c !== a &&
+        c.active !== true &&
+        c.provider === a.provider &&
+        (c.kind === "api" || (c.kind === "subscription" && c.ownerIsMe === true))
+    );
+    if (!to) continue;
+    out.push(
+      card(
+        "five-hour-switch",
+        a.provider,
+        ["owner"],
+        "suggestions.fiveHourSwitch",
+        { provider: a.provider, percent: num(a.five_hour), to: to.id },
+        a.five_hour.resets_at
+      )
+    );
+  }
+  return out;
+}
+
+module.exports = {
+  DEFAULT_THRESHOLDS,
+  MODEL_LADDER,
+  ruleFixRounds,
+  ruleStaleTask,
+  ruleWeeklyLocal,
+  ruleFiveHourSwitch,
+};

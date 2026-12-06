@@ -55,3 +55,72 @@ test("rules do not mutate their input", () => {
   r.ruleStaleTask(input);
   assert.equal(JSON.stringify(input), copy);
 });
+
+const acct = (o) => ({
+  id: "claude-1",
+  provider: "claude",
+  kind: "subscription",
+  ownerIsMe: true,
+  active: true,
+  five_hour: null,
+  seven_day: null,
+  ...o,
+});
+const win = (p) => ({ used_percent: p, resets_at: 1000 });
+const local = [{ id: "qwen3.6:latest" }];
+const small = (o) => task({ estimate_ms: 30 * 60_000, area: ["a.js"], ...o });
+
+test("weekly local: 69 no, 70 yes", () => {
+  assert.deepEqual(r.ruleWeeklyLocal([small()], [acct({ seven_day: win(69) })], local), []);
+  const [s] = r.ruleWeeklyLocal([small()], [acct({ seven_day: win(70) })], local);
+  assert.equal(s.params.model, "qwen3.6:latest");
+  assert.equal(s.signature, "1000");
+  assert.equal(s.titleKey, "suggestions.weeklyLocal");
+});
+
+test("weekly local: small-task edges and missing data", () => {
+  const a = [acct({ seven_day: win(80) })];
+  const run = (o) => r.ruleWeeklyLocal([small(o)], a, local);
+  assert.equal(run({ estimate_ms: 31 * 60_000 }).length, 0);
+  assert.equal(run({ estimate_ms: 30 * 60_000 }).length, 1);
+  assert.equal(run({ estimate_ms: null }).length, 0);
+  assert.equal(run({ area: ["a.js", "b.js"] }).length, 0);
+  assert.equal(run({ area: ["src/**"] }).length, 0);
+  assert.equal(run({ area: [] }).length, 0);
+  assert.equal(run({ state: "open" }).length, 0);
+  assert.deepEqual(r.ruleWeeklyLocal([small()], a, []), []);
+  assert.deepEqual(r.ruleWeeklyLocal([small()], [acct({ seven_day: null })], local), []);
+  assert.deepEqual(r.ruleWeeklyLocal(null, null, null), []);
+});
+
+test("weekly local: cloud models are not local models", () => {
+  const a = [acct({ seven_day: win(90) })];
+  assert.deepEqual(
+    r.ruleWeeklyLocal([small()], a, [{ id: "glm-4.6:cloud" }, { id: "x-cloud" }]),
+    []
+  );
+  const [s] = r.ruleWeeklyLocal([small()], a, [{ id: "glm-4.6:cloud" }, { id: "qwen3:8b" }]);
+  assert.equal(s.params.model, "qwen3:8b");
+});
+
+test("five hour: 84 no, 85 yes with an api account", () => {
+  const api = acct({ id: "api-1", kind: "api", ownerIsMe: false, active: false });
+  assert.deepEqual(r.ruleFiveHourSwitch([acct({ five_hour: win(84) }), api]), []);
+  const [s] = r.ruleFiveHourSwitch([acct({ five_hour: win(85) }), api]);
+  assert.equal(s.params.to, "api-1");
+  assert.equal(s.params.provider, "claude");
+  assert.deepEqual(s.audience, ["owner"]);
+  assert.equal(s.titleKey, "suggestions.fiveHourSwitch");
+});
+
+test("five hour: never another person's subscription, nor another provider", () => {
+  const hot = acct({ five_hour: win(95) });
+  const other = acct({ id: "o", ownerIsMe: false, active: false });
+  assert.deepEqual(r.ruleFiveHourSwitch([hot, other]), []);
+  const mine = acct({ id: "m", ownerIsMe: true, active: false });
+  assert.equal(r.ruleFiveHourSwitch([hot, other, mine])[0].params.to, "m");
+  const foreign = acct({ id: "f", provider: "codex", kind: "api", active: false });
+  assert.deepEqual(r.ruleFiveHourSwitch([hot, foreign]), []);
+  assert.deepEqual(r.ruleFiveHourSwitch([acct({ five_hour: null }), mine]), []);
+  assert.deepEqual(r.ruleFiveHourSwitch(undefined), []);
+});

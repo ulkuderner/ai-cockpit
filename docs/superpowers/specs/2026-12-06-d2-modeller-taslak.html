@@ -1,0 +1,561 @@
+<!doctype html>
+<html lang="tr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>D2 Modeller ve hesaplar: ekran taslağı</title>
+    <!-- D2 modeller ve hesaplar arayüz taslağı. Statik, kod yok; D1 taslağıyla aynı koyu tema. Developed by Caglar Ulkuderner -->
+    <style>
+      :root {
+        --s1: rgb(12 12 20);
+        --s2: rgb(19 19 30);
+        --s3: rgb(26 26 40);
+        --s4: rgb(34 34 51);
+        --s5: rgb(42 42 61);
+        --bd: rgb(42 42 61);
+        --ac: rgb(99 102 241);
+        --acm: rgb(99 102 241/0.15);
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: var(--s1);
+        color: #e5e7eb;
+        font-family:
+          ui-sans-serif,
+          system-ui,
+          -apple-system,
+          "Segoe UI",
+          sans-serif;
+        font-size: 14px;
+      }
+      main {
+        max-width: 64rem;
+        margin: 0 auto;
+        padding: 2rem 1rem;
+      }
+      h1 {
+        font-size: 20px;
+        font-weight: 600;
+        color: #f3f4f6;
+        margin: 0;
+      }
+      h2.sec {
+        font-size: 11px;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        color: #6b7280;
+        margin: 2.5rem 0 0.75rem;
+      }
+      p {
+        margin: 0;
+      }
+      .muted {
+        color: #9ca3af;
+      }
+      .dim {
+        color: #6b7280;
+      }
+      .xs {
+        font-size: 12px;
+      }
+      .lead {
+        max-width: 48rem;
+        margin-top: 0.25rem;
+        color: #9ca3af;
+      }
+      .card {
+        background: var(--s3);
+        border: 1px solid var(--bd);
+        border-radius: 0.75rem;
+      }
+      .row {
+        display: flex;
+        align-items: flex-start;
+        gap: 0.75rem;
+        padding: 1rem 1.25rem;
+        border-top: 1px solid var(--bd);
+      }
+      .row:first-child {
+        border-top: 0;
+      }
+      .grow {
+        flex: 1;
+        min-width: 0;
+      }
+      .wrap {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0.5rem;
+      }
+      .t {
+        font-size: 14px;
+        font-weight: 500;
+        color: #f3f4f6;
+      }
+      .num {
+        font-variant-numeric: tabular-nums;
+      }
+      .mono {
+        font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      }
+      .chip {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.25rem;
+        border-radius: 0.375rem;
+        padding: 0.125rem 0.375rem;
+        font-size: 11px;
+        font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+        background: var(--s4);
+        color: #d1d5db;
+      }
+      .b {
+        display: inline-block;
+        border-radius: 999px;
+        padding: 0.125rem 0.5rem;
+        font-size: 11px;
+        border: 1px solid transparent;
+      }
+      .b.g {
+        background: rgb(16 185 129/0.1);
+        color: #6ee7b7;
+        border-color: rgb(52 211 153/0.25);
+      }
+      .b.r {
+        background: rgb(239 68 68/0.1);
+        color: #fca5a5;
+        border-color: rgb(248 113 113/0.25);
+      }
+      .b.a {
+        background: rgb(245 158 11/0.1);
+        color: #fcd34d;
+        border-color: rgb(251 191 36/0.25);
+      }
+      .b.i {
+        background: var(--acm);
+        color: #c7d2fe;
+        border-color: rgb(129 140 248/0.2);
+      }
+      .b.n {
+        background: var(--s4);
+        color: #9ca3af;
+        border-color: var(--bd);
+      }
+      .btn {
+        display: inline-block;
+        border-radius: 0.5rem;
+        padding: 0.375rem 0.75rem;
+        font-size: 12px;
+        font-weight: 500;
+        border: 1px solid var(--bd);
+        background: var(--s4);
+        color: #e5e7eb;
+      }
+      .btn.p {
+        background: var(--ac);
+        border-color: var(--ac);
+        color: #fff;
+      }
+      .btn.off {
+        opacity: 0.4;
+        cursor: not-allowed;
+      }
+      .note {
+        font-size: 12px;
+        color: #9ca3af;
+        margin-top: 0.375rem;
+      }
+      .warn {
+        color: #fcd34d;
+      }
+      .bad {
+        color: #fca5a5;
+      }
+      pre {
+        margin: 0.5rem 0 0;
+        padding: 0.625rem 0.75rem;
+        border: 1px solid var(--bd);
+        border-radius: 0.375rem;
+        background: var(--s2);
+        color: #d1d5db;
+        font-size: 11.5px;
+        line-height: 1.5;
+        overflow-x: auto;
+      }
+      table {
+        width: 100%;
+        border-collapse: collapse;
+      }
+      th {
+        font-size: 11px;
+        text-align: left;
+        color: #6b7280;
+        font-weight: 500;
+        padding: 0.5rem 1.25rem;
+      }
+      td {
+        padding: 0.625rem 1.25rem;
+        border-top: 1px solid var(--bd);
+        font-size: 13px;
+      }
+      .pad {
+        padding: 1rem 1.25rem;
+      }
+      .gap {
+        display: flex;
+        gap: 0.5rem;
+        flex-wrap: wrap;
+        margin-top: 0.75rem;
+      }
+      input,
+      select {
+        background: var(--s2);
+        border: 1px solid var(--bd);
+        border-radius: 0.5rem;
+        color: #e5e7eb;
+        padding: 0.375rem 0.625rem;
+        font-size: 13px;
+        width: 100%;
+      }
+      label {
+        display: block;
+        font-size: 12px;
+        color: #9ca3af;
+        margin: 0.625rem 0 0.25rem;
+      }
+      .dot {
+        display: inline-block;
+        width: 8px;
+        height: 8px;
+        border-radius: 50%;
+        margin-right: 0.375rem;
+      }
+      .dot.g {
+        background: #34d399;
+      }
+      .dot.r {
+        background: #f87171;
+      }
+      .dot.a {
+        background: #fbbf24;
+      }
+      .bar {
+        height: 6px;
+        border-radius: 3px;
+        background: var(--s5);
+        overflow: hidden;
+        min-width: 120px;
+      }
+      .bar > i {
+        display: block;
+        height: 100%;
+        background: var(--ac);
+      }
+      .strip {
+        border-radius: 0.5rem;
+        border: 1px solid rgb(251 191 36/0.25);
+        background: rgb(245 158 11/0.08);
+        padding: 0.5rem 0.75rem;
+        font-size: 12px;
+        color: #fcd34d;
+      }
+      .modal {
+        max-width: 30rem;
+        padding: 1.25rem;
+      }
+      .grid2 {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 1rem;
+      }
+      @media (max-width: 700px) {
+        .grid2 {
+          grid-template-columns: 1fr;
+        }
+      }
+      .tog {
+        display: inline-flex;
+        border-radius: 0.5rem;
+        background: var(--s2);
+        padding: 0.25rem;
+      }
+      .tog span {
+        padding: 0.25rem 0.75rem;
+        border-radius: 0.375rem;
+        font-size: 12px;
+        color: #9ca3af;
+      }
+      .tog .on {
+        background: var(--s5);
+        color: #f3f4f6;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <header>
+        <p class="xs dim">Taslak · kod yok</p>
+        <h1>D2 Modeller ve hesaplar: ekran taslağı</h1>
+        <p class="lead">
+          Hesaplar, yerel modeller, ccr, istek kayıtları ve repo veri etiketi. Örnek veriler
+          uydurmadır.
+        </p>
+      </header>
+      <h2 class="sec">1 · Hesaplar</h2>
+      <section class="card">
+        <table>
+          <tr>
+            <th>Sağlayıcı</th>
+            <th>Hesap</th>
+            <th>Tür</th>
+            <th>Limit kaynağı</th>
+            <th>Havuz</th>
+          </tr>
+          <tr>
+            <td>Anthropic</td>
+            <td>kisisel@örnek.dev</td>
+            <td><span class="b i">Abonelik</span></td>
+            <td class="muted">Sağlayıcı penceresi (5 sa)</td>
+            <td>
+              <span class="btn off" title="Abonelik hesabı kişiye bağlıdır, havuza eklenemez"
+                >Havuza ekle</span
+              >
+              <p class="note">Yalnız bu makinede, yalnız kendi aracında</p>
+            </td>
+          </tr>
+          <tr>
+            <td>OpenRouter</td>
+            <td>openrouter-ekip</td>
+            <td><span class="b a">API anahtarı</span></td>
+            <td class="muted">Hesap bakiyesi</td>
+            <td>
+              <span class="btn">Havuza ekle</span>
+              <p class="note">Ortam değişkeni: <span class="mono">OPENROUTER_API_KEY</span></p>
+            </td>
+          </tr>
+          <tr>
+            <td>Ollama</td>
+            <td>yerel</td>
+            <td><span class="b g">Yerel</span></td>
+            <td class="muted">Limit yok</td>
+            <td>
+              <span class="btn off" title="Yerel model bu makineden çıkmaz">Havuza ekle</span>
+            </td>
+          </tr>
+        </table>
+        <div class="pad" style="border-top: 1px solid var(--bd)">
+          <span class="btn p">API anahtarı hesabı ekle</span>
+        </div>
+      </section>
+      <div class="card modal" style="margin-top: 1rem">
+        <p class="t">API anahtarı hesabı ekle</p>
+        <label>Sağlayıcı</label
+        ><select>
+          <option>OpenRouter</option>
+        </select>
+        <label>Ortam değişkeni adı</label><input value="OPENROUTER_API_KEY" class="mono" />
+        <label>Taban adres (isteğe bağlı)</label
+        ><input value="https://openrouter.ai/api/v1" class="mono" />
+        <p class="note">
+          Anahtar değeri kaydedilmez ve gösterilmez; kokpit yalnız değişkenin adını tutar.
+        </p>
+        <div class="gap"><span class="btn">Vazgeç</span><span class="btn p">Ekle</span></div>
+      </div>
+
+      <h2 class="sec">2 · Yerel modeller</h2>
+      <div class="grid2">
+        <section class="card pad">
+          <div class="wrap">
+            <span class="t">Ollama</span
+            ><span class="b g"
+              ><span class="dot g" style="margin: 0 0.25rem 0 0"></span>Çalışıyor</span
+            ><span class="chip">127.0.0.1:11434</span>
+          </div>
+          <table style="margin-top: 0.5rem">
+            <tr>
+              <td class="mono">qwen3-coder:30b <span class="b g">yüklü</span></td>
+              <td>
+                <div class="bar"><i style="width: 72%"></i></div>
+                <span class="xs dim num">17,3 / 24 GB</span>
+              </td>
+            </tr>
+            <tr>
+              <td class="mono">llama3.1:8b <span class="b n">yüklü değil</span></td>
+              <td class="dim xs">-</td>
+            </tr>
+            <tr>
+              <td class="mono">glm-4.6:cloud <span class="b a">bulut</span></td>
+              <td class="dim xs">-</td>
+            </tr>
+          </table>
+          <p class="note">":cloud" etiketli modeller yerel sayılmaz; istekler makineden çıkar.</p>
+        </section>
+        <section class="card pad">
+          <div class="wrap">
+            <span class="t">LM Studio</span
+            ><span class="b r"><span class="dot r" style="margin: 0 0.25rem 0 0"></span>Kapalı</span
+            ><span class="chip">127.0.0.1:1234</span>
+          </div>
+          <table style="margin-top: 0.5rem">
+            <tr>
+              <td class="mono">qwen2.5-coder-14b <span class="b g">yüklü</span></td>
+            </tr>
+            <tr>
+              <td class="mono">mistral-small-24b <span class="b n">yüklü değil</span></td>
+            </tr>
+          </table>
+          <p class="note">Yalnız yüklü / yüklü değil gösterilir; bellek çubuğu yok.</p>
+        </section>
+      </div>
+
+      <h2 class="sec">3 · ccr kartı</h2>
+      <section class="card pad">
+        <div class="wrap">
+          <span class="t">Claude Code Router</span><span class="b g">Kurulu</span>
+          <span class="muted xs"
+            ><span class="dot g"></span>Ağ geçidi 127.0.0.1:3456 yanıt veriyor</span
+          >
+        </div>
+        <p class="note">Kurulum komutu (önizleme, çalıştırılmadı):</p>
+        <pre>npm install -g @musistudio/claude-code-router</pre>
+        <div class="gap">
+          <span class="btn">Kurulum komutunu göster</span><span class="btn p">Onayla ve kur</span>
+        </div>
+        <p class="note" style="margin-top: 1rem">Üretilecek config önizlemesi</p>
+        <pre>
+{
+  "Providers": [{
+    "name": "openrouter",
+    "api_base_url": "https://openrouter.ai/api/v1/chat/completions",
+    "api_key": "$OPENROUTER_API_KEY",
+    "models": ["anthropic/claude-sonnet-4"]
+  }]
+}</pre
+        >
+        <p class="note">
+          Kokpit anahtar değerini okumaz; ccr bu değişkeni çözmezse anahtarı ccr arayüzünden girin.
+        </p>
+        <p class="note warn" style="margin-top: 0.75rem">Atlananlar</p>
+        <ul class="note" style="margin: 0.25rem 0 0; padding-left: 1.25rem">
+          <li>Anthropic (Abonelik): abonelik hesabı ccr'ye verilmez</li>
+          <li>LM Studio: kapalı, model listesi alınamadı</li>
+        </ul>
+        <div class="strip" style="margin-top: 0.75rem">
+          config.sqlite bulundu: dosya yazılmaz, ccr arayüzünden elle uygulayın.
+        </div>
+      </section>
+
+      <h2 class="sec">4 · İstek kayıtları</h2>
+      <section class="card">
+        <table>
+          <tr>
+            <th>Sağlayıcı</th>
+            <th>Model</th>
+            <th>Token</th>
+            <th>Maliyet</th>
+            <th>Durum</th>
+            <th>Süre</th>
+          </tr>
+          <tr>
+            <td>openrouter</td>
+            <td class="mono">anthropic/claude-sonnet-4</td>
+            <td class="num">12.480</td>
+            <td class="num">$0,19</td>
+            <td><span class="b g">200</span></td>
+            <td class="num">8,4 sn</td>
+          </tr>
+          <tr>
+            <td>ollama</td>
+            <td class="mono">qwen3-coder:30b</td>
+            <td class="num">6.215</td>
+            <td class="num">-</td>
+            <td><span class="b g">200</span></td>
+            <td class="num">21,0 sn</td>
+          </tr>
+          <tr>
+            <td>openrouter</td>
+            <td class="mono">openai/gpt-5-mini</td>
+            <td class="num">-</td>
+            <td class="num">-</td>
+            <td><span class="b r">429</span></td>
+            <td class="num">0,6 sn</td>
+          </tr>
+        </table>
+      </section>
+      <section class="card pad" style="margin-top: 0.75rem">
+        <p class="t">Boş hal</p>
+        <p class="note">
+          Kayıt yok. Neden: <span class="b n">ccr kurulu değil</span>
+          <span class="b n">kayıt dosyası yok</span>
+          <span class="b n">ağ geçidi kapalı</span> durumlarından biri not satırında yazılır.
+        </p>
+      </section>
+
+      <h2 class="sec">5 · Repo veri etiketi</h2>
+      <section class="card">
+        <div class="row">
+          <div class="grow">
+            <span class="t">Klasör seçici</span>
+            <p class="mono xs muted" style="margin-top: 0.25rem">
+              /Users/ornek/projeler/kokpit-ekip
+            </p>
+            <div class="gap"><span class="b n">Seç</span></div>
+          </div>
+          <div>
+            <div class="tog">
+              <span>Bulut serbest</span><span class="on">Yalnız yerel model</span>
+            </div>
+            <p class="note">Varsayılan: yerel</p>
+          </div>
+        </div>
+        <div class="row">
+          <div class="grow">
+            <span class="t">ekip/kokpit</span> <span class="b n">etiketsiz</span>
+            <p class="note">
+              Açık etiketi yok. Kural yalnız "Etiketsiz repolarda da uygula" açıksa işler.
+            </p>
+            <p class="note">
+              Repodaki dosyadan ipucu: <span class="b a">ipucu: yerel</span> uygulanmaz, yalnız
+              bilgi.
+            </p>
+          </div>
+          <span class="b g">Bulut serbest</span>
+        </div>
+        <div class="row">
+          <div class="grow">
+            <span class="t">ekip/gizli-servis</span> <span class="b r">Yalnız yerel model</span>
+            <p class="note">Etiketli; her zaman uygulanır.</p>
+          </div>
+        </div>
+        <div class="row">
+          <div class="grow">
+            <span class="t">Etiketsiz repolarda da uygula</span>
+            <p class="note">
+              Varsayılan kapalı. Açılırsa etiketsiz repolar da yalnız yerel sayılır.
+            </p>
+          </div>
+          <div class="tog"><span class="on">Kapalı</span><span>Açık</span></div>
+        </div>
+      </section>
+
+      <h2 class="sec">6 · Ajan Çalıştır: yalnız yerel repo</h2>
+      <section class="card pad">
+        <div class="strip">
+          Bu repo "Yalnız yerel model" etiketli; bulut ajanları devre dışı. Kodun makineden
+          çıkmaması için.
+        </div>
+        <div class="gap">
+          <span class="btn off" title="Repo yalnız yerel">Claude</span>
+          <span class="btn off" title="Repo yalnız yerel">Codex</span>
+        </div>
+        <p class="note">
+          Henüz yerel model ajanı başlatma yok; bu repoda Ajan Çalıştır şimdilik kullanılamaz.
+        </p>
+      </section>
+    </main>
+  </body>
+</html>

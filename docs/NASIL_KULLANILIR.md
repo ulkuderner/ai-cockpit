@@ -221,6 +221,7 @@ Akış:
 **İncele.** Görev satırındaki **İncele** düğmesi dalın diff'ini seçtiğin inceleyiciye (Claude, Codex ya da Ollama'daki yerel model) okutur. İnceleyici salt okunur çalışır, hiçbir şeyi değiştirmez. Sonuç **Temiz**, **Bulgu** ya da **Engel** olur.
 
 - Bulut inceleyici (Claude, Codex) yalnız **Bulut serbest** etiketli repoda seçilebilir. Yalnız yerel etiketli ve etiketsiz repolarda inceleme yerel modelle yapılır; yerel model yoksa inceleme yapılamaz.
+- İnceleyici süreç, kokpitin ortam değişkenlerinden yalnız izin verilenleri görür (GitHub belirteci, bulut anahtarları geçmez). Claude ya da Codex bu makinede abonelikle giriş yapmamışsa, inceleme için o aracın API anahtarı geçirilir: önce Modeller'de o sağlayıcıya eklediğin API hesabının ortam değişkeni, yoksa aracın kendi değişkeni (`ANTHROPIC_API_KEY`; Codex için `CODEX_API_KEY` ya da `OPENAI_API_KEY`). Abonelik girişi varsa anahtar geçirilmez, inceleme API'den ücretlendirilmez.
 - Diff'in içinde ajana yönelik talimat ya da inceleyici çıktısında gizli anahtara benzeyen metin bulunursa sonuç kendiliğinden **Engel** olur; anahtar metni gizlenir.
 - **Yorumu PR'a yaz** önce yazılacak metni gösterir; **Onayla ve yaz** demeden hiçbir şey gönderilmez.
 - **Onayla** / **Reddet** kararı senindir. Engel varken onay verilemez. Yerel repoda inceleme zorunlu değildir; ama inceleme yaptıysan ve sonucu Engel ise, ya da incelemeden sonra dala yeni commit geldiyse birleştirme durur.

@@ -376,17 +376,72 @@ const ENV_ALLOW = new Set([
 ]);
 const ENV_PER_CLI = { claude: ["CLAUDE_CONFIG_DIR"], codex: ["CODEX_HOME"] };
 
+// The variable each CLI reads its API key from (codex exec: CODEX_API_KEY), and the registry
+// provider names that mean that CLI.
+const CLI_KEY = {
+  claude: { env: "ANTHROPIC_API_KEY", providers: ["claude", "anthropic"] },
+  codex: { env: "CODEX_API_KEY", providers: ["codex", "openai"], alt: ["OPENAI_API_KEY"] },
+};
+
+/** Whether the CLI is signed in with a subscription (OAuth) in the config dirs this env points at. */
+function hasOAuthLogin(reviewer, env) {
+  const home = env.HOME || env.USERPROFILE || os.homedir();
+  const readJson = (f) => {
+    try {
+      return JSON.parse(fs.readFileSync(f, "utf8"));
+    } catch {
+      return null;
+    }
+  };
+  if (reviewer === "claude") {
+    const dir = env.CLAUDE_CONFIG_DIR;
+    return !!readJson(dir ? path.join(dir, ".claude.json") : path.join(home, ".claude.json"))
+      ?.oauthAccount;
+  }
+  if (reviewer === "codex") {
+    return !!readJson(path.join(env.CODEX_HOME || path.join(home, ".codex"), "auth.json"))?.tokens;
+  }
+  return false;
+}
+
+function registryAccounts() {
+  try {
+    return require("./model-registry").listAccounts();
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * The API key for a CLI that has no subscription login: from the user's registered API account
+ * for that provider (its key_env), else the CLI's own variable. With a subscription login no key
+ * is passed, so a review never starts billing the API behind the user's back.
+ */
+function apiKeyEnv(reviewer, env, { oauth, accounts } = {}) {
+  const k = CLI_KEY[reviewer];
+  if (!k) return {};
+  if (oauth ?? hasOAuthLogin(reviewer, env)) return {};
+  const mine = (a) => k.providers.includes(String(a?.provider).toLowerCase());
+  const names = (accounts ?? registryAccounts())
+    .filter((a) => a?.type === "api_key" && mine(a) && typeof a.key_env === "string")
+    .map((a) => a.key_env)
+    .concat(k.env, k.alt || []);
+  const name = names.find((n) => typeof env[n] === "string" && env[n]);
+  return name ? { [k.env]: env[name] } : {};
+}
+
 /**
  * Environment for the reviewer child: an allowlist, so tokens and cloud credentials in the
- * cockpit's own environment (GH_TOKEN, AWS_*, ...) are out of reach of an injected diff.
- * shortcut: API keys are not passed, so a CLI authenticated only through an env API key cannot review; add that one variable here when needed.
+ * cockpit's own environment (GH_TOKEN, AWS_*, ...) are out of reach of an injected diff. The
+ * CLI's own API key joins only when it has no subscription login (see apiKeyEnv).
  */
-function reviewEnv(reviewer, env = process.env) {
+function reviewEnv(reviewer, env = process.env, auth) {
   const out = {};
   for (const [k, v] of Object.entries(env)) {
     if (ENV_ALLOW.has(k) || k.startsWith("LC_") || (ENV_PER_CLI[reviewer] || []).includes(k))
       out[k] = v;
   }
+  Object.assign(out, apiKeyEnv(reviewer, env, auth));
   return out;
 }
 

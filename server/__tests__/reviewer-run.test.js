@@ -240,13 +240,13 @@ test("the reviewer child gets an allowlisted environment without tokens or cloud
     CODEX_HOME: "/c",
     CLAUDE_CONFIG_DIR: "/cc",
   };
-  assert.deepEqual(r.reviewEnv("claude", fake), {
+  assert.deepEqual(r.reviewEnv("claude", fake, { oauth: true, accounts: [] }), {
     PATH: "/bin",
     HOME: "/h",
     LC_ALL: "tr_TR.UTF-8",
     CLAUDE_CONFIG_DIR: "/cc",
   });
-  assert.equal(r.reviewEnv("codex", fake).CODEX_HOME, "/c");
+  assert.equal(r.reviewEnv("codex", fake, { oauth: true, accounts: [] }).CODEX_HOME, "/c");
   process.env.GH_TOKEN_REVIEW_TEST = "leak";
   let seen;
   const exec = (bin, args, opts, cb) => {
@@ -260,4 +260,69 @@ test("the reviewer child gets an allowlisted environment without tokens or cloud
   }
   assert.equal("GH_TOKEN_REVIEW_TEST" in seen, false);
   assert.ok(seen.PATH);
+});
+
+test("a CLI without a subscription login gets its own API key, from the registered account first", () => {
+  const env = {
+    PATH: "/bin",
+    ANTHROPIC_API_KEY: "native",
+    MY_CLAUDE_KEY: "registered",
+    GH_TOKEN: "x",
+  };
+  const acc = [{ type: "api_key", provider: "Anthropic", key_env: "MY_CLAUDE_KEY" }];
+  const out = r.reviewEnv("claude", env, { oauth: false, accounts: acc });
+  assert.equal(out.ANTHROPIC_API_KEY, "registered");
+  assert.equal("MY_CLAUDE_KEY" in out, false);
+  assert.equal("GH_TOKEN" in out, false);
+  // No registered account: the CLI's own variable.
+  assert.equal(
+    r.reviewEnv("claude", env, { oauth: false, accounts: [] }).ANTHROPIC_API_KEY,
+    "native"
+  );
+  // Another provider's account is never used.
+  const other = [{ type: "api_key", provider: "openai", key_env: "MY_CLAUDE_KEY" }];
+  assert.equal(
+    r.reviewEnv("claude", { MY_CLAUDE_KEY: "k" }, { oauth: false, accounts: other })
+      .ANTHROPIC_API_KEY,
+    undefined
+  );
+});
+
+test("codex reads the key as CODEX_API_KEY, falling back to OPENAI_API_KEY", () => {
+  const out = r.reviewEnv("codex", { OPENAI_API_KEY: "sk-o" }, { oauth: false, accounts: [] });
+  assert.equal(out.CODEX_API_KEY, "sk-o");
+  assert.equal("OPENAI_API_KEY" in out, false);
+});
+
+test("with a subscription login no API key is passed, so reviews never bill the API", () => {
+  const env = { ANTHROPIC_API_KEY: "a", CODEX_API_KEY: "c" };
+  assert.equal(
+    r.reviewEnv("claude", env, { oauth: true, accounts: [] }).ANTHROPIC_API_KEY,
+    undefined
+  );
+  assert.equal(r.reviewEnv("codex", env, { oauth: true, accounts: [] }).CODEX_API_KEY, undefined);
+  assert.deepEqual(r.reviewEnv("ollama", env, { oauth: false, accounts: [] }), {});
+});
+
+test("subscription login is read from the config dirs the env points at", () => {
+  const os = require("os");
+  const path = require("path");
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), "rev-login-"));
+  try {
+    const env = { HOME: home, ANTHROPIC_API_KEY: "a", CODEX_API_KEY: "c" };
+    const auth = { accounts: [] };
+    assert.equal(r.reviewEnv("claude", env, auth).ANTHROPIC_API_KEY, "a");
+    fs.writeFileSync(path.join(home, ".claude.json"), JSON.stringify({ oauthAccount: { id: 1 } }));
+    assert.equal(r.reviewEnv("claude", env, auth).ANTHROPIC_API_KEY, undefined);
+    fs.mkdirSync(path.join(home, ".codex"));
+    fs.writeFileSync(
+      path.join(home, ".codex", "auth.json"),
+      JSON.stringify({ OPENAI_API_KEY: "x" })
+    );
+    assert.equal(r.reviewEnv("codex", env, auth).CODEX_API_KEY, "c");
+    fs.writeFileSync(path.join(home, ".codex", "auth.json"), JSON.stringify({ tokens: { a: 1 } }));
+    assert.equal(r.reviewEnv("codex", env, auth).CODEX_API_KEY, undefined);
+  } finally {
+    fs.rmSync(home, { recursive: true, force: true });
+  }
 });

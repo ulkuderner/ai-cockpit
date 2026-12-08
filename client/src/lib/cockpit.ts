@@ -26,6 +26,8 @@ export interface TaskCostShort {
   sessions: number;
   duration_ms: number;
   unpriced: boolean;
+  /** Model with the highest cost on the task; null when none was priced. */
+  model?: string | null;
 }
 
 export interface DecisionOption {

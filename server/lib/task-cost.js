@@ -217,6 +217,9 @@ function taskCosts(db, scopes) {
 
 const _resetCache = () => costCache.clear();
 
+const topKey = (m) =>
+  Object.entries(m).reduce((best, [k, v]) => (v > 0 && (!best || v > m[best]) ? k : best), null);
+
 /** Short card form of a taskCost result; no result (unknown) keeps cost_usd null. */
 function summarize(c) {
   return {
@@ -224,6 +227,8 @@ function summarize(c) {
     sessions: c ? c.sessions : 0,
     duration_ms: c ? c.duration_ms : 0,
     unpriced: !!(c && c.unpriced_models && c.unpriced_models.length),
+    // The model that cost the most stands for "the task's model" (suggestion rule 1).
+    model: c && c.by_model ? topKey(c.by_model) : null,
   };
 }
 

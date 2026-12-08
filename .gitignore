@@ -79,3 +79,6 @@ __pycache__/
 # Git worktrees created for parallel agent work (never part of a commit)
 .worktrees/
 /bin/ai-cockpit-agent
+
+# Codex writes this with machine-local paths
+.codex/hooks.json

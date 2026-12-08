@@ -83,6 +83,21 @@ test("tasksFromBoard maps branch to plan id and fix rounds", () => {
   assert.equal(b.fixRounds, null);
   assert.equal(b.owner, null);
   assert.deepEqual(inputs.tasksFromBoard(null, null), []);
+  const [c] = inputs.tasksFromBoard(
+    {
+      tasks: [{ number: 7, branch: "task/4b-y", state: "mine", cost: { model: "claude-opus-4" } }],
+    },
+    new Map()
+  );
+  assert.equal(c.model, "claude-opus-4");
+});
+
+test("summarize picks the costliest model as the task's model", () => {
+  const { summarize } = require("../lib/task-cost");
+  const by_model = { "claude-sonnet-4": 0.4, "claude-opus-4": 1.2, local: 0 };
+  assert.equal(summarize({ cost_usd: 1.6, by_model }).model, "claude-opus-4");
+  assert.equal(summarize({ cost_usd: 0, by_model: { local: 0 } }).model, null);
+  assert.equal(summarize(null).model, null);
 });
 
 test("accountsFromLimits and accountsFromRegistry", () => {

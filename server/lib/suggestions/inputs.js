@@ -20,7 +20,7 @@ function tasksFromBoard(board, fixRounds, models) {
       estimate_ms: typeof t.estimate_ms === "number" ? t.estimate_ms : null,
       area: list(t.area),
       fixRounds: key && fixRounds instanceof Map && fixRounds.has(key) ? fixRounds.get(key) : null,
-      model: (planId && models instanceof Map && models.get(planId)) || null,
+      model: (planId && models instanceof Map && models.get(planId)) || t.cost?.model || null,
       stale: t.stale === true,
       lastActivityAt: t.last_activity_at ?? null,
     };
@@ -120,7 +120,6 @@ async function collect(deps = {}) {
     const path = require("path");
     return readLedger(cfg.localPath, path.resolve(cfg.localPath, cfg.planFile)).fixRounds;
   }, new Map());
-  // Models per task stay null: the task-cost module reports cost per model, not "the model of the task".
   const tasks = deps.tasks !== undefined ? deps.tasks : tasksFromBoard(board, rounds, deps.models);
   const accounts =
     deps.accounts !== undefined

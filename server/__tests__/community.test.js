@@ -195,12 +195,14 @@ test("board tasks carry a cost summary and unknown cost stays null", async () =>
         sessions: 2,
         duration_ms: 9e5,
         unpriced: false,
+        model: null,
       });
       assert.deepEqual(b.tasks.find((t) => t.number === 13).cost, {
         cost_usd: null,
         sessions: 0,
         duration_ms: 0,
         unpriced: false,
+        model: null,
       });
     }
   );

@@ -37,16 +37,25 @@ async function agentPid() {
   return m ? Number(m[1]) : null;
 }
 
-/** "free" | "cockpit" | "other" for a loopback TCP port. */
+const APP_EXE =
+  /^(\/Users\/[^/]+)?\/Applications\/(?:[^/]+\/)*Headroom\.app\/Contents\/MacOS\/headroom-desktop$/;
+
+/** Pure: who listens. Only the cockpit's agent pid or the Headroom.app binary are trusted owners. */
+function classifyOwner(pids, mine, exe) {
+  if (!pids.length) return "free";
+  if (mine && pids.includes(mine)) return "cockpit";
+  if (APP_EXE.test(String(exe || "").trim())) return "headroom-app";
+  return "other";
+}
+
+/** "free" | "cockpit" | "headroom-app" | "other" for a loopback TCP port. */
 async function probePort(port) {
   const out = await run("lsof", ["-nP", `-iTCP:${port}`, "-sTCP:LISTEN", "-t"]);
   const pids = (out || "").split("\n").filter(Boolean).map(Number);
   if (!pids.length) return "free";
-  if (port === PORT) {
-    const mine = await agentPid();
-    if (mine && pids.includes(mine)) return "cockpit";
-  }
-  return "other";
+  const mine = port === PORT ? await agentPid() : null;
+  const exe = await run("ps", ["-o", "comm=", "-p", String(pids[0])]);
+  return classifyOwner(pids, mine, exe);
 }
 
 let versionCache = null;
@@ -89,4 +98,4 @@ async function get({
   };
 }
 
-module.exports = { PORT, LABEL, STATS_URL, get, health, probePort, agentPid, run };
+module.exports = { PORT, LABEL, STATS_URL, get, health, probePort, classifyOwner, agentPid, run };

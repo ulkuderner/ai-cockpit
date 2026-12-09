@@ -103,6 +103,7 @@ function createApp() {
   app.use("/api/run", runRouter);
   app.use("/api/limits", require("./routes/limits"));
   app.use("/api/models", require("./routes/models"));
+  app.use("/api/headroom", require("./routes/headroom"));
   app.use("/api/ccr", require("./routes/models").ccr);
   app.use("/api/plan", require("./routes/plan"));
   app.use("/api/decisions", require("./routes/decisions"));
@@ -589,6 +590,9 @@ function startBackgroundServices() {
   } catch (err) {
     console.warn("Telemetry sampler failed to start:", err.message);
   }
+  require("./lib/headroom/agent")
+    .autoStart()
+    .catch((err) => console.warn("Headroom proxy failed to auto-start:", err.message));
   // Local push for stale tasks: every 5 minutes, once per task (see lib/suggestions/inputs.js sweep).
   try {
     const { sweep } = require("./lib/suggestions/inputs");

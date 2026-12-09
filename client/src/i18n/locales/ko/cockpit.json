@@ -690,5 +690,31 @@
     "repeatFinding": "The review finding \"{{kind}}\" repeated {{count}} times. Adding an acceptance criterion to the task description may help.",
     "staleTask": "Task {{task}} has had no activity for a long time (owner: {{owner}}). Ask whether they are continuing.",
     "staleTaskNoOwner": "Task {{task}} has had no activity for a long time and has no owner. Assign an owner to continue or drop it."
+  },
+  "headroom": {
+    "title": "Token compression (Headroom)",
+    "hint": "Agents the cockpit starts go through compression automatically while the proxy is healthy. Without it they go straight to the API.",
+    "badge": {
+      "cockpit": "Running in cockpit",
+      "app": "Running in Headroom.app",
+      "other": "Unknown process",
+      "off": "Off",
+      "noEngine": "No engine"
+    },
+    "engine": "Engine {{version}} · {{path}}",
+    "engineMissing": "Engine not found: {{path}}",
+    "start": "Start",
+    "stop": "Stop",
+    "confirmTitle": "Install the proxy agent",
+    "confirmBody": "The cockpit runs the proxy with its own launchd agent; it restarts on crash and at login. This file will be written:",
+    "confirmStart": "Confirm and start",
+    "cancel": "Cancel",
+    "legacy": "A second headroom proxy (older version) runs on port 8787. The cockpit leaves it alone.",
+    "otherOwner": "An unknown process holds port 6767. For safety the cockpit does not route to it.",
+    "cfg": {
+      "enabled": "Route cockpit runs and flows through the proxy",
+      "autoStart": "Start the proxy when the cockpit starts",
+      "learnAfterFlow": "Extract learnings after each flow (LLM call, costs money)"
+    }
   }
 }

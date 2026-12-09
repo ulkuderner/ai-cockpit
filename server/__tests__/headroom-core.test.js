@@ -49,17 +49,55 @@ test("config.pythonPath prefers setting, then HEADROOM_PYTHON, then the app runt
   assert.equal(config.pythonPath({ ...config.read(), python: "/cfg/python" }), "/cfg/python");
 });
 
+const trusted = async () => "cockpit";
+
 test("routeEnv returns the proxy url for claude when healthy", async () => {
-  assert.deepEqual(await routeEnv("claude", { health: async () => true }), {
+  assert.deepEqual(await routeEnv("claude", { health: async () => true, owner: trusted }), {
     ANTHROPIC_BASE_URL: "http://127.0.0.1:6767",
   });
 });
 
 test("routeEnv returns {} when unhealthy, disabled, or for unknown agents", async () => {
-  assert.deepEqual(await routeEnv("claude", { health: async () => false }), {});
-  assert.deepEqual(await routeEnv("opencode", { health: async () => true }), {});
+  assert.deepEqual(await routeEnv("claude", { health: async () => false, owner: trusted }), {});
+  assert.deepEqual(await routeEnv("opencode", { health: async () => true, owner: trusted }), {});
   config.write({ enabled: false });
-  assert.deepEqual(await routeEnv("claude", { health: async () => true }), {});
+  assert.deepEqual(await routeEnv("claude", { health: async () => true, owner: trusted }), {});
+});
+
+test("routeEnv never routes to an unknown listener on 6767, even if it looks healthy", async () => {
+  assert.deepEqual(
+    await routeEnv("claude", { health: async () => true, owner: async () => "other" }),
+    {}
+  );
+  assert.deepEqual(
+    await routeEnv("claude", { health: async () => true, owner: async () => "free" }),
+    {}
+  );
+});
+
+test("routeEnv routes to the Headroom.app proxy", async () => {
+  assert.deepEqual(
+    await routeEnv("claude", { health: async () => true, owner: async () => "headroom-app" }),
+    { ANTHROPIC_BASE_URL: "http://127.0.0.1:6767" }
+  );
+});
+
+test("classifyOwner recognises the cockpit agent and the Headroom.app binary only", () => {
+  assert.equal(status.classifyOwner([42], 42, ""), "cockpit");
+  assert.equal(
+    status.classifyOwner(
+      [7],
+      null,
+      "/Applications/AI/Headroom.app/Contents/MacOS/headroom-desktop"
+    ),
+    "headroom-app"
+  );
+  assert.equal(
+    status.classifyOwner([7], null, "/tmp/Headroom.app/Contents/MacOS/headroom-desktop"),
+    "other"
+  );
+  assert.equal(status.classifyOwner([7], null, "/usr/bin/python3"), "other");
+  assert.equal(status.classifyOwner([], null, ""), "free");
 });
 
 const rejecting = async () => {

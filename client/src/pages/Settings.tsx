@@ -63,6 +63,7 @@
  * ----------------------------------------------------------------------------- */
 
 import { PriceSyncCard } from "../components/PriceSync";
+import { HeadroomCard } from "../components/HeadroomCard";
 import { useEffect, useState, useCallback, useRef, useSyncExternalStore, Fragment } from "react";
 import { useTranslation } from "react-i18next";
 import {
@@ -2439,6 +2440,7 @@ export function Settings() {
       {/* ─── AI COCKPIT PRICE SYNC ─── */}
       <div id="prices" className="scroll-mt-24">
         <PriceSyncCard />
+        <HeadroomCard />
       </div>
 
       {/* ─── CLAUDE PRICING ─── */}

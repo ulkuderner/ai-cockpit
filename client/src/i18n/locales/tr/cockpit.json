@@ -690,5 +690,31 @@
     "repeatFinding": "Gözden geçirmede \"{{kind}}\" bulgusu {{count}} kez tekrarlandı. Görev açıklamasına bir kabul ölçütü eklemek yardımcı olabilir.",
     "staleTask": "Görev {{task}} uzun süredir hareketsiz (sahibi: {{owner}}). Sürdürüp sürdürmediğini sorun.",
     "staleTaskNoOwner": "Görev {{task}} uzun süredir hareketsiz ve sahipsiz. Sürdürmek ya da bırakmak için sahibini belirleyin."
+  },
+  "headroom": {
+    "title": "Token sıkıştırma (Headroom)",
+    "hint": "Kokpitin başlattığı ajanlar, vekil sağlıklıysa otomatik olarak sıkıştırmadan geçer. Vekil yoksa doğrudan API'ye giderler.",
+    "badge": {
+      "cockpit": "Kokpitte çalışıyor",
+      "app": "Headroom.app'te çalışıyor",
+      "other": "Tanınmayan süreç",
+      "off": "Kapalı",
+      "noEngine": "Motor yok"
+    },
+    "engine": "Motor {{version}} · {{path}}",
+    "engineMissing": "Motor bulunamadı: {{path}}",
+    "start": "Başlat",
+    "stop": "Durdur",
+    "confirmTitle": "Vekil ajanını kur",
+    "confirmBody": "Kokpit vekili kendi launchd ajanıyla çalıştırır; çökerse ya da Mac yeniden açılırsa kendiliğinden başlar. Şu dosya yazılacak:",
+    "confirmStart": "Onayla ve başlat",
+    "cancel": "Vazgeç",
+    "legacy": "8787 portunda ikinci bir headroom vekili çalışıyor (eski sürüm). Kokpit ona dokunmaz.",
+    "otherOwner": "6767 portunu tanınmayan bir süreç tutuyor. Güvenlik için kokpit oraya yönlendirme yapmaz.",
+    "cfg": {
+      "enabled": "Kokpit çalıştırmalarını ve akışları vekilden geçir",
+      "autoStart": "Kokpit açılınca vekili başlat",
+      "learnAfterFlow": "Akış bitince öğrenimleri çıkar (LLM çağrısı, maliyetli)"
+    }
   }
 }

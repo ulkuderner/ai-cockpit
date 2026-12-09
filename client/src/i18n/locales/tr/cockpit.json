@@ -682,7 +682,8 @@
       "weekly-local": "Küçük görev, haftalık limit dolmak üzere",
       "five-hour-switch": "5 saatlik pencere dolmak üzere",
       "repeat-finding": "Aynı bulgu tekrarlıyor",
-      "stale-task": "Hareketsiz görev"
+      "stale-task": "Hareketsiz görev",
+      "headroom-learn": "Headroom öğrenimleri"
     },
     "fixRounds": "Görev {{task}} {{rounds}} düzeltme turuna girdi ({{from}}). Bir üst modeli ({{to}}) denemek isteyebilirsiniz.",
     "fixRoundsNoModel": "Görev {{task}} {{rounds}} düzeltme turuna girdi. Bir üst model denemek isteyebilirsiniz.",
@@ -690,7 +691,13 @@
     "fiveHourSwitch": "{{provider}} 5 saatlik pencere yüzde {{percent}}. Aynı sağlayıcıda kullanabileceğiniz başka hesap: {{to}}.",
     "repeatFinding": "Gözden geçirmede \"{{kind}}\" bulgusu {{count}} kez tekrarlandı. Görev açıklamasına bir kabul ölçütü eklemek yardımcı olabilir.",
     "staleTask": "Görev {{task}} uzun süredir hareketsiz (sahibi: {{owner}}). Sürdürüp sürdürmediğini sorun.",
-    "staleTaskNoOwner": "Görev {{task}} uzun süredir hareketsiz ve sahipsiz. Sürdürmek ya da bırakmak için sahibini belirleyin."
+    "staleTaskNoOwner": "Görev {{task}} uzun süredir hareketsiz ve sahipsiz. Sürdürmek ya da bırakmak için sahibini belirleyin.",
+    "headroomLearn": "{{project}} için {{count}} öğrenim önerisi var. İlki: {{first}}",
+    "learnApply": "CLAUDE.local.md dosyasına yaz",
+    "learnConfirm": "{{file}} dosyasına Headroom bölümü yazılacak.",
+    "learnConfirmButton": "Onayla ve yaz",
+    "learnApplied": "Yazıldı.",
+    "learnFailed": "Yazılamadı."
   },
   "headroom": {
     "title": "Token sıkıştırma (Headroom)",

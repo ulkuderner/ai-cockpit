@@ -15,6 +15,7 @@ const RULE_NO: Record<Suggestion["rule"], number> = {
   "five-hour-switch": 3,
   "repeat-finding": 4,
   "stale-task": 5,
+  "headroom-learn": 6,
 };
 
 /** Picks the text key; a missing model or owner uses its own sentence instead of printing "null". */
@@ -33,6 +34,13 @@ export function SuggestionCard({
 }) {
   const { t } = useTranslation("cockpit");
   const title = t(`suggestions.heading.${s.rule}`);
+  const [confirming, setConfirming] = useState(false);
+  const [applied, setApplied] = useState<"ok" | "fail" | null>(null);
+  const applyLearn = () =>
+    suggestionsApi.applyLearn(String(s.params.project)).then(
+      () => setApplied("ok"),
+      () => setApplied("fail")
+    );
   return (
     <div className="card p-4 space-y-2">
       <div className="flex items-baseline justify-between gap-3">
@@ -42,6 +50,33 @@ export function SuggestionCard({
         </span>
       </div>
       <p className="text-xs text-gray-400">{t(suggestionKey(s), s.params)}</p>
+      {s.rule === "headroom-learn" && applied === null && (
+        <div className="flex flex-wrap gap-2">
+          {confirming ? (
+            <>
+              <span className="text-xs text-gray-400">
+                {t("suggestions.learnConfirm", { file: `${s.params.project}/CLAUDE.local.md` })}
+              </span>
+              <button type="button" className="btn-primary text-xs" onClick={applyLearn}>
+                {t("suggestions.learnConfirmButton")}
+              </button>
+            </>
+          ) : (
+            <button
+              type="button"
+              className="btn-secondary text-xs"
+              onClick={() => setConfirming(true)}
+            >
+              {t("suggestions.learnApply")}
+            </button>
+          )}
+        </div>
+      )}
+      {applied && (
+        <p className="text-xs text-gray-400">
+          {t(applied === "ok" ? "suggestions.learnApplied" : "suggestions.learnFailed")}
+        </p>
+      )}
       {s.audience.includes("leader") && (
         <p className="text-xs text-gray-500">{t("suggestions.leaderNote")}</p>
       )}

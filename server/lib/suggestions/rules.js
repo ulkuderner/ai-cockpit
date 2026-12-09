@@ -163,7 +163,28 @@ function ruleRepeatFinding(findings, t = DEFAULT_THRESHOLDS) {
     );
 }
 
+/** Rule 6: Headroom learn found patterns worth writing into the project's context file (applied only on consent). */
+function ruleHeadroomLearn(results) {
+  return list(results)
+    .filter((r) => Array.isArray(r.recommendations) && r.recommendations.length > 0)
+    .map((r) =>
+      card(
+        "headroom-learn",
+        r.project,
+        ["owner"],
+        "suggestions.headroomLearn",
+        {
+          project: r.project,
+          count: r.recommendations.length,
+          first: String(r.recommendations[0]),
+        },
+        r.at ?? ""
+      )
+    );
+}
+
 module.exports = {
+  ruleHeadroomLearn,
   DEFAULT_THRESHOLDS,
   MODEL_LADDER,
   ruleFixRounds,

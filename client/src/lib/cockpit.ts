@@ -609,7 +609,13 @@ const post = { method: "POST" };
 /** One rule-produced suggestion card; `titleKey` + `params` are rendered by the client. */
 export interface Suggestion {
   id: string;
-  rule: "fix-rounds" | "weekly-local" | "five-hour-switch" | "repeat-finding" | "stale-task";
+  rule:
+    | "fix-rounds"
+    | "weekly-local"
+    | "five-hour-switch"
+    | "repeat-finding"
+    | "stale-task"
+    | "headroom-learn";
   subject: string;
   audience: Array<"owner" | "leader">;
   titleKey: string;
@@ -628,6 +634,12 @@ export const suggestionsApi = {
   list: () => request<{ items: Suggestion[]; history: SuggestionHistoryRow[] }>("/suggestions"),
   dismiss: (id: string, signature: string) =>
     request<{ ok: boolean }>("/suggestions/dismiss", { ...post, ...jsonBody({ id, signature }) }),
+  /** Writes Headroom learn's recommendations into the project's CLAUDE.local.md; only after the user confirmed. */
+  applyLearn: (project: string) =>
+    request<{ applied: boolean }>("/headroom/learn/apply", {
+      ...post,
+      ...jsonBody({ project, confirm: true }),
+    }),
 };
 
 /** Models and accounts screen: registry, local model discovery, ccr and repo data label. */

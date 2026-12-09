@@ -9,6 +9,7 @@ const status = require("../lib/headroom/status");
 const agent = require("../lib/headroom/agent");
 const savings = require("../lib/headroom/savings");
 const { cli } = require("../lib/headroom/cli");
+const learn = require("../lib/headroom/learn");
 const { __sameOriginGuard } = require("./run");
 
 const router = Router();
@@ -76,6 +77,42 @@ function numbersOnly(obj, depth = 0) {
   }
   return out;
 }
+
+// learn writes into the project's CLAUDE.local.md: accept only an existing absolute directory.
+function projectDir(p) {
+  const fs = require("fs");
+  const path = require("path");
+  if (
+    typeof p !== "string" ||
+    !path.isAbsolute(p) ||
+    !fs.existsSync(p) ||
+    !fs.statSync(p).isDirectory()
+  ) {
+    const e = new Error("geçersiz proje");
+    e.status = 400;
+    throw e;
+  }
+  return learn.mainRepo(p);
+}
+router.post(
+  "/learn",
+  __sameOriginGuard,
+  wrap(async (req) => {
+    const r = await dep("learn", learn).dryRun({ project: projectDir(req.body?.project) });
+    learn.remember(r);
+    return r;
+  })
+);
+router.post(
+  "/learn/apply",
+  __sameOriginGuard,
+  wrap(async (req) =>
+    dep("learn", learn).apply({
+      project: projectDir(req.body?.project),
+      confirm: req.body?.confirm === true,
+    })
+  )
+);
 
 const RANGES = { "7d": 7, "30d": 30, "90d": 90 };
 router.get(

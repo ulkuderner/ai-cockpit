@@ -146,7 +146,11 @@ async function collect(deps = {}) {
               : [],
           []
         );
-  return { tasks, accounts, localModels, findings };
+  const learn =
+    deps.learn !== undefined
+      ? deps.learn
+      : await attempt(() => require("../headroom/learn").results(), []);
+  return { tasks, accounts, localModels, findings, learn };
 }
 
 /** Every card the rules produce now, dismissed or not. */
@@ -158,6 +162,7 @@ function produce(facts) {
     ...rules.ruleFiveHourSwitch(f.accounts),
     ...rules.ruleRepeatFinding(f.findings),
     ...rules.ruleStaleTask(f.tasks),
+    ...rules.ruleHeadroomLearn(f.learn),
   ];
 }
 

@@ -44,16 +44,27 @@ function keepPreviousOutput(run, step) {
 }
 
 // requireApproval=false is for unit tests that build runs straight from the store.
-const defaultRunEnd = (db) => (id) =>
+const recordSavings = (db) => (id) =>
   require("../headroom/savings")
     .recordRun(db, id)
     .catch(() => {});
+
+/** Production run-end hook: savings, then (if enabled) one learn dry run. Tests keep the savings-only default. */
+const headroomRunEnd = (db) => (id, status) => {
+  recordSavings(db)(id);
+  if (status !== "done" || !require("../headroom/config").read().learnAfterFlow) return;
+  const run = db.prepare("SELECT repo FROM flow_runs WHERE id = ?").get(id);
+  if (run)
+    require("../headroom/learn")
+      .afterFlow({ runId: id, repo: run.repo })
+      .catch(() => {});
+};
 
 function createRunner({
   db,
   agents = require("./agents"),
   requireApproval = true,
-  onRunEnd = defaultRunEnd(db),
+  onRunEnd = recordSavings(db),
 }) {
   const active = new Set();
   const kills = new Map();
@@ -256,4 +267,4 @@ function createRunner({
   return { start, resumeAll, onGateAnswered, stop };
 }
 
-module.exports = { createRunner };
+module.exports = { createRunner, headroomRunEnd };

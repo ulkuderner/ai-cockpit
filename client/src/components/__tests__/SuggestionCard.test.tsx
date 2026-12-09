@@ -10,7 +10,7 @@ import { MemoryRouter } from "react-router";
 import i18n from "i18next";
 import type { Suggestion } from "../../lib/cockpit";
 
-const api = vi.hoisted(() => ({ list: vi.fn(), dismiss: vi.fn() }));
+const api = vi.hoisted(() => ({ list: vi.fn(), dismiss: vi.fn(), applyLearn: vi.fn() }));
 vi.mock("../../lib/cockpit", async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
   suggestionsApi: api,
@@ -141,5 +141,28 @@ describe("SuggestionStrip", () => {
     api.list.mockRejectedValue(new Error("boom"));
     await renderStrip();
     expect(document.body.textContent).toBe("");
+  });
+});
+
+describe("headroom-learn card", () => {
+  const s = mk({
+    rule: "headroom-learn",
+    titleKey: "suggestions.headroomLearn",
+    params: { project: "/p/app", count: 2, first: "Read PDFs once." },
+  });
+  beforeEach(async () => {
+    api.applyLearn = vi.fn(() => Promise.resolve({ applied: true }));
+    await i18n.changeLanguage("tr");
+  });
+
+  it("applies only after the user confirms, and sends confirm:true", async () => {
+    render(<SuggestionCard s={s} onDismiss={() => {}} />);
+    expect(screen.getByText(/2 öğrenim/)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: /CLAUDE.local.md dosyasına yaz/ }));
+    expect(api.applyLearn).not.toHaveBeenCalled();
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: /Onayla ve yaz/ }));
+    });
+    expect(api.applyLearn).toHaveBeenCalledWith("/p/app");
   });
 });

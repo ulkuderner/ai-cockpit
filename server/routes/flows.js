@@ -8,14 +8,14 @@ const path = require("node:path");
 const { db } = require("../db");
 const store = require("../lib/flows/store");
 const { parseFlow } = require("../lib/flows/parse");
-const { createRunner } = require("../lib/flows/runner");
+const { createRunner, headroomRunEnd } = require("../lib/flows/runner");
 const { answerGate, APPROVAL_STEP, APPROVAL_NOTE } = require("../lib/flows/gates");
 const { flowHash, flowPath } = require("../lib/flows/approval");
 const { workRepo, checkoutRoot } = require("../lib/plan");
 const community = require("../lib/community");
 
 const router = Router();
-let runner = createRunner({ db });
+let runner = createRunner({ db, onRunEnd: headroomRunEnd(db) });
 // Test hook: swaps the runner so tests never start real agents.
 router.__setRunner = (r) => {
   runner = r;

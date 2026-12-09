@@ -186,3 +186,7 @@ MAGENTA = '\033[0;35m'
 RED     = '\033[0;31m'
 DIM     = '\033[2m'
 ```
+
+## Headroom saving
+
+When the Headroom proxy answers on `127.0.0.1:6767` within 0.3 seconds, the line ends with `↓$<saved>`: the proxy's savings for its current session (`/stats` `summary.cost.total_saved_usd`). When the proxy is down the segment is left out. `HEADROOM_STATS_URL` overrides the address.

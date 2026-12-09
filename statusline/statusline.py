@@ -132,5 +132,15 @@ if cost is not None:
     except (TypeError, ValueError):
         pass
 
+# Headroom proxy saving (ai-cockpit): only when the local proxy answers within 0.3 s.
+try:
+    import urllib.request
+    _url = os.environ.get('HEADROOM_STATS_URL', 'http://127.0.0.1:6767/stats')
+    with urllib.request.urlopen(_url, timeout=0.3) as _r:
+        _saved = float(((json.load(_r).get('summary') or {}).get('cost') or {}).get('total_saved_usd'))
+    parts.append(f"{GREEN}↓${_saved:.2f}{RESET}")
+except Exception:
+    pass
+
 sep = f"{DIM} | {RESET}"
 print(sep.join(parts))

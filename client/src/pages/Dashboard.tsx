@@ -106,6 +106,7 @@ import { StatCard } from "../components/StatCard";
 import { LimitsCard } from "../components/LimitsCard";
 import { TelemetryCard } from "../components/TelemetryCard";
 import { RereadsCard } from "../components/RereadsCard";
+import { MemoryMap } from "../components/MemoryMap";
 import { AttentionQueue } from "../components/AttentionQueue";
 import { WorktreePanel } from "../components/WorktreePanel";
 import { BudgetCard } from "../components/BudgetCard";
@@ -1489,6 +1490,7 @@ export function Dashboard() {
           </div>
 
           <RereadsCard />
+          <MemoryMap />
           <WorktreePanel />
 
           <CostCoverage scope={scope} unpriced={unpriced} />

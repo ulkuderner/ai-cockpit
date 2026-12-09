@@ -115,6 +115,7 @@ function createApp() {
   app.use("/api/prices", require("./routes/prices"));
   app.use("/api/dispatches", require("./routes/dispatches"));
   app.use("/api/rereads", require("./routes/rereads"));
+  app.use("/api/memory-map", require("./routes/memory-map"));
   app.use("/api/alerts", alertsRouter);
   app.use("/api/webhooks", webhooksRouter);
   app.use("/api/remote-sources", remoteSourcesRouter);

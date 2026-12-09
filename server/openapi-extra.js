@@ -18,6 +18,7 @@ const headroom = require("./openapi-extra/headroom");
 const agentLanes = require("./openapi-extra/agent-lanes");
 const attention = require("./openapi-extra/attention");
 const worktrees = require("./openapi-extra/worktrees");
+const memoryMap = require("./openapi-extra/memory-map");
 const misc = require("./openapi-extra/misc");
 // Enriched overrides of already-documented endpoints — same operationId, tags,
 // and request/response `$ref` schemas as the base, with added examples and
@@ -55,6 +56,7 @@ module.exports = combine(
   agentLanes,
   attention,
   worktrees,
+  memoryMap,
   misc,
   overrideSessionsAgents,
   overrideCore,

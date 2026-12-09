@@ -431,6 +431,23 @@
     "sessions": "Sessions",
     "tokens": "Repeat cost"
   },
+  "memoryMap": {
+    "title": "Memory map",
+    "summary": "{{files}} files, {{reads}} reads in the last {{days}} days",
+    "truncated": "(list truncated)",
+    "hint": "Instruction and memory files agents load. Color is the project, size is the read count; faded dots were never read. Read only, no content is shown.",
+    "readsN_one": "{{count}} read",
+    "readsN_other": "{{count}} reads",
+    "detail": "File details",
+    "pick": "Click a dot for details.",
+    "project": "Project",
+    "reads": "Reads",
+    "lastRead": "Last read",
+    "never": "never read",
+    "sizeLabel": "Size",
+    "size": "{{bytes}} bytes, ~{{tokens}} tokens",
+    "source": { "global": "global", "project": "project", "memory": "memory" }
+  },
   "daysValue_one": "{{count}} day",
   "daysValue_other": "{{count}} days",
   "estimateCalendar": "estimate, calendar pace",

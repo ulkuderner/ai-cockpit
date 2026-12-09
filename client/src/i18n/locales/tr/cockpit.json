@@ -431,6 +431,23 @@
     "sessions": "Oturum",
     "tokens": "Tekrar maliyeti"
   },
+  "memoryMap": {
+    "title": "Hafıza haritası",
+    "summary": "{{files}} dosya, son {{days}} günde {{reads}} okuma",
+    "truncated": "(liste kesildi)",
+    "hint": "Ajanların yüklediği talimat ve hafıza dosyaları. Renk projeyi, boyut okunma sayısını gösterir; soluk noktalar hiç okunmamış. Salt okur, içerik gösterilmez.",
+    "readsN_one": "{{count}} okuma",
+    "readsN_other": "{{count}} okuma",
+    "detail": "Dosya ayrıntısı",
+    "pick": "Ayrıntı için bir noktaya tıklayın.",
+    "project": "Proje",
+    "reads": "Okuma",
+    "lastRead": "Son okuma",
+    "never": "hiç okunmadı",
+    "sizeLabel": "Boyut",
+    "size": "{{bytes}} bayt, ~{{tokens}} token",
+    "source": { "global": "genel", "project": "proje", "memory": "hafıza" }
+  },
   "daysValue_one": "{{count}} gün",
   "daysValue_other": "{{count}} gün",
   "estimateCalendar": "tahmin, takvim temposu",

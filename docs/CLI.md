@@ -228,6 +228,7 @@ When the server is down, **read-only commands fall back to reading `data/dashboa
 | `ccam runs [list] [--session] [--status] [--limit] [--offset]` | Workflow-tool runs (status, agents, tokens, tool calls, duration, status counts) |
 | `ccam runs get <run-id>` | One run: phases, inner agents, attributed event count |
 | `ccam run [list]` · `run history` · `run get <id> [--envelopes]` · `run models\|binary [provider]` · `run cwds` · `run files --cwd dir` | Dashboard-launched Claude Code/Codex runs (raw JSON by default; `--format pretty` for tables/cards) |
+| `ccam headroom status` · `headroom start [--yes]` · `headroom stop` · `headroom routing <on\|off> [--yes]` · `headroom savings [--range 7d\|30d\|90d]` · `headroom learn <project>` · `headroom addons [--install <id> --yes]` | Local Headroom token-compression proxy: owner/health, launchd agent, opt-in global routing of interactive sessions (backed up, reversible), savings, learn dry run, addon state and consented install |
 | `ccam run start --cwd dir --prompt text [--provider] [--mode] [--model] [--permission] [--resume] [--effort] [--sandbox] [-f] --yes` | Launch a monitored agent; `-f` streams its output immediately |
 | `ccam run follow <id>` (alias `logs`) | **Stream a run's output** (assistant text, `⚙` tool calls, results, final cost) until it ends; `Ctrl+C` detaches without stopping it; NDJSON with `--json` |
 | `ccam run send <id> --text msg --yes` · `ccam run stop <id> --yes` | Follow-up message / stop |

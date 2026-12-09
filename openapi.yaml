@@ -8,13 +8,13 @@ info:
   contact:
     name: Son Nguyen
     email: hoangson091104@gmail.com
-    url: https://github.com/hoangsonww/Claude-Code-Agent-Monitor
+    url: https://github.com/ulkuderner/ai-cockpit
   license:
-    name: MIT
-    url: https://github.com/hoangsonww/Claude-Code-Agent-Monitor/blob/main/LICENSE
+    name: GPL-3.0-or-later
+    url: https://github.com/ulkuderner/ai-cockpit/blob/main/LICENSE
 externalDocs:
   description: Project documentation
-  url: https://github.com/hoangsonww/Claude-Code-Agent-Monitor#readme
+  url: https://github.com/ulkuderner/ai-cockpit#readme
 servers:
   - url: http://localhost:4820
     description: Local dashboard server (default)
@@ -61,6 +61,8 @@ tags:
     description: Spawn and supervise Claude Code or interactive Codex runs from the dashboard, stream output over WebSocket, and manage run history
   - name: Push
     description: Web Push notification subscriptions and broadcast (VAPID); also fires native Electron notifications when hosted in the desktop app
+  - name: Headroom
+    description: 'Local Headroom token-compression proxy on 127.0.0.1:6767: lifecycle, routing of cockpit runs and (opt-in) interactive sessions, savings, learnings and addons. Writes that touch files outside the cockpit or install software need `confirm: true` and answer 428 with what they would change otherwise.'
 components:
   parameters:
     SessionIdPath:
@@ -10669,6 +10671,399 @@ paths:
               example:
                 error:
                   message: Push service unavailable
+  /api/headroom/status:
+    get:
+      tags:
+        - Headroom
+      operationId: getHeadroomStatus
+      summary: Proxy status
+      description: Engine path/version, owner of port 6767 (free, cockpit, headroom-app, other), health, legacy 8787 proxy, global routing state and plan, agent file, settings.
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+  /api/headroom/start:
+    post:
+      tags:
+        - Headroom
+      operationId: startHeadroom
+      summary: Start the proxy agent
+      description: Writes the launchd agent on first start (needs confirm) and bootstraps it.
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+        '409':
+          description: Port 6767 is taken
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+        '412':
+          description: Engine missing
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+        '428':
+          description: Consent needed; the body lists what would be written or run
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                confirm:
+                  type: boolean
+  /api/headroom/stop:
+    post:
+      tags:
+        - Headroom
+      operationId: stopHeadroom
+      summary: Stop the proxy agent
+      description: Boots out the cockpit's launchd agent.
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+  /api/headroom/uninstall:
+    post:
+      tags:
+        - Headroom
+      operationId: uninstallHeadroom
+      summary: Remove the proxy agent
+      description: Stops the agent and deletes its plist.
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+  /api/headroom/config:
+    get:
+      tags:
+        - Headroom
+      operationId: getHeadroomConfig
+      summary: Headroom settings
+      description: enabled, autoStart, globalRouting, learnAfterFlow, learnModel, python.
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+    patch:
+      tags:
+        - Headroom
+      operationId: patchHeadroomConfig
+      summary: Change Headroom settings
+      description: Unknown keys or wrong types answer 400.
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+        '400':
+          description: Bad key or type
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+  /api/headroom/routing:
+    post:
+      tags:
+        - Headroom
+      operationId: setHeadroomRouting
+      summary: Global routing on/off
+      description: 'on: adds env.ANTHROPIC_BASE_URL to ~/.claude/settings.json and a fenced openai_base_url block to ~/.codex/config.toml, with backups; refuses a foreign value (409), a dead or untrusted proxy (412). off: removes only what the cockpit added.'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+        '409':
+          description: Another base URL is set
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+        '412':
+          description: Proxy down or untrusted
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+        '428':
+          description: Consent needed; the body lists what would be written or run
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                confirm:
+                  type: boolean
+                'on':
+                  type: boolean
+  /api/headroom/savings:
+    get:
+      tags:
+        - Headroom
+      operationId: getHeadroomSavings
+      summary: Savings
+      description: Totals, breakdown by source, by agent, by project, and daily gains for the range.
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+      parameters:
+        - name: range
+          in: query
+          schema:
+            type: string
+            enum:
+              - 7d
+              - 30d
+              - 90d
+  /api/headroom/activity:
+    get:
+      tags:
+        - Headroom
+      operationId: getHeadroomActivity
+      summary: Recent compressed requests
+      description: 'Numbers only: time, provider, model, tokens before/after, saved, cache hit, transforms.'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+  /api/headroom/audit-reads:
+    get:
+      tags:
+        - Headroom
+      operationId: getHeadroomAuditReads
+      summary: Read audit
+      description: Runs `headroom audit-reads --format json`; returns numeric fields only.
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+  /api/headroom/output-savings:
+    get:
+      tags:
+        - Headroom
+      operationId: getHeadroomOutputSavings
+      summary: Output savings
+      description: Text report of `headroom output-savings`.
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+  /api/headroom/learn:
+    post:
+      tags:
+        - Headroom
+      operationId: headroomLearnDryRun
+      summary: Learn dry run
+      description: Runs `headroom learn --project <main repo>` without --apply and stores the recommendations as a suggestion.
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+        '400':
+          description: Not an existing absolute directory
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                project:
+                  type: string
+  /api/headroom/learn/apply:
+    post:
+      tags:
+        - Headroom
+      operationId: headroomLearnApply
+      summary: Write learned recommendations
+      description: Writes exactly the stored recommendations into a fenced section of <project>/CLAUDE.local.md. Needs confirm and the suggestion's signature.
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+        '404':
+          description: Nothing to apply
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+        '409':
+          description: Recommendations changed or target not a regular file
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+        '428':
+          description: Consent needed; the body lists what would be written or run
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                confirm:
+                  type: boolean
+                project:
+                  type: string
+                signature:
+                  type: string
+  /api/headroom/addons:
+    get:
+      tags:
+        - Headroom
+      operationId: listHeadroomAddons
+      summary: Addons
+      description: Each addon's install state and the commands an install would run, plus the headroom MCP and rtk hook state.
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+  /api/headroom/addons/{id}/install:
+    post:
+      tags:
+        - Headroom
+      operationId: installHeadroomAddon
+      summary: Install an addon
+      description: Runs the addon's documented install commands without a shell, only with confirm.
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+        '404':
+          description: Unknown addon
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+        '428':
+          description: Consent needed; the body lists what would be written or run
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+        '502':
+          description: A command failed
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                confirm:
+                  type: boolean
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
   /api/settings/snapshots:
     get:
       tags:
@@ -11564,4 +11959,4 @@ paths:
           description: Missing file, invalid JSON, or unrecognized export format
         '413':
           description: The export bundle exceeds the 25 MiB restore limit
-x-issues-url: https://github.com/hoangsonww/Claude-Code-Agent-Monitor/issues
+x-issues-url: https://github.com/ulkuderner/ai-cockpit/issues

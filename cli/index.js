@@ -28,6 +28,7 @@ const COMMAND_MODULES = [
   require("./commands/insights"),
   require("./commands/alerts"),
   require("./commands/pricing"),
+  require("./commands/headroom"),
   require("./commands/sources"),
   require("./commands/admin"),
   require("./commands/meta"),

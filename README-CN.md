@@ -320,6 +320,7 @@ Dashboard 覆盖完整的本地 Agent 生命周期。详细运行契约仍见相
 | **活动流** | 可暂停的实时事件流，带共享筛选器、服务端分页、分组、项目/会话/Subagent 来源、会话链接，以及一致的 Claude/Codex 状态徽标。 |
 | **分析** | 模型 Token、工具频率、从周日开始的活动热力图、会话趋势、连接状态、与布局匹配的加载骨架和分页长图例。 |
 | **命令面板** | `Cmd/Ctrl+K` 搜索最近命令、所有路由、实时服务端会话、页面操作、项目目录、子视图、筛选器、Settings、Agent Config、偏好、范围和语言。支持子序列排序、`>`/`@`/`#` 范围、完整键盘控制、已翻译标签、静默处理搜索失败，并且对破坏性操作只导航不执行。 |
+| **Token compression (Headroom)** | The Headroom engine (`headroom-ai`, Apache-2.0) runs on 127.0.0.1:6767 under its own launchd agent; no separate app needed. Claude Code and Codex runs started from the cockpit and flow steps go through the proxy automatically, with each flow run's exact saving on its page. Analytics > Savings shows savings by agent, project and day, recent requests and a read audit. After a flow, a `headroom learn` dry run lands in Suggestions and writes only the shown items to `CLAUDE.local.md` on consent. Settings offer opt-in global routing (backed up, reversible) and addons (rtk, markitdown, serena, codebase-memory, context7, ponytail, caveman, chisle; nothing installs without confirmation). CLI: `ccam headroom status\|start\|stop\|routing\|savings\|learn\|addons`. |
 | **唯一快捷键** | `Cmd/Ctrl+K` 是 Dashboard 唯一的全局组合键，在输入框中也有效。移除多键导航可避免隐藏模式；Tabby 保留 `Cmd/Ctrl+B`。 |
 | **实时更新** | WebSocket 推送直接更新界面，无需轮询。 |
 | **自动发现** | Provider 信号自动创建会话和 Agent。Claude 在 `SessionStart` 时出现；Codex 在获得持久 ID 前显示临时的本地 Waiting 卡片，可安全接管已结束后恢复的线程，并且绝不把预身份卡片写入持久总量、分析、告警或通知。 |

@@ -75,6 +75,7 @@ import { registerRunTools } from "./domains/run-tools.js";
 import { registerSettingsTools } from "./domains/settings-tools.js";
 import { registerSessionDetailTools } from "./domains/session-detail-tools.js";
 import { registerPushTools } from "./domains/push-tools.js";
+import { registerHeadroomTools } from "./domains/headroom-tools.js";
 
 /**
  * Registers all 29 `dashboard_*` tools with the given {@link ToolContext} in
@@ -91,6 +92,7 @@ export function registerAllTools(context: ToolContext): void {
   registerAgentTools(context);
   registerEventTools(context);
   registerPricingTools(context);
+  registerHeadroomTools(context);
   registerMaintenanceTools(context);
   registerRemoteTools(context);
   registerWorkflowTools(context);

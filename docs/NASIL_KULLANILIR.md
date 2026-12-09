@@ -317,6 +317,15 @@ Kenar çubuğunda **Öneriler**. Kokpit beş kurala bakar ve tetiklenen her kura
 
 Hiçbir öneri kendiliğinden uygulanmaz. Kartta tek düğme vardır: **Gördüm** kartı kapatır ve **Geçmiş** listesine yazar. Aynı durum değişmeden kart geri gelmez; durum değişirse (örneğin yeni bir düzeltme turu) yeniden çıkar. Lidere bildirim, merkez kurulunca gidecek.
 
+### Token sıkıştırma (Headroom)
+
+Ayarlar'daki **Headroom** kartı vekilin durumunu gösterir: kokpitte çalışıyor, Headroom.app'te çalışıyor, kapalı ya da motor yok. İlk "Başlat" yazılacak launchd dosyasını gösterir ve onayını ister. Vekil açıkken kokpitten başlattığın Claude Code ve Codex çalıştırmaları ve akış adımları kendiliğinden vekilden geçer; akış koşusu sayfasında o koşunun sıkıştırma kazancı görünür.
+
+- **Analitik > Tasarruf**: oturum ve toplam kazanç, kaynağa, ajana, projeye ve güne göre kırılım, son istekler (yalnız sayılar), isteğe bağlı okuma denetimi.
+- **Öneriler**: akış bitince `headroom learn` kuru çalışır. "CLAUDE.local.md dosyasına yaz" önce maddelerin tamamını gösterir; onaylarsan yalnız gösterilenler, çitli bir bölüm olarak yazılır.
+- **Genel yönlendirme**: "Tüm oturumları yönlendir" kokpit dışındaki Claude Code ve Codex oturumlarını da vekile bağlar. Değişecek dosyaları gösterir, yedek alır; kapatınca yalnız kendi eklediğini siler. Vekil üç kez üst üste yanıt vermezse yönlendirme kendiliğinden geri alınır.
+- **Eklentiler**: rtk, markitdown, serena, codebase-memory, context7, ponytail, caveman, chisle için kurulu mu bilgisi; "Kur" çalışacak komutları gösterir, onaysız hiçbir şey indirilmez.
+
 ## 10. Başka bilgisayardan erişim ve uzak ajanlar
 
 ### Kokpiti başka cihazlardan açmak

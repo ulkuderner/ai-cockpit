@@ -132,3 +132,20 @@ test("caps the file count", () => {
   assert.equal(r.files.length, 2);
   assert.equal(r.truncated, true);
 });
+
+test("the days cutoff compares ISO timestamps correctly at the boundary", () => {
+  const file = path.join(proj, "AGENTS.md");
+  const cutoffDay = new Date(Date.now() - 86400e3).toISOString().slice(0, 10);
+  // Same calendar day as the cutoff but earlier: outside a 1-day window.
+  const early = `${cutoffDay}T00:00:00.000Z`;
+  const recent = new Date(Date.now() - 60000).toISOString();
+  const ev = db.prepare(
+    `INSERT INTO events (session_id, event_type, tool_name, data, created_at)
+     VALUES ('s1', 'PreToolUse', 'Read', ?, ?)`
+  );
+  ev.run(JSON.stringify({ tool_input: { file_path: file } }), early);
+  ev.run(JSON.stringify({ tool_input: { file_path: file } }), recent);
+  const f = memoryMap.scan(db, { days: 1 }).files.find((x) => x.path === file);
+  assert.equal(f.reads, 1);
+  assert.equal(f.last_read_at, recent);
+});

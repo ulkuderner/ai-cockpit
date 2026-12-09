@@ -439,7 +439,7 @@
     "readsN_one": "{{count}} okuma",
     "readsN_other": "{{count}} okuma",
     "detail": "Dosya ayrıntısı",
-    "pick": "Ayrıntı için bir noktaya tıklayın.",
+    "pick": "Ayrıntı için bir noktaya tıkla.",
     "project": "Proje",
     "reads": "Okuma",
     "lastRead": "Son okuma",
@@ -791,8 +791,8 @@
   },
   "attention": {
     "title": "Seni bekliyor",
-    "summary_one": "{{count}} kayıt · hatalar son {{hours}} saat",
-    "summary_other": "{{count}} kayıt · hatalar son {{hours}} saat",
+    "summary_one": "{{count}} kayıt · son {{hours}} saatteki hatalar",
+    "summary_other": "{{count}} kayıt · son {{hours}} saatteki hatalar",
     "countLabel_one": "{{count}} ajan seni bekliyor",
     "countLabel_other": "{{count}} ajan seni bekliyor",
     "error": "Hata",
@@ -833,6 +833,7 @@
     "removeLabel": "Temizle {{path}}",
     "confirmTitle": "Worktree kaldırılsın mı?",
     "confirmMessage": "{{path}} klasörü git worktree remove ile kaldırılır. {{branch}} dalı silinmez.",
+    "confirmIgnored": "{{n}} yok sayılan dosya da silinecek.",
     "confirm": "Kaldır",
     "cancel": "Vazgeç",
     "removeFailed": "Worktree kaldırılamadı: {{message}}"

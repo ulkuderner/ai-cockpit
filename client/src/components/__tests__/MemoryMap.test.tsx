@@ -56,6 +56,7 @@ describe("MemoryMap", () => {
     expect(screen.getAllByRole("button", { name: /\.md/ })).toHaveLength(3);
     expect(Number(big.getAttribute("r"))).toBeGreaterThan(Number(small.getAttribute("r")));
     expect(request).toHaveBeenCalledWith("/memory-map?days=30");
+    expect(screen.getByText("Ayrıntı için bir noktaya tıkla.")).toBeTruthy();
 
     fireEvent.click(big);
     const detail = screen.getByRole("region", { name: "Dosya ayrıntısı" });
@@ -67,6 +68,31 @@ describe("MemoryMap", () => {
     expect(screen.getByRole("region", { name: "Dosya ayrıntısı" }).textContent).toContain(
       "Deploy notes"
     );
+  });
+
+  it("is one tab stop with arrow-key movement, visible focus and Space to select", async () => {
+    request.mockResolvedValue({
+      days: 30,
+      truncated: false,
+      files: [file("/h/a/CLAUDE.md", "a", 1), file("/h/b/AGENTS.md", "b", 1)],
+    });
+    render(<MemoryMap />);
+    await screen.findAllByRole("button", { name: /\.md/ });
+    const dots = () => screen.getAllByRole("button", { name: /\.md/ });
+    expect(dots().map((d) => d.getAttribute("tabindex"))).toEqual(["0", "-1"]);
+    expect(dots()[0]!.getAttribute("class")).toMatch(/focus-visible:stroke/);
+
+    dots()[0]!.focus();
+    fireEvent.keyDown(dots()[0]!, { key: "ArrowRight" });
+    expect(document.activeElement).toBe(dots()[1]);
+    expect(dots().map((d) => d.getAttribute("tabindex"))).toEqual(["-1", "0"]);
+    fireEvent.keyDown(dots()[1]!, { key: "ArrowRight" }); // wraps
+    expect(document.activeElement).toBe(dots()[0]);
+    fireEvent.keyDown(dots()[0]!, { key: "ArrowLeft" });
+    expect(document.activeElement).toBe(dots()[1]);
+
+    fireEvent.keyDown(dots()[1]!, { key: " " });
+    expect(dots()[1]!.getAttribute("aria-pressed")).toBe("true");
   });
 
   it("renders nothing without files", async () => {

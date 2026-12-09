@@ -25,8 +25,10 @@ interface Worktree {
   ahead: number | null;
   behind: number | null;
   merged: boolean;
+  ignored: number | null;
   created_at: string | null;
   run: { id: string; flow: string; status: string } | null;
+  busy: boolean;
   removable: boolean;
 }
 interface WorktreeRepo {
@@ -177,7 +179,10 @@ export function WorktreePanel() {
         open={!!target}
         title={t("worktrees.confirmTitle")}
         message={
-          target ? t("worktrees.confirmMessage", { path: target.path, branch: target.branch }) : ""
+          target
+            ? t("worktrees.confirmMessage", { path: target.path, branch: target.branch }) +
+              (target.ignored ? ` ${t("worktrees.confirmIgnored", { n: target.ignored })}` : "")
+            : ""
         }
         confirmLabel={t("worktrees.confirm")}
         cancelLabel={t("worktrees.cancel")}

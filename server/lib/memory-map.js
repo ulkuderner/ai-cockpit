@@ -49,31 +49,19 @@ function frontmatter(file) {
   return out;
 }
 
-/** Read counts and last read time per file path from PreToolUse Read events. */
+/** Read counts and last read time per file path from PreToolUse Read events, grouped in SQL. */
 function readStats(db, days) {
   const rows = db
     .prepare(
-      `SELECT data, created_at FROM events
-       WHERE event_type = 'PreToolUse' AND tool_name = 'Read' AND data LIKE '%.md%'
-         AND created_at > datetime('now', ?)
-       ORDER BY id DESC LIMIT 50000`
+      `SELECT file, COUNT(*) AS reads, MAX(created_at) AS last FROM (
+         SELECT json_extract(data, '$.tool_input.file_path') AS file, created_at FROM events
+         WHERE event_type = 'PreToolUse' AND tool_name = 'Read' AND data LIKE '%.md%'
+           AND json_valid(data)
+           AND created_at > strftime('%Y-%m-%dT%H:%M:%fZ', 'now', ?)
+       ) WHERE typeof(file) = 'text' GROUP BY file`
     )
     .all(`-${days} days`);
-  const stats = new Map();
-  for (const r of rows) {
-    let file;
-    try {
-      file = JSON.parse(r.data || "{}").tool_input?.file_path;
-    } catch {
-      continue;
-    }
-    if (typeof file !== "string") continue;
-    const s = stats.get(file) || { reads: 0, last: null };
-    s.reads++;
-    if (!s.last || r.created_at > s.last) s.last = r.created_at;
-    stats.set(file, s);
-  }
-  return stats;
+  return new Map(rows.map((r) => [r.file, { reads: r.reads, last: r.last }]));
 }
 
 function scan(db, { days = 30, maxFiles = MAX_FILES } = {}) {

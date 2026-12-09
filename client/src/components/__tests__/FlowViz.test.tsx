@@ -149,7 +149,7 @@ const listing = {
       main_branch: "main",
       worktrees: [
         wt({ path: "/p/app", branch: "main", main: true, base: null, ahead: null, behind: null }),
-        wt({ path: "/p/app-done", branch: "task/done", merged: true, removable: true }),
+        wt({ path: "/p/app-done", branch: "task/done", merged: true, removable: true, ignored: 2 }),
         wt({
           path: "/p/app-wip",
           branch: "task/wip",
@@ -182,6 +182,7 @@ describe("WorktreePanel", () => {
     const done = within(panel).getByText("/p/app-done").closest("tr")!;
     fireEvent.click(within(done).getByRole("button", { name: "Temizle /p/app-done" }));
     const dialog = await screen.findByRole("dialog");
+    expect(dialog.textContent).toContain("2 yok sayılan dosya da silinecek");
     expect(request).not.toHaveBeenCalledWith("/worktrees/remove", expect.anything());
     fireEvent.click(within(dialog).getByRole("button", { name: "Kaldır" }));
     await waitFor(() =>

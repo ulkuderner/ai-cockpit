@@ -23,6 +23,7 @@ vi.mock("../../lib/api", async (importOriginal) => {
 import { AttentionQueue, AttentionCount } from "../AttentionQueue";
 import { BudgetCard } from "../BudgetCard";
 import { BUDGET_KEY, localDate } from "../../lib/budget";
+import { setScope } from "../../lib/dataScope";
 
 const queue = {
   hours: 24,
@@ -54,7 +55,30 @@ const queue = {
 describe("AttentionQueue", () => {
   beforeEach(async () => {
     request.mockReset();
+    setScope({ mode: "all", selected: [], provider: "both" });
     await i18n.changeLanguage("tr");
+  });
+
+  it("card and sidebar counter share one fetch", async () => {
+    request.mockResolvedValue(queue);
+    render(
+      <MemoryRouter>
+        <AttentionCount />
+        <AttentionQueue />
+      </MemoryRouter>
+    );
+    await waitFor(() => expect(screen.getByText("Seni bekliyor")).toBeTruthy());
+    expect(screen.getByText("2")).toBeTruthy();
+    expect(request).toHaveBeenCalledTimes(1);
+  });
+
+  it("follows the selected data scope and refetches when it changes", async () => {
+    request.mockResolvedValue(queue);
+    setScope({ mode: "local", selected: [], provider: "both" });
+    render(<AttentionCount />);
+    await waitFor(() => expect(request).toHaveBeenCalledWith("/agents/attention?sources=local"));
+    setScope({ mode: "all", selected: [], provider: "claude" });
+    await waitFor(() => expect(request).toHaveBeenCalledWith("/agents/attention?providers=claude"));
   });
 
   it("lists waiting and failed agents with links to their sessions", async () => {
@@ -66,6 +90,7 @@ describe("AttentionQueue", () => {
     );
     await waitFor(() => expect(screen.getByText("Seni bekliyor")).toBeTruthy());
     expect(request).toHaveBeenCalledWith("/agents/attention");
+    expect(screen.getByText("2 kayıt · son 24 saatteki hatalar")).toBeTruthy();
     const ask = screen.getByText("Main").closest("a")!;
     expect(ask.getAttribute("href")).toBe("/sessions/s1");
     expect(within(ask).getByText("Alpha")).toBeTruthy();

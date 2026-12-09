@@ -14,7 +14,11 @@ const wrap = (fn) => async (req, res) => {
     await fn(req, res);
   } catch (err) {
     // Unexpected errors may carry local paths: only deliberate failures show their message.
-    res.status(err.status || 500).json({ error: err.status ? err.message : "Sunucu hatası" });
+    res.status(err.status || 500).json({
+      error: err.status
+        ? { code: err.code, message: err.message }
+        : { code: "INTERNAL", message: "Sunucu hatası" },
+    });
   }
 };
 

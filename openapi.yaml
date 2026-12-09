@@ -11149,10 +11149,10 @@ paths:
         - Worktrees
       operationId: listWorktrees
       summary: Worktrees of known repos
-      description: '`git worktree list --porcelain` per known repo. Each worktree: path, branch, head, main, detached, locked, missing, dirty, upstream, base (upstream, else the main worktree''s branch), ahead/behind against base, merged (branch tip is an ancestor of the main branch), created_at, run (the oldest flow run in that directory: id, flow, status) and removable (not main, not locked, clean and merged).'
+      description: '`git worktree list --porcelain` per known repo. Each worktree: path, branch, head, main, detached, locked, missing, dirty, upstream, base (upstream, else the default branch), ahead/behind against base, merged (branch tip is an ancestor of the default branch: origin/HEAD, else main, else master), ignored (ignored entries `git worktree remove` would delete, symlinks not counted), created_at, run (the oldest flow run in that directory: id, flow, status), busy (a running flow run or Run Agent run works there) and removable (not main, not locked, not busy, clean and merged). Every git call runs with core.fsmonitor and hooks switched off.'
       responses:
         '200':
-          description: '{ repos: [{ repo, main_branch, worktrees, error? }] }'
+          description: '{ repos: [{ repo, main_branch, default_branch, worktrees, error? }] }'
           content:
             application/json:
               schema:
@@ -11164,7 +11164,7 @@ paths:
         - Worktrees
       operationId: removeWorktree
       summary: Remove a clean, merged worktree
-      description: Runs `git worktree remove <path>` (never --force; the branch is kept) only when `path` is one of the listed worktrees, is not the main worktree and is still clean and merged at request time. Same-origin guarded.
+      description: 'Runs `git worktree remove <path>` (never --force; the branch is kept) only when `path` is one of the listed worktrees, is not the main worktree and is still clean, merged and not busy at request time. Same-origin guarded. Errors are `{ error: { code, message } }`; on 409 from git the message is git''s own reason.'
       requestBody:
         required: true
         content:
@@ -11199,7 +11199,7 @@ paths:
                 type: object
                 additionalProperties: true
         '409':
-          description: Dirty, unmerged or locked; or git refused
+          description: Dirty, unmerged, locked or busy; or git refused
           content:
             application/json:
               schema:

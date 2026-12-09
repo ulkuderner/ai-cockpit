@@ -110,11 +110,12 @@ router.get("/tool-latency", (req, res) => {
   const sf = sessionIdInSourcesClause(parseSources(req), "session_id");
   const rows = db
     .prepare(
-      `SELECT agent_id, event_type, tool_name, created_at,
+      `SELECT id, agent_id, event_type, tool_name, created_at,
               CASE WHEN json_valid(data) THEN json_extract(data, '$.tool_use_id') END AS tool_use_id
        FROM events
        WHERE created_at >= ? AND event_type IN ('PreToolUse','PostToolUse','PostToolUseFailure')
-       ${sf.clause ? `AND ${sf.clause}` : ""}`
+       ${sf.clause ? `AND ${sf.clause}` : ""}
+       ORDER BY created_at, id`
     )
     .all(since, ...sf.params);
   res.json({ hours, tools: toolLatency(rows) });

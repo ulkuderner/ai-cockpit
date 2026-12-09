@@ -88,3 +88,20 @@ test("GET /agents/attention widens the error window with hours and clamps bad va
   const big = await (await fetch(`${base}/agents/attention?hours=99999`)).json();
   assert.equal(big.hours, 168);
 });
+
+test("GET /agents/attention counts every match, not just the 100 it returns", async () => {
+  const ag = db.prepare(
+    `INSERT INTO agents (id, session_id, name, type, status, started_at, awaiting_input_since,
+       awaiting_reason) VALUES (?, 's1', 'Bulk', 'subagent', 'waiting', ?, ?, 'stop')`
+  );
+  db.transaction(() => {
+    for (let i = 0; i < 105; i++) ag.run(`bulk-${i}`, iso(-200e3), iso(-100e3 - i));
+  })();
+  try {
+    const b = await (await fetch(`${base}/agents/attention`)).json();
+    assert.equal(b.items.length, 100);
+    assert.equal(b.count, 108);
+  } finally {
+    db.prepare("DELETE FROM agents WHERE id LIKE 'bulk-%'").run();
+  }
+});

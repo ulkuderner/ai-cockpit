@@ -833,6 +833,7 @@
     "removeLabel": "Clean up {{path}}",
     "confirmTitle": "Remove worktree?",
     "confirmMessage": "The {{path}} folder is removed with git worktree remove. The {{branch}} branch is kept.",
+    "confirmIgnored": "무시된 파일 {{n}}개도 삭제됩니다.",
     "confirm": "Remove",
     "cancel": "Cancel",
     "removeFailed": "Could not remove worktree: {{message}}"

@@ -28,31 +28,52 @@ const repo = path.join(root, "app");
 const wt = (name) => path.join(root, `app-${name}`);
 
 // Tests never spawn git (a leaked GIT_DIR from the pre-commit hook would hit the real repo):
-// a fake runner answers from this table and records every call.
+// a fake runner answers from this table and records every call. The main worktree is checked out
+// on a feature branch: "merged" must still be judged against the repo's default branch.
 const trees = {
-  [repo]: { head: "h-main", branch: "main" },
-  [wt("merged")]: { head: "h-merged", branch: "task/merged", merged: true },
+  [repo]: { head: "h-main", branch: "feat/x" },
+  [wt("merged")]: {
+    head: "h-merged",
+    branch: "task/merged",
+    merged: true,
+    ignored: ["dist/", ".env", "node_modules"],
+  },
   [wt("dirty")]: { head: "h-dirty", branch: "task/dirty", merged: true, dirty: true },
   [wt("ahead")]: { head: "h-ahead", branch: "task/ahead", ahead: 1 },
+  [wt("busy")]: { head: "h-busy", branch: "task/busy", merged: true },
 };
+const SAFE = ["-c", "core.fsmonitor=false", "-c", "core.hooksPath=/dev/null"];
+const state = { originHead: null, failRemove: null };
+const defaultBase = () => state.originHead || "main";
 const calls = [];
-async function fakeGit(cwd, args) {
-  calls.push([cwd, ...args]);
+async function fakeGit(cwd, raw) {
+  calls.push([cwd, ...raw]);
+  if (raw.slice(0, SAFE.length).join(" ") !== SAFE.join(" ")) throw new Error("unsafe git call");
+  const args = raw.slice(SAFE.length);
   const cmd = args.join(" ");
   const t = trees[cwd];
   if (cmd === "worktree list --porcelain")
     return Object.entries(trees)
       .map(([p, w]) => `worktree ${p}\nHEAD ${w.head}\nbranch refs/heads/${w.branch}\n`)
       .join("\n");
-  if (cmd === "status --porcelain") return t.dirty ? " M x.txt\n" : "";
+  if (cmd === "symbolic-ref --quiet --short refs/remotes/origin/HEAD") {
+    if (state.originHead) return `${state.originHead}\n`;
+    throw Object.assign(new Error("no origin HEAD"), { stderr: "" });
+  }
+  if (cmd === "rev-parse --verify --quiet refs/heads/main") return "h-main-tip\n";
+  if (cmd === "status --porcelain --ignored")
+    return (t.dirty ? " M x.txt\n" : "") + (t.ignored || []).map((p) => `!! ${p}\n`).join("");
   if (args[0] === "rev-parse") throw Object.assign(new Error("no upstream"), { stderr: "" });
-  if (cmd === "rev-list --left-right --count HEAD...main") return `${t.ahead || 0}\t0\n`;
+  if (cmd === `rev-list --left-right --count HEAD...${defaultBase()}`)
+    return `${t.ahead || 0}\t0\n`;
   if (args[0] === "merge-base") {
     const w = Object.values(trees).find((x) => x.head === args[2]);
-    if (w && w.merged) return "";
+    if (w && w.merged && args[3] === defaultBase()) return "";
     throw Object.assign(new Error("not ancestor"), { stderr: "" });
   }
   if (args[0] === "worktree" && args[1] === "remove") {
+    if (state.failRemove)
+      throw Object.assign(new Error("exit 128"), { stderr: `${state.failRemove}\n` });
     fs.rmSync(args[2], { recursive: true, force: true });
     delete trees[args[2]];
     return "";
@@ -65,19 +86,25 @@ let base;
 
 before(async () => {
   fs.mkdirSync(path.join(repo, ".git", "worktrees"), { recursive: true });
-  for (const name of ["merged", "dirty", "ahead"]) {
+  for (const name of ["merged", "dirty", "ahead", "busy"]) {
     fs.mkdirSync(wt(name));
     fs.writeFileSync(
       path.join(wt(name), ".git"),
       `gitdir: ${path.join(repo, ".git", "worktrees", name)}\n`
     );
   }
+  // node_modules is a symlink: removing the worktree only drops the link, so it is not counted.
+  fs.symlinkSync(root, path.join(wt("merged"), "node_modules"));
   worktrees.__setGit(fakeGit);
 
   db.prepare(
     `INSERT INTO flow_runs (id, repo, cwd, flow, flow_json, status, started_at)
      VALUES (?, ?, ?, ?, ?, ?, ?)`
   ).run("run-1", repo, wt("ahead"), "ozellik", "{}", "done", "2026-12-01T10:00:00.000Z");
+  db.prepare(
+    `INSERT INTO flow_runs (id, repo, cwd, flow, flow_json, status, started_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?)`
+  ).run("run-2", repo, wt("busy"), "ozellik", "{}", "running", "2026-12-02T10:00:00.000Z");
 
   const app = express();
   app.use(express.json());
@@ -111,7 +138,7 @@ const remove = (p, headers = {}) =>
 test("lists worktrees with branch, dirty, merged, ahead/behind and the run", async () => {
   const w = await list();
   assert.equal(w[repo].main, true);
-  assert.equal(w[repo].branch, "main");
+  assert.equal(w[repo].branch, "feat/x");
   assert.equal(w[repo].removable, false);
 
   assert.equal(w[wt("merged")].branch, "task/merged");
@@ -119,6 +146,8 @@ test("lists worktrees with branch, dirty, merged, ahead/behind and the run", asy
   assert.equal(w[wt("merged")].merged, true);
   assert.equal(w[wt("merged")].removable, true);
   assert.equal(w[wt("merged")].base, "main");
+  assert.equal(w[wt("merged")].busy, false);
+  assert.equal(w[wt("merged")].ignored, 2);
   assert.equal(w[wt("merged")].ahead, 0);
   assert.equal(w[wt("merged")].behind, 0);
   assert.ok(Date.parse(w[wt("merged")].created_at) > 0);
@@ -130,6 +159,60 @@ test("lists worktrees with branch, dirty, merged, ahead/behind and the run", asy
   assert.equal(w[wt("ahead")].ahead, 1);
   assert.equal(w[wt("ahead")].removable, false);
   assert.deepEqual(w[wt("ahead")].run, { id: "run-1", flow: "ozellik", status: "done" });
+
+  // Merged and clean, but a flow run is still working there.
+  assert.equal(w[wt("busy")].merged, true);
+  assert.equal(w[wt("busy")].busy, true);
+  assert.equal(w[wt("busy")].removable, false);
+});
+
+test("every git call disables fsmonitor and hooks before the subcommand", async () => {
+  await list();
+  assert.ok(calls.length > 0);
+  for (const c of calls) assert.deepEqual(c.slice(1, 1 + SAFE.length), SAFE, c.join(" "));
+});
+
+test("merged is judged against origin/HEAD when the remote names a default branch", async () => {
+  state.originHead = "origin/main";
+  try {
+    const w = await list();
+    assert.equal(w[wt("merged")].base, "origin/main");
+    assert.equal(w[wt("merged")].merged, true);
+    assert.equal(w[wt("merged")].removable, true);
+  } finally {
+    state.originHead = null;
+  }
+});
+
+test("remove re-checks running runs at POST time and returns a structured error", async () => {
+  assert.equal((await list())[wt("merged")].removable, true);
+  db.prepare(
+    "INSERT INTO dashboard_runs (id, mode, cwd, status) VALUES ('d-1', 'headless', ?, 'spawning')"
+  ).run(wt("merged"));
+  try {
+    const res = await remove(wt("merged"));
+    assert.equal(res.status, 409);
+    const body = await res.json();
+    assert.equal(body.error.code, "CONFLICT");
+    assert.equal(typeof body.error.message, "string");
+    assert.ok(fs.existsSync(wt("merged")));
+  } finally {
+    db.prepare("DELETE FROM dashboard_runs WHERE id = 'd-1'").run();
+  }
+  assert.equal((await remove(wt("busy"))).status, 409);
+});
+
+test("git's own refusal reaches the client as error.message", async () => {
+  state.failRemove = "fatal: worktree contains modified or untracked files";
+  try {
+    const res = await remove(wt("merged"));
+    assert.equal(res.status, 409);
+    assert.deepEqual(await res.json(), {
+      error: { code: "CONFLICT", message: "fatal: worktree contains modified or untracked files" },
+    });
+  } finally {
+    state.failRemove = null;
+  }
 });
 
 test("remove refuses cross-origin requests", async () => {
@@ -155,7 +238,8 @@ test("remove deletes a clean merged worktree but keeps its branch", async () => 
   assert.equal(fs.existsSync(wt("merged")), false);
   // never --force, never a branch deletion
   const mutating = calls.filter((c) => c.includes("remove") || c.includes("branch"));
-  assert.deepEqual(mutating, [[repo, "worktree", "remove", wt("merged")]]);
+  assert.deepEqual(mutating.at(-1), [repo, ...SAFE, "worktree", "remove", wt("merged")]);
+  assert.ok(mutating.every((c) => !c.includes("--force")));
   const w = await list();
   assert.equal(w[wt("merged")], undefined);
 });

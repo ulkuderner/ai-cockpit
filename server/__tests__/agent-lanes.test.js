@@ -177,3 +177,16 @@ test("toolLatency p95 uses nearest rank and keeps the last 40 samples", () => {
   assert.equal(x.samples.length, 40);
   assert.equal(x.samples[39], 1000);
 });
+
+test("toolLatency pairs Pre/Post written in the same millisecond by id order", () => {
+  // Rows arrive Post first (unordered query); the id says Pre was written first.
+  const events = [
+    { id: 2, event_type: "PostToolUse", tool_name: "Bash", agent_id: "m", created_at: T(0) },
+    { id: 1, event_type: "PreToolUse", tool_name: "Bash", agent_id: "m", created_at: T(0) },
+  ];
+  const r = toolLatency(events);
+  assert.deepEqual(
+    r.map((x) => [x.tool, x.count, x.last]),
+    [["Bash", 1, 0]]
+  );
+});

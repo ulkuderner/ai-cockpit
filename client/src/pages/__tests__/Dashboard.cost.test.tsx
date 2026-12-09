@@ -14,6 +14,7 @@ import { eventBus } from "../../lib/eventBus";
 vi.mock("../../lib/api", () => ({
   // Cockpit cards on these pages load through request(); keep them pending.
   request: vi.fn(() => new Promise(() => {})),
+  applyScope: (qs: URLSearchParams) => qs,
   api: {
     stats: { get: vi.fn() },
     agents: { list: vi.fn() },

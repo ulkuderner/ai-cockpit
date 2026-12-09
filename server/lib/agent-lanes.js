@@ -138,7 +138,10 @@ function buildLanes(agents, events, opts = {}) {
  * FIFO per agent and tool. Returns per tool {tool, count, last, min, max, p95, samples}, busiest first.
  */
 function toolLatency(events) {
-  const sorted = [...events].sort((a, b) => ts(a.created_at) - ts(b.created_at));
+  // Pre and Post can share a millisecond: the row id keeps write order.
+  const sorted = [...events].sort(
+    (a, b) => ts(a.created_at) - ts(b.created_at) || (a.id ?? 0) - (b.id ?? 0)
+  );
   const byUse = new Map();
   const fifo = new Map();
   const out = new Map();

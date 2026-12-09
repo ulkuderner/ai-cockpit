@@ -10,7 +10,8 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router";
 import { useTranslation } from "react-i18next";
 import { BellRing } from "lucide-react";
-import { request } from "../lib/api";
+import { applyScope, request } from "../lib/api";
+import { subscribeScope } from "../lib/dataScope";
 import { eventBus } from "../lib/eventBus";
 import { timeAgo } from "../lib/format";
 import { AWAITING_REASON_CONFIG, normalizeAwaitingReason } from "../lib/types";
@@ -31,28 +32,55 @@ interface AttentionResponse {
   items: AttentionItem[];
 }
 
-/** Poll every 30 s and refetch (debounced) when an agent or session changes over the socket. */
+// One fetch shared by every mounted reader (sidebar counter and Dashboard card).
+let shared: AttentionResponse | null = null;
+const readers = new Set<(d: AttentionResponse | null) => void>();
+let stopShared: (() => void) | null = null;
+
+/** Poll every 30 s, refetch (debounced) on agent/session socket messages and on scope change. */
+function startShared(): () => void {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let seq = 0;
+  const load = () => {
+    const mine = ++seq;
+    const qs = applyScope(new URLSearchParams()).toString();
+    request<AttentionResponse>(`/agents/attention${qs ? `?${qs}` : ""}`)
+      .then((d) => {
+        if (mine !== seq) return; // a newer request (e.g. after a scope change) wins
+        shared = d;
+        readers.forEach((r) => r(d));
+      })
+      .catch(() => {});
+  };
+  load();
+  const poll = setInterval(load, 30000);
+  const offBus = eventBus.subscribe((msg) => {
+    if (!/^(agent|session)_/.test(msg.type)) return;
+    clearTimeout(timer);
+    timer = setTimeout(load, 1500);
+  });
+  const offScope = subscribeScope(load);
+  return () => {
+    seq++;
+    clearTimeout(timer);
+    clearInterval(poll);
+    offBus();
+    offScope();
+  };
+}
+
 function useAttention(): AttentionResponse | null {
-  const [data, setData] = useState<AttentionResponse | null>(null);
+  const [data, setData] = useState<AttentionResponse | null>(shared);
   useEffect(() => {
-    let alive = true;
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    const load = () =>
-      request<AttentionResponse>("/agents/attention")
-        .then((d) => alive && setData(d))
-        .catch(() => {});
-    load();
-    const poll = setInterval(load, 30000);
-    const off = eventBus.subscribe((msg) => {
-      if (!/^(agent|session)_/.test(msg.type)) return;
-      clearTimeout(timer);
-      timer = setTimeout(load, 1500);
-    });
+    readers.add(setData);
+    if (!stopShared) stopShared = startShared();
     return () => {
-      alive = false;
-      clearTimeout(timer);
-      clearInterval(poll);
-      off();
+      readers.delete(setData);
+      if (readers.size === 0) {
+        stopShared?.();
+        stopShared = null;
+        shared = null;
+      }
     };
   }, []);
   return data;

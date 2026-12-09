@@ -833,6 +833,7 @@
     "removeLabel": "Clean up {{path}}",
     "confirmTitle": "Remove worktree?",
     "confirmMessage": "The {{path}} folder is removed with git worktree remove. The {{branch}} branch is kept.",
+    "confirmIgnored": "{{n}} tệp bị bỏ qua cũng sẽ bị xóa.",
     "confirm": "Remove",
     "cancel": "Cancel",
     "removeFailed": "Could not remove worktree: {{message}}"

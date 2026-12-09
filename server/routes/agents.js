@@ -117,9 +117,7 @@ router.get("/attention", (req, res) => {
     params.push(...scope.params);
   }
   const scoped = clauses.length ? `AND ${clauses.join(" AND ")}` : "";
-  const items = db
-    .prepare(
-      `SELECT * FROM (
+  const queue = `SELECT * FROM (
          SELECT a.id, a.session_id, s.name AS session_name, a.name, a.type,
            CASE WHEN a.status = 'error' THEN 'error' ELSE 'awaiting' END AS kind,
            CASE WHEN a.status = 'error' THEN NULL ELSE a.awaiting_reason END AS reason,
@@ -128,11 +126,11 @@ router.get("/attention", (req, res) => {
          FROM agents a JOIN sessions s ON s.id = a.session_id
          WHERE ((a.awaiting_input_since IS NOT NULL AND a.status NOT IN ('completed','error'))
              OR a.status = 'error') ${scoped}
-       ) WHERE kind = 'awaiting' OR since >= ?
-       ORDER BY since DESC LIMIT 100`
-    )
-    .all(...params, cutoff);
-  res.json({ hours, count: items.length, items });
+       ) WHERE kind = 'awaiting' OR since >= ?`;
+  // count is the true total; items stop at 100.
+  const { count } = db.prepare(`SELECT COUNT(*) AS count FROM (${queue})`).get(...params, cutoff);
+  const items = db.prepare(`${queue} ORDER BY since DESC LIMIT 100`).all(...params, cutoff);
+  res.json({ hours, count, items });
 });
 
 router.get("/:id", (req, res) => {

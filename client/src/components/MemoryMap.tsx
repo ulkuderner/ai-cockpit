@@ -39,6 +39,8 @@ export function MemoryMap() {
   const { t, i18n } = useTranslation("cockpit");
   const [data, setData] = useState<Report | null>(null);
   const [sel, setSel] = useState<MemFile | null>(null);
+  // Roving tabindex: the dot group is one tab stop, arrow keys move between dots.
+  const [active, setActive] = useState(0);
   useEffect(() => {
     request<Report>("/memory-map?days=30")
       .then(setData)
@@ -98,7 +100,7 @@ export function MemoryMap() {
         role="group"
         aria-label={t("memoryMap.title")}
       >
-        {leaves.map((n) => {
+        {leaves.map((n, i) => {
           const f = n.data.file!;
           const on = sel?.path === f.path;
           return (
@@ -112,16 +114,36 @@ export function MemoryMap() {
               stroke={on ? "#fff" : "none"}
               strokeWidth={2}
               role="button"
-              tabIndex={0}
+              tabIndex={i === Math.min(active, leaves.length - 1) ? 0 : -1}
               aria-label={label(f)}
               aria-pressed={on}
-              className="cursor-pointer focus:outline-none"
-              onClick={() => setSel(f)}
+              className="cursor-pointer focus:outline-none focus-visible:stroke-amber-300 focus-visible:[stroke-width:3]"
+              onFocus={() => setActive(i)}
+              onClick={() => {
+                setActive(i);
+                setSel(f);
+              }}
               onKeyDown={(e) => {
                 if (e.key === "Enter" || e.key === " ") {
                   e.preventDefault();
                   setSel(f);
+                  return;
                 }
+                const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
+                const next =
+                  e.key === "Home"
+                    ? 0
+                    : e.key === "End"
+                      ? leaves.length - 1
+                      : step
+                        ? (i + step + leaves.length) % leaves.length
+                        : null;
+                if (next == null) return;
+                e.preventDefault();
+                setActive(next);
+                e.currentTarget.parentElement
+                  ?.querySelectorAll<SVGCircleElement>("circle")
+                  [next]?.focus();
               }}
             >
               <title>{`${f.path}\n${t("memoryMap.size", { bytes: num(f.bytes), tokens: num(f.tokens) })}`}</title>

@@ -81,6 +81,7 @@ Event filtering covers event types, tools, agents, sessions, text, time range, p
 ### Pricing and cost
 
 - `dashboard_get_pricing_rules`, `dashboard_upsert_pricing_rule`, `dashboard_delete_pricing_rule`
+- `dashboard_get_headroom_status`, `dashboard_get_headroom_savings`, `dashboard_get_headroom_activity`, `dashboard_get_headroom_addons` (read-only; starting the proxy, global routing, learn apply and addon installs stay behind the dashboard's confirmation)
 - `dashboard_get_cursor_pricing_rules`, `dashboard_upsert_cursor_pricing_rule`, `dashboard_delete_cursor_pricing_rule`
 - `dashboard_get_gpt_pricing_rules`, `dashboard_upsert_gpt_pricing_rule`, `dashboard_delete_gpt_pricing_rule`
 - `dashboard_get_total_cost`, `dashboard_get_session_cost`

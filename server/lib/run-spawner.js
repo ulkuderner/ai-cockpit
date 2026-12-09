@@ -296,7 +296,9 @@ function scheduleReap(id) {
  * @returns handle
  */
 function spawnRun(args) {
-  const { prompt, mode, cwd, model, permissionMode, resumeSessionId, effort } = args || {};
+  const { prompt, mode, cwd, permissionMode, resumeSessionId, effort, local } = args || {};
+  // D2b: a local run passes the bare Ollama model name to the CLI.
+  const model = local ? local.name : args?.model;
   if (typeof prompt !== "string") {
     throw makeErr("EBADPROMPT", "prompt is required");
   }
@@ -333,7 +335,9 @@ function spawnRun(args) {
 
   const id = randomUUID();
   const argv = buildArgv({ prompt, mode, model, permissionMode, resumeSessionId, effort });
-  const env = cleanSpawnEnv();
+  const env = local
+    ? require("./local-claude").localEnv(cleanSpawnEnv(), local.baseUrl)
+    : cleanSpawnEnv();
   const ask = writeAskConfig(id);
   if (ask) {
     argv.push("--mcp-config", ask.file, "--permission-prompt-tool", "mcp__cockpit__ask");
@@ -355,6 +359,7 @@ function spawnRun(args) {
     mode,
     cwd: cwd || process.cwd(),
     model: model || null,
+    local: !!local,
     permissionMode: permissionMode || "acceptEdits",
     effort: effort || null,
     prompt,
@@ -478,6 +483,7 @@ function publicHandle(handle, opts = {}) {
     mode: handle.mode,
     cwd: handle.cwd,
     model: handle.model,
+    local: !!handle.local,
     permissionMode: handle.permissionMode,
     effort: handle.effort || null,
     prompt: handle.prompt,

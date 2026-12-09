@@ -27,6 +27,7 @@ const codexRuns = require("../lib/codex-run-spawner");
 const cursorRuns = require("../lib/cursor-run-spawner");
 const { startCodexAppServer } = require("../lib/codex-app-server");
 const runQuestions = require("../lib/run-questions");
+const localClaude = require("../lib/local-claude");
 
 const router = Router();
 
@@ -367,11 +368,13 @@ router.get("/models", async (req, res) => {
   // Do not infer availability from old transcript model strings: those can be
   // stale, unavailable to this account, or difficult to understand. Mirror
   // the CLI's stable chooser and leave uncommon/legacy IDs to Custom model.
+  // D2b: local Ollama models follow the curated aliases; an unreachable Ollama adds none.
+  const local = await localClaude.localModelItems().catch(() => []);
   return res.json({
     provider,
     dynamic: false,
     source: "claude-cli-curated-aliases",
-    items: CLAUDE_FALLBACK_MODELS,
+    items: [...CLAUDE_FALLBACK_MODELS, ...local],
   });
 });
 
@@ -394,7 +397,7 @@ router.post("/preview", (req, res) => {
   }
 });
 
-router.post("/", (req, res) => {
+router.post("/", async (req, res) => {
   const body = req.body || {};
   const provider = providerOf(body.provider);
   const prompt = typeof body.prompt === "string" ? body.prompt : "";
@@ -436,8 +439,15 @@ router.post("/", (req, res) => {
   } catch (err) {
     return res.status(400).json({ error: { code: err.code, message: err.message } });
   }
+  let local = null;
   try {
-    require("../lib/repo-label").enforceLabel(cwd, provider);
+    if (provider === "claude") local = await localClaude.resolveLocalModel(model);
+  } catch (err) {
+    return res.status(err.status || 400).json({ error: { code: err.code, message: err.message } });
+  }
+  try {
+    // A local-model run never leaves this machine, so a local-only label allows it.
+    if (!local) require("../lib/repo-label").enforceLabel(cwd, provider);
     if (totalLiveCount() >= claudeRuns.getMaxConcurrent()) {
       const err = new Error(`concurrency limit ${claudeRuns.getMaxConcurrent()} reached`);
       err.code = "ECONCURRENCY";
@@ -456,6 +466,7 @@ router.post("/", (req, res) => {
       effort,
       sandbox,
       trust: body.trust === true,
+      local,
     });
     return res.status(201).json(spawnerFor(provider).getRun(handle.id));
   } catch (err) {

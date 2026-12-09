@@ -57,19 +57,23 @@ async function discoverLmStudio(baseUrl = "http://127.0.0.1:1234", timeoutMs = 2
   }
 }
 
-async function discoverAll() {
-  let locals = [];
+/** Base URL of a local account whose provider matches re (from the model registry), else undefined. */
+function localUrl(re) {
   try {
-    locals = require("./model-registry")
+    return require("./model-registry")
       .listAccounts()
-      .filter((a) => a.type === "local" && a.base_url);
-  } catch {}
-  const url = (re) => locals.find((a) => re.test(a.provider))?.base_url;
+      .find((a) => a.type === "local" && a.base_url && re.test(a.provider))?.base_url;
+  } catch {
+    return undefined;
+  }
+}
+
+async function discoverAll() {
   const [ollama, lmstudio] = await Promise.all([
-    discoverOllama(url(/ollama/i)),
-    discoverLmStudio(url(/lm.?studio/i)),
+    discoverOllama(localUrl(/ollama/i)),
+    discoverLmStudio(localUrl(/lm.?studio/i)),
   ]);
   return { ollama, lmstudio };
 }
 
-module.exports = { discoverOllama, discoverLmStudio, discoverAll };
+module.exports = { discoverOllama, discoverLmStudio, discoverAll, localUrl };

@@ -80,3 +80,13 @@ Taslaklar tarayıcıda açılarak değil, içerikleri okunarak onaylandı.
 - `reviewer.js`: diff taraması hunk içindeki `+++` satırlarını da okur; inceleyici çıktısı tek bir JSON nesnesi olmak zorundadır.
 - `reviewer.js`: inceleyici süreci yalnız izinli ortam değişkenlerini alır; çıktıda gizli anahtara benzeyen metin gizlenir ve sonuç Engel olur.
 - `mcp/permission.js`: iptal edilen soru 401/404 dönünce beklemeyi bırakır (askıda kalan süreç).
+
+## D2b (2026-12-09, kullanıcı: "d2b planına başla")
+
+D2-3 kapandı, ccr'siz: Ollama 0.40+ Anthropic Messages API'sini kendisi sunuyor (`/v1/messages` doğrulandı). Claude Code `ANTHROPIC_BASE_URL=<ollama>` ve `ANTHROPIC_AUTH_TOKEN=ollama` ile yerel modelde çalışıyor; ccr profili (`ccr default-claude-code cli`) sağlayıcı ayarı gerektirdiği için kullanılmadı.
+
+- Model kimliği `ollama:<ad>` olan Claude çalıştırması yereldir (`server/lib/local-claude.js`). Sunucu adı Ollama'nın yerel listesinde arar; bulut etiketi ya da çekilmemiş model 400 `ELOCALMODEL`.
+- Yerel çalıştırma `~/.ai-cockpit/local-claude` yapılandırma dizinini kullanır: kullanıcının eklentileri, MCP sunucuları ve kancaları (bulut çağırabilirler) girmez, istem yerel modele sığar. `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1`.
+- "Yalnız yerel" etiketli repoda yerel model çalıştırması serbest; bulut ajanları kapalı kalır.
+- Run sayfasının Claude model listesine yerel Ollama modelleri eklenir.
+- Sınır: yerel oturumlar ayrı yapılandırma dizininde durur, `~/.claude/projects` altındaki oturum keşfi onları görmez; çalıştırma kendi akışıyla izlenir. LM Studio Anthropic API'si doğrulanmadı, yalnız Ollama.

@@ -206,11 +206,20 @@ describe("/api/run", () => {
     assert.equal(body.source, "claude-cli-curated-aliases");
     assert.ok(Array.isArray(body.items));
     assert.deepEqual(
-      body.items.map((item) => item.id),
+      body.items.filter((item) => !item.local).map((item) => item.id),
       ["", "opus", "fable", "sonnet", "haiku"]
     );
     assert.equal(body.items.find((item) => item.id === "opus")?.label, "Opus 5 (1M context)");
     assert.equal(body.items.find((item) => item.id === "")?.isDefault, true);
+  });
+
+  it("POST / refuses an ollama: model that is not a local Ollama model", async () => {
+    const { status, body } = await fetchJson("/api/run", {
+      method: "POST",
+      body: { prompt: "hi", model: "ollama:no-such-model:0b" },
+    });
+    assert.equal(status, 400);
+    assert.equal(body.error.code, "ELOCALMODEL");
   });
 
   // ── Resume validation ─────────────────────────────────────────────

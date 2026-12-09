@@ -216,12 +216,19 @@ function restore(before) {
   return changed;
 }
 
-function runCodex({ model, prompt, cwd, repo, logPath, timeoutMs }) {
-  const dirs = repo ? gitWriteDirs(cwd, repo) : [];
-  const args = ["exec", "--json", "-C", cwd, "-s", "workspace-write"];
+/** argv for a flow's `codex exec` step; the Headroom override comes first, as a root option. */
+function codexArgs({ cwd, dirs, model, prompt }) {
+  const args = [...require("../headroom/route-env").routing("codex").args];
+  args.push("exec", "--json", "-C", cwd, "-s", "workspace-write");
   for (const d of dirs) args.push("--add-dir", d);
   if (model) args.push("-m", model);
   args.push("--", prompt);
+  return args;
+}
+
+function runCodex({ model, prompt, cwd, repo, logPath, timeoutMs }) {
+  const dirs = repo ? gitWriteDirs(cwd, repo) : [];
+  const args = codexArgs({ cwd, dirs, model, prompt });
   const before = snapshot(guardFiles(cwd, dirs, repo));
   const { promise, kill } = spawnLogged("codex", args, { cwd }, logPath, timeoutMs);
   return {
@@ -287,6 +294,7 @@ function sessionCostUsd(db, sessionId) {
 }
 
 module.exports = {
+  codexArgs,
   runAgent,
   runScript,
   sessionCostUsd,

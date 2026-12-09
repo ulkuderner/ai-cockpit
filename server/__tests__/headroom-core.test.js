@@ -82,22 +82,17 @@ test("routeEnv routes to the Headroom.app proxy", async () => {
   );
 });
 
-test("classifyOwner recognises the cockpit agent and the Headroom.app binary only", () => {
-  assert.equal(status.classifyOwner([42], 42, ""), "cockpit");
-  assert.equal(
-    status.classifyOwner(
-      [7],
-      null,
-      "/Applications/AI/Headroom.app/Contents/MacOS/headroom-desktop"
-    ),
-    "headroom-app"
-  );
-  assert.equal(
-    status.classifyOwner([7], null, "/tmp/Headroom.app/Contents/MacOS/headroom-desktop"),
-    "other"
-  );
-  assert.equal(status.classifyOwner([7], null, "/usr/bin/python3"), "other");
-  assert.equal(status.classifyOwner([], null, ""), "free");
+test("classifyOwner trusts the cockpit agent pid or a signature-verified Headroom.app only", () => {
+  assert.equal(status.classifyOwner([42], 42, false), "cockpit");
+  assert.equal(status.classifyOwner([7], null, true), "headroom-app");
+  assert.equal(status.classifyOwner([7], null, false), "other");
+  assert.equal(status.classifyOwner([42, 7], 42, false), "other"); // a second, unknown listener
+  assert.equal(status.classifyOwner([], null, false), "free");
+});
+
+test("APP_REQUIREMENT pins Headroom's bundle id and team id", () => {
+  assert.match(status.APP_REQUIREMENT, /identifier "com\.extraheadroom\.headroom"/);
+  assert.match(status.APP_REQUIREMENT, /leaf\[subject\.OU\] = "ZA6LNF9PF9"/);
 });
 
 const rejecting = async () => {

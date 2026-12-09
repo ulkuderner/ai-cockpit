@@ -176,7 +176,8 @@ function spawnRun(args = {}) {
     throw makeError("ECONCURRENCY", "concurrency limit reached");
 
   const id = randomUUID();
-  const server = startCodexAppServer({ cwd });
+  const route = require("./headroom/route-env").routing("codex");
+  const server = startCodexAppServer({ cwd, args: route.args });
   const handle = {
     id,
     provider: "codex",
@@ -188,7 +189,8 @@ function spawnRun(args = {}) {
     sandbox,
     effort,
     prompt,
-    argv: ["codex", "app-server", "--stdio"],
+    argv: ["codex", ...route.args, "app-server", "--stdio"],
+    headroom: route.routed ? "routed" : "direct",
     resumeSessionId,
     sessionId: resumeSessionId,
     threadId: null,

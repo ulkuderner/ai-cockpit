@@ -182,6 +182,17 @@ function userEnvelope(text, id) {
  * doesn't accidentally pick up our hook-handler context (and to keep the
  * child's auth entirely from the user's existing OAuth in $HOME).
  */
+/** Child env for a Claude run: local-model runs keep their own base url; others go through Headroom when it is up. */
+function spawnEnv(local) {
+  if (local)
+    return {
+      env: require("./local-claude").localEnv(cleanSpawnEnv(), local.baseUrl),
+      headroom: "local",
+    };
+  const r = require("./headroom/route-env").routing("claude");
+  return { env: { ...cleanSpawnEnv(), ...r.env }, headroom: r.routed ? "routed" : "direct" };
+}
+
 function cleanSpawnEnv() {
   const env = { ...process.env };
   delete env.CLAUDECODE;
@@ -335,9 +346,7 @@ function spawnRun(args) {
 
   const id = randomUUID();
   const argv = buildArgv({ prompt, mode, model, permissionMode, resumeSessionId, effort });
-  const env = local
-    ? require("./local-claude").localEnv(cleanSpawnEnv(), local.baseUrl)
-    : cleanSpawnEnv();
+  const { env, headroom } = spawnEnv(local);
   const ask = writeAskConfig(id);
   if (ask) {
     argv.push("--mcp-config", ask.file, "--permission-prompt-tool", "mcp__cockpit__ask");
@@ -356,6 +365,7 @@ function spawnRun(args) {
     id,
     provider: "claude",
     pid: child.pid || null,
+    headroom,
     mode,
     cwd: cwd || process.cwd(),
     model: model || null,
@@ -564,6 +574,7 @@ function __reset() {
 
 module.exports = {
   spawnRun,
+  spawnEnv,
   writeAskConfig,
   sendInput,
   killRun,

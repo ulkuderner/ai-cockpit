@@ -22,9 +22,9 @@ function makeError(code, message) {
  * essential rather than assuming a response ordering.
  */
 class CodexAppServer extends EventEmitter {
-  constructor({ cwd, env } = {}) {
+  constructor({ cwd, env, args = [] } = {}) {
     super();
-    this.child = spawn("codex", ["app-server", "--stdio"], {
+    this.child = spawn("codex", [...args, "app-server", "--stdio"], {
       cwd: cwd || process.cwd(),
       env: { ...process.env, ...env },
       stdio: ["pipe", "pipe", "pipe"],

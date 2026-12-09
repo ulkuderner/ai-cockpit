@@ -590,6 +590,9 @@ function startBackgroundServices() {
   } catch (err) {
     console.warn("Telemetry sampler failed to start:", err.message);
   }
+  require("./lib/headroom/route-env")
+    .warm()
+    .catch(() => {});
   require("./lib/headroom/agent")
     .autoStart()
     .catch((err) => console.warn("Headroom proxy failed to auto-start:", err.message));

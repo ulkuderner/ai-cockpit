@@ -37,25 +37,39 @@ async function agentPid() {
   return m ? Number(m[1]) : null;
 }
 
-const APP_EXE =
-  /^(\/Users\/[^/]+)?\/Applications\/(?:[^/]+\/)*Headroom\.app\/Contents\/MacOS\/headroom-desktop$/;
+// Headroom.app's Developer ID signature (bundle id + team id), checked on the running process, not on a path.
+const APP_REQUIREMENT =
+  'anchor apple generic and identifier "com.extraheadroom.headroom" and certificate leaf[subject.OU] = "ZA6LNF9PF9"';
 
-/** Pure: who listens. Only the cockpit's agent pid or the Headroom.app binary are trusted owners. */
-function classifyOwner(pids, mine, exe) {
+/** Pure: who listens. Trusted only if every listener is the cockpit's agent, or every one is a verified Headroom.app. */
+function classifyOwner(pids, mine, appSigned) {
   if (!pids.length) return "free";
-  if (mine && pids.includes(mine)) return "cockpit";
-  if (APP_EXE.test(String(exe || "").trim())) return "headroom-app";
+  if (mine && pids.every((p) => p === mine)) return "cockpit";
+  if (appSigned) return "headroom-app";
   return "other";
+}
+
+async function signedAsHeadroomApp(pid) {
+  const out = await new Promise((resolve) =>
+    execFile(
+      "codesign",
+      ["--verify", `-R=${APP_REQUIREMENT}`, String(pid)],
+      { timeout: 5000 },
+      (err) => resolve(!err)
+    )
+  );
+  return out;
 }
 
 /** "free" | "cockpit" | "headroom-app" | "other" for a loopback TCP port. */
 async function probePort(port) {
   const out = await run("lsof", ["-nP", `-iTCP:${port}`, "-sTCP:LISTEN", "-t"]);
-  const pids = (out || "").split("\n").filter(Boolean).map(Number);
+  const pids = [...new Set((out || "").split("\n").filter(Boolean).map(Number))];
   if (!pids.length) return "free";
   const mine = port === PORT ? await agentPid() : null;
-  const exe = await run("ps", ["-o", "comm=", "-p", String(pids[0])]);
-  return classifyOwner(pids, mine, exe);
+  if (mine && pids.every((p) => p === mine)) return "cockpit";
+  const signed = (await Promise.all(pids.map(signedAsHeadroomApp))).every(Boolean);
+  return classifyOwner(pids, mine, signed);
 }
 
 let versionCache = null;
@@ -98,4 +112,15 @@ async function get({
   };
 }
 
-module.exports = { PORT, LABEL, STATS_URL, get, health, probePort, classifyOwner, agentPid, run };
+module.exports = {
+  PORT,
+  LABEL,
+  STATS_URL,
+  get,
+  health,
+  probePort,
+  classifyOwner,
+  APP_REQUIREMENT,
+  agentPid,
+  run,
+};

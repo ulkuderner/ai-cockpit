@@ -177,6 +177,7 @@ function ruleHeadroomLearn(results) {
           project: r.project,
           count: r.recommendations.length,
           first: String(r.recommendations[0]),
+          items: r.recommendations.map(String),
         },
         r.at ?? ""
       )

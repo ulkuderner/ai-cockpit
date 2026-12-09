@@ -148,7 +148,12 @@ describe("headroom-learn card", () => {
   const s = mk({
     rule: "headroom-learn",
     titleKey: "suggestions.headroomLearn",
-    params: { project: "/p/app", count: 2, first: "Read PDFs once." },
+    params: {
+      project: "/p/app",
+      count: 2,
+      first: "Read PDFs once.",
+      items: ["Read PDFs once.", "Use npm run test:server."],
+    },
   });
   beforeEach(async () => {
     api.applyLearn = vi.fn(() => Promise.resolve({ applied: true }));
@@ -160,6 +165,7 @@ describe("headroom-learn card", () => {
     expect(screen.getByText(/2 öğrenim/)).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: /CLAUDE.local.md dosyasına yaz/ }));
     expect(api.applyLearn).not.toHaveBeenCalled();
+    expect(screen.getByText("Use npm run test:server.")).toBeTruthy();
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: /Onayla ve yaz/ }));
     });

@@ -57,6 +57,7 @@ router.post(
       ? globalRouting.enable({
           confirm: req.body?.confirm === true,
           ...(deps.routingHealth ? { health: deps.routingHealth } : {}),
+          ...(deps.routingOwner ? { owner: deps.routingOwner } : {}),
         })
       : globalRouting.disable()
   )

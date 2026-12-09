@@ -64,14 +64,30 @@ test("a missing model is a skip, not a card", async () => {
   assert.deepEqual(r, { project: "/p/app", skipped: "model-yok" });
 });
 
-test("apply needs confirm and then passes --apply", async () => {
-  await assert.rejects(
-    learn.apply({ project: "/p/app", execImpl: fakeExec("") }),
-    (e) => e.status === 428
+test("apply writes exactly the stored, shown recommendations; no model re-run", async () => {
+  const proj = fs.mkdtempSync(path.join(root, "proj-"));
+  fs.writeFileSync(path.join(proj, "CLAUDE.local.md"), "# Mine\nkeep me\n");
+  learn.remember({
+    project: proj,
+    recommendations: ["Use npm run test:server.", "Read PDFs once."],
+  });
+  const exec = fakeExec("");
+  await assert.rejects(learn.apply({ project: proj, execImpl: exec }), (e) => e.status === 428);
+  await learn.apply({ project: proj, confirm: true, execImpl: exec });
+  assert.equal(exec.calls.length, 0);
+  const text = fs.readFileSync(path.join(proj, "CLAUDE.local.md"), "utf8");
+  assert.ok(text.startsWith("# Mine\nkeep me\n"));
+  assert.match(text, /- Use npm run test:server\.\n- Read PDFs once\./);
+  learn.remember({ project: proj, recommendations: ["Only this."] });
+  await learn.apply({ project: proj, confirm: true });
+  const again = fs.readFileSync(path.join(proj, "CLAUDE.local.md"), "utf8");
+  assert.equal((again.match(/ai-cockpit:headroom-learn >>>/g) || []).length, 1);
+  assert.doesNotMatch(again, /Read PDFs once/);
+  assert.equal(
+    learn.results().some((r) => r.project === proj),
+    false
   );
-  const exec = fakeExec("[WROTE] /p/app/CLAUDE.local.md");
-  await learn.apply({ project: "/p/app", confirm: true, execImpl: exec });
-  assert.ok(exec.calls[0].includes("--apply"));
+  await assert.rejects(learn.apply({ project: proj, confirm: true }), (e) => e.status === 404);
 });
 
 test("afterFlow runs once per flow run and stores the result", async () => {
@@ -102,7 +118,7 @@ test("ruleHeadroomLearn makes one card per project with recommendations", () => 
   assert.equal(cards.length, 1);
   assert.equal(cards[0].rule, "headroom-learn");
   assert.equal(cards[0].titleKey, "suggestions.headroomLearn");
-  assert.deepEqual(cards[0].params, { project: "/p/app", count: 2, first: "a" });
+  assert.deepEqual(cards[0].params, { project: "/p/app", count: 2, first: "a", items: ["a", "b"] });
   assert.equal(cards[0].signature, "2026-12-09T10:00:00Z");
 });
 

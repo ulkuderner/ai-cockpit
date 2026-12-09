@@ -619,7 +619,7 @@ export interface Suggestion {
   subject: string;
   audience: Array<"owner" | "leader">;
   titleKey: string;
-  params: Record<string, string | number | null>;
+  params: Record<string, string | number | null | string[]>;
   signature: string;
 }
 

@@ -93,11 +93,20 @@ function plan() {
   };
 }
 
-async function enable({ confirm, health = require("./status").health } = {}) {
+// Only the cockpit's own proxy or the code-signed Headroom.app may receive every session's API traffic.
+const TRUSTED = new Set(["cockpit", "headroom-app"]);
+const portOwner = () => {
+  const status = require("./status");
+  return status.probePort(status.PORT);
+};
+
+async function enable({ confirm, health = require("./status").health, owner = portOwner } = {}) {
   const p = plan();
   if (p.conflict) throw err(409, "başka bir adres ayarlı", { reason: "conflict", ...p.conflict });
   if (confirm !== true) throw err(428, "onay gerekli", { needsConfirm: true, writes: p.writes });
   if (!(await health())) throw err(412, "vekil yanıt vermiyor", { reason: "proxy-down" });
+  if (!TRUSTED.has(await owner()))
+    throw err(412, "6767 güvenilir değil", { reason: "untrusted-owner" });
   const side = readSide();
   for (const t of targets()) {
     if (t.kind !== "absent") continue;
@@ -141,14 +150,16 @@ async function disable() {
 const lastEvent = () => readSide().lastEvent ?? null;
 
 /** One watchdog step: after FAILS_TO_REVERT failed checks in a row, undo our routing so clients go direct. */
-function watchdogTick({ health = require("./status").health } = {}) {
+function watchdogTick({ health = require("./status").health, owner = portOwner } = {}) {
   let fails = 0;
   return async () => {
     const side = readSide();
     if (!side.claude && !side.codex) return (fails = 0);
-    if (await health()) return (fails = 0);
+    const trusted = TRUSTED.has(await owner());
+    if (trusted && (await health())) return (fails = 0);
     fails += 1;
-    if (fails < FAILS_TO_REVERT) return fails;
+    // An untrusted listener reverts at once: it must not keep receiving traffic for three more minutes.
+    if (trusted && fails < FAILS_TO_REVERT) return fails;
     await disable();
     writeSide({
       ...readSide(),

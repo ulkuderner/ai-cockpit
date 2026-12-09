@@ -124,16 +124,19 @@ export function HeadroomCard() {
           {t("headroom.routing.disable")}
         </button>
       )}
-      {status.globalRouting === "off" && status.healthy && !askingRouting && (
-        <button
-          type="button"
-          disabled={busy}
-          onClick={() => setAskingRouting(true)}
-          className="rounded-lg border border-border px-3 py-1.5 text-xs text-gray-200 hover:bg-white/5 disabled:opacity-40"
-        >
-          {t("headroom.routing.enable")}
-        </button>
-      )}
+      {status.globalRouting === "off" &&
+        status.healthy &&
+        (status.port6767 === "cockpit" || status.port6767 === "headroom-app") &&
+        !askingRouting && (
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => setAskingRouting(true)}
+            className="rounded-lg border border-border px-3 py-1.5 text-xs text-gray-200 hover:bg-white/5 disabled:opacity-40"
+          >
+            {t("headroom.routing.enable")}
+          </button>
+        )}
       {status.globalRouting === "off" && askingRouting && (
         <div className="space-y-2 rounded-lg bg-surface-2 p-3">
           <p className="text-xs text-gray-400">{t("headroom.routing.willWrite")}</p>

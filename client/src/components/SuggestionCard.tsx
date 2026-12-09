@@ -57,6 +57,11 @@ export function SuggestionCard({
               <span className="text-xs text-gray-400">
                 {t("suggestions.learnConfirm", { file: `${s.params.project}/CLAUDE.local.md` })}
               </span>
+              <ul className="w-full list-disc pl-5 text-xs text-gray-300">
+                {(Array.isArray(s.params.items) ? s.params.items : []).map((it, i) => (
+                  <li key={i}>{String(it)}</li>
+                ))}
+              </ul>
               <button type="button" className="btn-primary text-xs" onClick={applyLearn}>
                 {t("suggestions.learnConfirmButton")}
               </button>

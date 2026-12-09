@@ -20,6 +20,7 @@ const settings = path.join(root, "claude", "settings.json");
 const toml = path.join(root, "codex", "config.toml");
 const TOML = 'model = "gpt-5.5"\n\n[profiles.fast]\nmodel = "gpt-5.5-mini"\n';
 const healthy = async () => true;
+const cockpit = async () => "cockpit";
 
 beforeEach(() => {
   fs.rmSync(root, { recursive: true, force: true });
@@ -30,7 +31,7 @@ beforeEach(() => {
 });
 
 test("enable needs confirm and lists the files it will change", async () => {
-  await assert.rejects(gr.enable({ health: healthy }), (e) => {
+  await assert.rejects(gr.enable({ health: healthy, owner: cockpit }), (e) => {
     assert.equal(e.status, 428);
     assert.deepEqual(
       e.body.writes.map((w) => w.file),
@@ -42,7 +43,7 @@ test("enable needs confirm and lists the files it will change", async () => {
 });
 
 test("enable adds the env key and a fenced top-level codex block, with backups", async () => {
-  await gr.enable({ confirm: true, health: healthy });
+  await gr.enable({ confirm: true, health: healthy, owner: cockpit });
   const s = JSON.parse(fs.readFileSync(settings, "utf8"));
   assert.equal(s.env.ANTHROPIC_BASE_URL, "http://127.0.0.1:6767");
   assert.equal(s.env.FOO, "1");
@@ -60,7 +61,7 @@ test("enable adds the env key and a fenced top-level codex block, with backups",
 });
 
 test("disable removes only what enable added; config.toml is byte-identical", async () => {
-  await gr.enable({ confirm: true, health: healthy });
+  await gr.enable({ confirm: true, health: healthy, owner: cockpit });
   await gr.disable();
   const s = JSON.parse(fs.readFileSync(settings, "utf8"));
   assert.deepEqual(s, { model: "opus", env: { FOO: "1" } });
@@ -79,7 +80,7 @@ test("a value already pointing at 6767 is left alone and reads as on", async () 
   );
   assert.equal(gr.state(), "on");
   const before = [fs.readFileSync(settings, "utf8"), fs.readFileSync(toml, "utf8")];
-  await gr.enable({ confirm: true, health: healthy });
+  await gr.enable({ confirm: true, health: healthy, owner: cockpit });
   await gr.disable();
   assert.deepEqual([fs.readFileSync(settings, "utf8"), fs.readFileSync(toml, "utf8")], before);
 });
@@ -88,23 +89,26 @@ test("a foreign base URL is a 409 conflict and nothing changes", async () => {
   fs.writeFileSync(settings, JSON.stringify({ env: { ANTHROPIC_BASE_URL: "https://gw.example" } }));
   const before = fs.readFileSync(settings, "utf8");
   assert.equal(gr.state(), "foreign");
-  await assert.rejects(gr.enable({ confirm: true, health: healthy }), (e) => e.status === 409);
+  await assert.rejects(
+    gr.enable({ confirm: true, health: healthy, owner: cockpit }),
+    (e) => e.status === 409
+  );
   assert.equal(fs.readFileSync(settings, "utf8"), before);
   assert.equal(fs.readFileSync(toml, "utf8"), TOML);
 });
 
 test("enable refuses a dead proxy", async () => {
   await assert.rejects(
-    gr.enable({ confirm: true, health: async () => false }),
+    gr.enable({ confirm: true, health: async () => false, owner: cockpit }),
     (e) => e.status === 412
   );
   assert.equal(gr.state(), "off");
 });
 
 test("three failed health checks in a row revert and record the event", async () => {
-  await gr.enable({ confirm: true, health: healthy });
+  await gr.enable({ confirm: true, health: healthy, owner: cockpit });
   let ok = false;
-  const check = gr.watchdogTick({ health: async () => ok });
+  const check = gr.watchdogTick({ health: async () => ok, owner: cockpit });
   await check();
   await check();
   assert.equal(gr.state(), "on");
@@ -116,7 +120,7 @@ test("three failed health checks in a row revert and record the event", async ()
 test("POST /routing turns routing on with confirm and off again", async () => {
   const express = require("express");
   const router = require("../routes/headroom");
-  router._set({ routingHealth: healthy });
+  router._set({ routingHealth: healthy, routingOwner: cockpit });
   const app = express();
   app.use(express.json());
   app.use("/api/headroom", router);
@@ -139,5 +143,17 @@ test("POST /routing turns routing on with confirm and off again", async () => {
   assert.equal(on.status, 200);
   assert.equal(stateOn, "on");
   assert.equal(off.status, 200);
+  assert.equal(gr.state(), "off");
+});
+
+test("an untrusted listener on 6767 blocks enable and makes the watchdog revert", async () => {
+  await assert.rejects(
+    gr.enable({ confirm: true, health: healthy, owner: async () => "other" }),
+    (e) => e.status === 412 && e.body.reason === "untrusted-owner"
+  );
+  assert.equal(gr.state(), "off");
+  await gr.enable({ confirm: true, health: healthy, owner: cockpit });
+  const check = gr.watchdogTick({ health: healthy, owner: async () => "other" });
+  await check();
   assert.equal(gr.state(), "off");
 });

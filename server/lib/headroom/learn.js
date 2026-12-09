@@ -86,23 +86,52 @@ async function dryRun({ project, model = config.read().learnModel, execImpl = ex
   return { project, recommendations: parse(r.stdout) };
 }
 
-async function apply({ project, confirm, model = config.read().learnModel, execImpl = exec }) {
+const FENCE_START = "<!-- >>> ai-cockpit:headroom-learn >>> -->";
+const FENCE_END = "<!-- <<< ai-cockpit:headroom-learn <<< -->";
+
+/**
+ * Writes exactly the recommendations the user saw (the stored dry run) into a fenced section of the project's
+ * CLAUDE.local.md; never re-runs the model, so the approved text is the written text.
+ */
+async function apply({ project, confirm }) {
+  const file = path.join(project, "CLAUDE.local.md");
   if (confirm !== true) {
     const e = new Error("onay gerekli");
     e.status = 428;
-    e.body = { needsConfirm: true, writes: [path.join(project, "CLAUDE.local.md")] };
-    throw e;
-  }
-  const r = await execImpl(args(project, model, true));
-  if (r.code !== 0) {
-    const e = new Error("learn --apply başarısız");
-    e.status = 502;
+    e.body = { needsConfirm: true, writes: [file] };
     throw e;
   }
   const d = load();
+  const recs = d.results[project]?.recommendations;
+  if (!Array.isArray(recs) || recs.length === 0) {
+    const e = new Error("uygulanacak öneri yok");
+    e.status = 404;
+    throw e;
+  }
+  const block = [
+    FENCE_START,
+    "## Headroom öğrenimleri",
+    ...recs.map((r) => `- ${r}`),
+    FENCE_END,
+  ].join("\n");
+  const old = fs.existsSync(file) ? fs.readFileSync(file, "utf8") : "";
+  const i = old.indexOf(FENCE_START);
+  const j = old.indexOf(FENCE_END, i);
+  const next =
+    i >= 0 && j > i
+      ? old.slice(0, i) + block + old.slice(j + FENCE_END.length)
+      : `${old}${old && !old.endsWith("\n") ? "\n" : ""}${old ? "\n" : ""}${block}\n`;
+  if (old)
+    fs.copyFileSync(
+      file,
+      `${file}.ai-cockpit-${new Date().toISOString().replace(/[:.]/g, "-")}.bak`
+    );
+  const tmp = `${file}.ai-cockpit-tmp`;
+  fs.writeFileSync(tmp, next);
+  fs.renameSync(tmp, file);
   delete d.results[project];
   save(d);
-  return { applied: true };
+  return { applied: true, file };
 }
 
 /** Store a dry run's recommendations for the suggestions rule. */

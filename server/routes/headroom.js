@@ -66,6 +66,17 @@ router.get(
 );
 router.patch("/config", __sameOriginGuard, wrap(badRequest((req) => config.write(req.body))));
 
+// The audit reads transcripts: pass counts and byte totals through, drop any string (paths, snippets).
+function numbersOnly(obj, depth = 0) {
+  const out = {};
+  for (const [k, v] of Object.entries(obj || {})) {
+    if (typeof v === "number" && Number.isFinite(v)) out[k] = v;
+    else if (depth === 0 && v && typeof v === "object" && !Array.isArray(v))
+      out[k] = numbersOnly(v, 1);
+  }
+  return out;
+}
+
 const RANGES = { "7d": 7, "30d": 30, "90d": 90 };
 router.get(
   "/savings",
@@ -88,11 +99,12 @@ router.get(
   "/audit-reads",
   wrap(async () => {
     const r = await dep("cli", cli)(["audit-reads", "--format", "json"]);
-    if (!r.available || r.error) return r;
+    if (!r.available) return r;
+    if (r.error) return { available: true, error: "failed" };
     try {
-      return { available: true, report: JSON.parse(r.stdout) };
+      return { available: true, report: numbersOnly(JSON.parse(r.stdout)) };
     } catch {
-      return { available: true, error: "beklenmeyen çıktı" };
+      return { available: true, error: "failed" };
     }
   })
 );
@@ -100,7 +112,10 @@ router.get(
   "/output-savings",
   wrap(async () => {
     const r = await dep("cli", cli)(["output-savings"]);
-    return r.available && !r.error ? { available: true, text: r.stdout.trim() } : r;
+    if (!r.available) return r;
+    return r.error
+      ? { available: true, error: "failed" }
+      : { available: true, text: r.stdout.trim() };
   })
 );
 

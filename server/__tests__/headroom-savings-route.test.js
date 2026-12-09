@@ -135,3 +135,24 @@ test("GET /audit-reads runs the engine CLI with --format json", async () => {
   assert.deepEqual(seen[0], ["audit-reads", "--format", "json"]);
   assert.deepEqual(b, { available: true, report: { total_bytes: 5 } });
 });
+
+test("GET /audit-reads passes numbers only, never paths or raw errors", async () => {
+  router._set({
+    cli: async () => ({
+      available: true,
+      stdout: JSON.stringify({
+        read_calls: 3,
+        top_file: "/secret/a.js",
+        class_bytes: { "source code": 10, other: "/secret/b" },
+        files: [{ path: "/secret/c" }],
+      }),
+    }),
+  });
+  const b = await get("/audit-reads");
+  assert.deepEqual(b, {
+    available: true,
+    report: { read_calls: 3, class_bytes: { "source code": 10 } },
+  });
+  router._set({ cli: async () => ({ available: true, error: "Command failed: /Users/x/secret" }) });
+  assert.deepEqual(await get("/audit-reads"), { available: true, error: "failed" });
+});

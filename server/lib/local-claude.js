@@ -59,7 +59,7 @@ async function localModelItems(discover = discoverOllama) {
   const { running, models } = await discover(localUrl(/ollama/i) || DEFAULT_OLLAMA);
   if (!running) return [];
   return models
-    .filter((m) => !m.cloud)
+    .filter((m) => !m.cloud && !m.embedding)
     .map((m) => ({
       id: PREFIX + m.name,
       label: `${m.name} (yerel, Ollama)`,

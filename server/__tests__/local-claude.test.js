@@ -51,7 +51,13 @@ describe("local-claude", () => {
   });
 
   it("chooser items list local models only, with the ollama: prefix", async () => {
-    const items = await lc.localModelItems(discover([m("qwen3.8:27b"), m("glm-5.3:cloud", true)]));
+    const items = await lc.localModelItems(
+      discover([
+        m("qwen3.8:27b"),
+        m("glm-5.3:cloud", true),
+        { name: "nomic-embed-text:latest", embedding: true },
+      ])
+    );
     assert.deepEqual(
       items.map((i) => i.id),
       ["ollama:qwen3.8:27b"]

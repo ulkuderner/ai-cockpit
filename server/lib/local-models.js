@@ -29,6 +29,8 @@ async function discoverOllama(baseUrl = "http://127.0.0.1:11434", timeoutMs = 20
         quantization: m.details?.quantization_level ?? null,
         // ":cloud" / "-cloud" tags run in the cloud, not on this machine.
         cloud: /[:-]cloud$/.test(m.name),
+        // Embedding models (nomic-embed-text, *-bert) cannot chat; agents must not be offered them.
+        embedding: /embed/i.test(m.name) || /bert/i.test(m.details?.family || ""),
         loaded: !!p,
         size_vram: p?.size_vram ?? null,
         expires_at: p?.expires_at ?? null,

@@ -117,7 +117,9 @@ function buildConfig({ accounts = [], local = {}, label = "local-only", env = pr
       });
     }
   }
-  const ollama = (local.ollama?.models || []).filter((m) => !m.cloud).map((m) => m.name);
+  const ollama = (local.ollama?.models || [])
+    .filter((m) => !m.cloud && !m.embedding)
+    .map((m) => m.name);
   if (local.ollama?.running && ollama.length)
     Providers.push({
       name: "ollama",

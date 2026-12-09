@@ -96,6 +96,10 @@ export function DocumentTitle() {
     title = t("run");
   } else if (path.startsWith("/settings")) {
     title = t("settings");
+  } else if (path.startsWith("/models")) {
+    title = t("models");
+  } else if (path.startsWith("/suggestions")) {
+    title = t("suggestions");
   } else if (path !== "/") {
     title = t("notFound");
   }

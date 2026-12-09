@@ -10,6 +10,7 @@ const agent = require("../lib/headroom/agent");
 const savings = require("../lib/headroom/savings");
 const { cli } = require("../lib/headroom/cli");
 const learn = require("../lib/headroom/learn");
+const globalRouting = require("../lib/headroom/global-routing");
 const { __sameOriginGuard } = require("./run");
 
 const router = Router();
@@ -44,7 +45,21 @@ router.get(
     installed: agent.installed(),
     agentFile: agent.plistPath(),
     config: config.read(),
+    routingPlan: globalRouting.plan(),
+    routingEvent: globalRouting.lastEvent(),
   }))
+);
+router.post(
+  "/routing",
+  __sameOriginGuard,
+  wrap((req) =>
+    req.body?.on === true
+      ? globalRouting.enable({
+          confirm: req.body?.confirm === true,
+          ...(deps.routingHealth ? { health: deps.routingHealth } : {}),
+        })
+      : globalRouting.disable()
+  )
 );
 router.post(
   "/start",

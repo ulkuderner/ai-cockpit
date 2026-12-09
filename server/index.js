@@ -594,6 +594,7 @@ function startBackgroundServices() {
     .warm()
     .catch(() => {});
   require("./lib/headroom/savings").startPoller(require("./db").db);
+  require("./lib/headroom/global-routing").startWatchdog();
   require("./lib/headroom/agent")
     .autoStart()
     .catch((err) => console.warn("Headroom proxy failed to auto-start:", err.message));

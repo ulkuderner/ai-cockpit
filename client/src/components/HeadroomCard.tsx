@@ -24,6 +24,11 @@ export interface HeadroomStatus {
   healthy: boolean;
   legacy8787: boolean;
   globalRouting: "off" | "on" | "foreign";
+  routingPlan?: {
+    writes: { file: string; change: string }[];
+    conflict: { file: string; current?: string } | null;
+  };
+  routingEvent?: { type: string; at: string } | null;
   installed: boolean;
   agentFile: string;
   config: HeadroomConfig;
@@ -53,6 +58,7 @@ export function HeadroomCard() {
   const [asking, setAsking] = useState(false);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
+  const [askingRouting, setAskingRouting] = useState(false);
 
   const load = useCallback(
     () =>
@@ -91,6 +97,72 @@ export function HeadroomCard() {
   if (!status) return null;
   const badge = badgeOf(status);
   const toggles: Array<keyof HeadroomConfig> = ["enabled", "autoStart", "learnAfterFlow"];
+  const plan = status.routingPlan;
+  const routingSection = (
+    <div className="space-y-2 border-t border-border pt-3">
+      <p className="text-xs font-medium text-gray-300">{t("headroom.routing.title")}</p>
+      {status.globalRouting === "foreign" && plan?.conflict && (
+        <p className="text-xs text-amber-300">
+          {t("headroom.routing.conflict", {
+            file: plan.conflict.file,
+            current: plan.conflict.current ?? "",
+          })}
+        </p>
+      )}
+      {status.globalRouting === "on" && (
+        <p className="text-xs text-gray-400">
+          {t(status.config.globalRouting ? "headroom.routing.onOurs" : "headroom.routing.onOther")}
+        </p>
+      )}
+      {status.globalRouting === "on" && status.config.globalRouting && (
+        <button
+          type="button"
+          disabled={busy}
+          onClick={() => act("/headroom/routing", { on: false })}
+          className="rounded-lg border border-border px-3 py-1.5 text-xs text-gray-200 hover:bg-white/5 disabled:opacity-40"
+        >
+          {t("headroom.routing.disable")}
+        </button>
+      )}
+      {status.globalRouting === "off" && status.healthy && !askingRouting && (
+        <button
+          type="button"
+          disabled={busy}
+          onClick={() => setAskingRouting(true)}
+          className="rounded-lg border border-border px-3 py-1.5 text-xs text-gray-200 hover:bg-white/5 disabled:opacity-40"
+        >
+          {t("headroom.routing.enable")}
+        </button>
+      )}
+      {status.globalRouting === "off" && askingRouting && (
+        <div className="space-y-2 rounded-lg bg-surface-2 p-3">
+          <p className="text-xs text-gray-400">{t("headroom.routing.willWrite")}</p>
+          <ul className="text-xs font-mono text-gray-300">
+            {(plan?.writes ?? []).map((w) => (
+              <li key={w.file}>{w.file}</li>
+            ))}
+          </ul>
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() =>
+              act("/headroom/routing", { on: true, confirm: true }).then(() =>
+                setAskingRouting(false)
+              )
+            }
+            className="rounded-lg bg-accent hover:bg-accent-hover px-3 py-1.5 text-xs font-medium text-white disabled:opacity-40"
+          >
+            {t("headroom.routing.confirm")}
+          </button>
+        </div>
+      )}
+      {status.routingEvent?.type === "headroom_routing_reverted" && (
+        <p className="text-xs text-amber-300">
+          {t("headroom.routing.reverted", { at: status.routingEvent.at })}
+        </p>
+      )}
+    </div>
+  );
 
   return (
     <section className="card p-5 space-y-4" aria-labelledby="headroom-title">
@@ -170,6 +242,7 @@ export function HeadroomCard() {
 
       {status.legacy8787 && <p className="text-xs text-amber-300">{t("headroom.legacy")}</p>}
       {badge === "other" && <p className="text-xs text-amber-300">{t("headroom.otherOwner")}</p>}
+      {routingSection}
 
       <div className="space-y-2">
         {toggles.map((k) => (

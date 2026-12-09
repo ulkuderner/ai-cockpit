@@ -723,6 +723,17 @@
       "enabled": "Kokpit çalıştırmalarını ve akışları vekilden geçir",
       "autoStart": "Kokpit açılınca vekili başlat",
       "learnAfterFlow": "Akış bitince öğrenimleri çıkar (LLM çağrısı, maliyetli)"
+    },
+    "routing": {
+      "title": "Genel yönlendirme (kokpit dışındaki Claude Code ve Codex oturumları)",
+      "enable": "Tüm oturumları yönlendir",
+      "willWrite": "Şu dosyalar yedeklenip düzenlenecek:",
+      "confirm": "Onayla ve yönlendir",
+      "disable": "Genel yönlendirmeyi kapat",
+      "onOurs": "Açık: etkileşimli oturumlar vekilden geçiyor.",
+      "onOther": "Açık, ama başka bir araç (ör. Headroom.app) ayarlamış; kokpit dokunmaz.",
+      "conflict": "{{file}} başka bir adrese yönlendiriyor ({{current}}). Kokpit bunu değiştirmez.",
+      "reverted": "Vekil yanıt vermediği için genel yönlendirme {{at}} tarihinde geri alındı."
     }
   }
 }

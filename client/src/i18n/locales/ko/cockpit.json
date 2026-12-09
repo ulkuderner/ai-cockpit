@@ -723,6 +723,17 @@
       "enabled": "Route cockpit runs and flows through the proxy",
       "autoStart": "Start the proxy when the cockpit starts",
       "learnAfterFlow": "Extract learnings after each flow (LLM call, costs money)"
+    },
+    "routing": {
+      "title": "Global routing (Claude Code and Codex sessions outside the cockpit)",
+      "enable": "Route all sessions",
+      "willWrite": "These files will be backed up and edited:",
+      "confirm": "Confirm and route",
+      "disable": "Turn off global routing",
+      "onOurs": "On: interactive sessions go through the proxy.",
+      "onOther": "On, but set by another tool (e.g. Headroom.app); the cockpit leaves it alone.",
+      "conflict": "{{file}} points at another address ({{current}}). The cockpit will not change it.",
+      "reverted": "Global routing was undone at {{at}} because the proxy stopped answering."
     }
   }
 }

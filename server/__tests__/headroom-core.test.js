@@ -13,6 +13,9 @@ let home;
 beforeEach(() => {
   home = fs.mkdtempSync(path.join(os.tmpdir(), "hr-core-"));
   process.env.AI_COCKPIT_HOME = home;
+  // Global routing reads these; keep the real ~/.claude and ~/.codex out of the test.
+  process.env.CLAUDE_HOME = path.join(home, "claude");
+  process.env.DASHBOARD_CODEX_HOME = path.join(home, "codex");
   delete process.env.HEADROOM_PYTHON;
 });
 

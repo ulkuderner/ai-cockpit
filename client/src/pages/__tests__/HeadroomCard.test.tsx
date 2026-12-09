@@ -74,3 +74,44 @@ describe("HeadroomCard", () => {
     expect(await screen.findByText(/8787/)).toBeTruthy();
   });
 });
+
+describe("global routing", () => {
+  beforeEach(async () => {
+    request.mockReset();
+    await i18n.changeLanguage("tr");
+  });
+  it("lists the files and posts on:true with confirm only after the user agrees", async () => {
+    const st = {
+      ...base,
+      port6767: "cockpit",
+      healthy: true,
+      routingPlan: {
+        writes: [{ file: "/Users/x/.claude/settings.json", change: "env" }],
+        conflict: null,
+      },
+    };
+    request.mockResolvedValue(st);
+    render(<HeadroomCard />);
+    fireEvent.click(await screen.findByRole("button", { name: "Tüm oturumları yönlendir" }));
+    expect(await screen.findByText("/Users/x/.claude/settings.json")).toBeTruthy();
+    expect(request).not.toHaveBeenCalledWith("/headroom/routing", expect.anything());
+    fireEvent.click(screen.getByRole("button", { name: "Onayla ve yönlendir" }));
+    await waitFor(() =>
+      expect(request).toHaveBeenCalledWith("/headroom/routing", {
+        method: "POST",
+        body: JSON.stringify({ on: true, confirm: true }),
+      })
+    );
+  });
+
+  it("shows a foreign base URL as a conflict and offers nothing", async () => {
+    request.mockResolvedValue({
+      ...base,
+      globalRouting: "foreign",
+      routingPlan: { writes: [], conflict: { file: "/s.json", current: "https://gw" } },
+    });
+    render(<HeadroomCard />);
+    expect(await screen.findByText(/https:\/\/gw/)).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Tüm oturumları yönlendir" })).toBeNull();
+  });
+});

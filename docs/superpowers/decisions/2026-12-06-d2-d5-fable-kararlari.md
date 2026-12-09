@@ -7,7 +7,7 @@ Tarih: 2026-12-06. Karar veren: Fable (kullanıcı vekili). Dayanak: `docs/super
 | # | Madde | Karar | Neden | Karar veren |
 |---|---|---|---|---|
 | D2-1 | ccr istek kaydı tablo ve sütun adları doğrulanamadı | Plandaki gibi: eşleme tablosu + `unknown-schema` yedeği; ilk gerçek kayıttan sonra eşleme düzeltilir | Tahmin edilen ad yanlışsa ekran boş kalır, veri sızmaz | Fable (kullanıcı vekili) |
-| D2-2 | LM Studio bellek kullanımı | Yalnız yüklü / yüklü değil; bellek çubuğu yalnız Ollama'da | Alan doğrulanmadı, uydurulmaz | Fable (kullanıcı vekili) |
+| D2-2 | LM Studio bellek kullanımı | Yalnız yüklü / yüklü değil; bellek çubuğu yalnız Ollama'da | 9 Ara: `state` alanı LM Studio belgesinde doğrulandı (`loaded` / `not-loaded`, /api/v0/models); canlı sunucuyla denenmedi | Fable (kullanıcı vekili) |
 | D2-3 | Claude Code'un oturum başına ccr'den geçmesi (D2b) | Şimdi yok. ccr profil biçimi doğrulanınca ayrı iş olarak açılır; `run-spawner.js` değişmez | Doğrulanmamış biçimle çalıştırıcı değiştirmek risk; kapsam büyür | Fable (kullanıcı vekili) |
 | D2-4 | Etiketsiz repoda zorlama | `enforceUnlabeled` varsayılan kapalı; arayüz etiketsiz repoyu açıkça "etiketsiz" gösterir; etiket konan repoda kural her zaman serttir | Tek kullanıcı kurulumunda her repo bir anda Claude/Codex'i kaybetmesin; etiket konunca spec kuralı aynen geçerli | Fable (kullanıcı vekili) |
 | D2-5 | ccr `credentials` ve `Router.default` biçimi | Doğrulandı (context7, 6 Aralık 2026): `Router.default` alanı 3.x'te yok (`builtInRules`, `fallback`, `rules` var); `credentials` var ama anahtar değeri ister. Kokpit `Router` ve `credentials` yazmaz; havuz işareti yalnız kayıtta durur | Var olmayan alan yazılmaz; anahtar değeri yazılmaz (D2-7) | Fable (kullanıcı vekili) |
@@ -30,7 +30,7 @@ Tarih: 2026-12-06. Karar veren: Fable (kullanıcı vekili). Dayanak: `docs/super
 | # | Madde | Karar | Neden | Karar veren |
 |---|---|---|---|---|
 | D4-1 | `--setting-sources ""` kararlılığı | Bayrak kullanılır; tek kullanımlık worktree ve kirli-ağaç denetimi kalır | Bayrak bozulsa da inceleme yazarsa geçersiz sayılır | Fable (kullanıcı vekili) |
-| D4-2 | Codex `-s read-only` ağ erişimi doğrulanmadı | Kabul; Codex yalnız "bulut serbest" repoda seçilebilir | "Yalnız yerel" repoda zaten Codex yok | Fable (kullanıcı vekili) |
+| D4-2 | Codex `-s read-only` ağ erişimi doğrulanmadı | Kabul; Codex yalnız "bulut serbest" repoda seçilebilir | 9 Ara: codex-cli 0.164.0 `codex sandbox -c sandbox_mode="read-only"` ile denendi: DNS/ağ kapalı, dosya yazma reddedildi (sandbox dışı kontrol 200) | Fable (kullanıcı vekili) |
 | D4-3 | Makinede yerel Qwen yok | Kokpit indirmez; "yalnız yerel" repoda inceleme anlaşılır 502 verir, `ollama pull` kullanıcıda | Yazılım kurma ve model indirme kullanıcı kararı | Fable (kullanıcı vekili) |
 | D4-4 | Hassas dosya listesi | Sabit varsayılan liste; repo başına düzenleme sonra | En küçük değişiklik; otomatik birleştirme zaten çalışmıyor | Fable (kullanıcı vekili) |
 | D4-5 | Yerel birleştirmede inceleme zorunlu mu | İsteğe bağlı: inceleme kaydı yoksa eski davranış; kayıt varsa insan onayı olmadan birleşmez | Geriye uyum; insan kapısı inceleme yapılınca devreye girer | Fable (kullanıcı vekili) |

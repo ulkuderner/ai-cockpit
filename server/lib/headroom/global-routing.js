@@ -167,11 +167,13 @@ function watchdogTick({ health = require("./status").health, owner = portOwner }
     const side = readSide();
     if (!side.claude && !side.codex) return (fails = 0);
     const who = await owner();
-    if (TRUSTED.has(who) && (await health())) return (fails = 0);
+    const up = await health();
+    if (TRUSTED.has(who) && up) return (fails = 0);
     fails += 1;
-    // A foreign listener reverts at once: it must not keep receiving traffic for three more minutes.
-    // A free port (proxy restarting under launchd) only counts toward the limit.
-    if (who !== "other" && fails < FAILS_TO_REVERT) return fails;
+    // Fail closed: only a trusted owner that is down, or a port that is free AND silent (proxy
+    // restarting under launchd), counts toward the limit. Anything else answering reverts at once.
+    const restarting = TRUSTED.has(who) || (who === "free" && !up);
+    if (restarting && fails < FAILS_TO_REVERT) return fails;
     await disable();
     writeSide({
       ...readSide(),

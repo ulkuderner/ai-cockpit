@@ -187,3 +187,9 @@ test("if the codex write fails, the claude edit is still recorded and disable un
   await gr.disable();
   assert.equal(JSON.parse(fs.readFileSync(settings, "utf8")).env.ANTHROPIC_BASE_URL, undefined);
 });
+
+test("a 'free' port that still answers health is an invisible listener and reverts at once", async () => {
+  await gr.enable({ confirm: true, health: healthy, owner: cockpit });
+  await gr.watchdogTick({ health: healthy, owner: async () => "free" })();
+  assert.equal(gr.state(), "off");
+});

@@ -532,6 +532,7 @@
     "total": "Total {{cost}}",
     "cost": "Cost {{cost}}",
     "costCap": "Cost {{cost}} / {{cap}}",
+    "headroomSaved": "Compression saved {{usd}} · {{tokens}} tokens",
     "elapsed": "Elapsed {{d}}",
     "stripLabel": "Step strip",
     "stepsLabel": "Steps",

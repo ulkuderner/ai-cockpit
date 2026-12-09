@@ -44,11 +44,24 @@ function keepPreviousOutput(run, step) {
 }
 
 // requireApproval=false is for unit tests that build runs straight from the store.
-function createRunner({ db, agents = require("./agents"), requireApproval = true }) {
+const defaultRunEnd = (db) => (id) =>
+  require("../headroom/savings")
+    .recordRun(db, id)
+    .catch(() => {});
+
+function createRunner({
+  db,
+  agents = require("./agents"),
+  requireApproval = true,
+  onRunEnd = defaultRunEnd(db),
+}) {
   const active = new Set();
   const kills = new Map();
 
-  const setRun = (id, patch) => store.setRun(db, id, patch);
+  const setRun = (id, patch) => {
+    store.setRun(db, id, patch);
+    if (patch.status === "done" || patch.status === "failed") onRunEnd(id, patch.status);
+  };
 
   function toGate(run, step, note, row) {
     const r = row || store.startStep(db, run.id, step.id, "gate");
@@ -105,6 +118,7 @@ function createRunner({ db, agents = require("./agents"), requireApproval = true
           repo: run.repo,
           logPath,
           timeoutMs: step.zaman_asimi_dk * 60000,
+          headroomProject: require("../headroom/savings").runTag(run.id),
         })
       );
     } catch (err) {

@@ -183,13 +183,13 @@ function userEnvelope(text, id) {
  * child's auth entirely from the user's existing OAuth in $HOME).
  */
 /** Child env for a Claude run: local-model runs keep their own base url; others go through Headroom when it is up. */
-function spawnEnv(local) {
+function spawnEnv(local, project) {
   if (local)
     return {
       env: require("./local-claude").localEnv(cleanSpawnEnv(), local.baseUrl),
       headroom: "local",
     };
-  const r = require("./headroom/route-env").routing("claude");
+  const r = require("./headroom/route-env").routing("claude", { project });
   return { env: { ...cleanSpawnEnv(), ...r.env }, headroom: r.routed ? "routed" : "direct" };
 }
 
@@ -346,7 +346,7 @@ function spawnRun(args) {
 
   const id = randomUUID();
   const argv = buildArgv({ prompt, mode, model, permissionMode, resumeSessionId, effort });
-  const { env, headroom } = spawnEnv(local);
+  const { env, headroom } = spawnEnv(local, args?.headroomProject);
   const ask = writeAskConfig(id);
   if (ask) {
     argv.push("--mcp-config", ask.file, "--permission-prompt-tool", "mcp__cockpit__ask");

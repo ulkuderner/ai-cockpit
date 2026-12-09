@@ -91,6 +91,17 @@ beforeEach(async () => {
 afterEach(() => vi.useRealTimers());
 
 describe("FlowRun page", () => {
+  it("shows the Headroom saving once recorded, nothing before", async () => {
+    await renderRun();
+    expect(screen.queryByText(/Sıkıştırma kazancı/)).toBeNull();
+  });
+
+  it("shows the recorded Headroom saving", async () => {
+    current = { ...base, status: "done", headroom_saved_usd: 0.42, headroom_saved_tokens: 12000 };
+    await renderRun();
+    expect(screen.getByText("Sıkıştırma kazancı $0.42 · 12.000 token")).toBeTruthy();
+  });
+
   it("renders steps, rounds and back-edge, and polls while running", async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     await renderRun();

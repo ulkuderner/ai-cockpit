@@ -528,3 +528,17 @@ it("a worktree whose git dir fails the check still has its .git file guarded", (
   assert.deepEqual(realAgents.gitWriteDirs(wt, repo), []);
   assert.deepEqual(realAgents.guardFiles(wt, [], repo), [path.join(wt, ".git")]);
 });
+
+it("tags agent steps with the run's Headroom project and reports the run end", async () => {
+  const run = mkRun([agentStep("a")]);
+  const ag = fakeAgents();
+  const ended = [];
+  await createRunner({
+    db,
+    requireApproval: false,
+    agents: ag,
+    onRunEnd: (id, status) => ended.push([id, status]),
+  }).start(run.id);
+  assert.equal(ag.calls[0].headroomProject, `akis-${run.id}`);
+  assert.deepEqual(ended, [[run.id, "done"]]);
+});

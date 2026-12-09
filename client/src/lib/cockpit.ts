@@ -131,6 +131,9 @@ export interface FlowRunSummary {
   current_step: string | null;
   cost_usd: number;
   cost_cap_usd: number | null;
+  /** Exact Headroom compression saving of this run (its /p/akis-<id> bucket); null until recorded. */
+  headroom_saved_usd?: number | null;
+  headroom_saved_tokens?: number | null;
   started_at: string;
   ended_at: string | null;
 }

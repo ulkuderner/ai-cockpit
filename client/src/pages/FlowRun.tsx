@@ -28,7 +28,7 @@ function outputPath(cikti: string, round: number, newest: boolean): string {
 }
 
 export default function FlowRun() {
-  const { t } = useTranslation("cockpit");
+  const { t, i18n } = useTranslation("cockpit");
   const { id = "" } = useParams();
   const [run, setRun] = useState<Run | null>(null);
   const [err, setErr] = useState<string | null>(null);
@@ -141,6 +141,14 @@ export default function FlowRun() {
                 ? t("flows.costCap", { cost: usd(run.cost_usd), cap: usd(run.cost_cap_usd) })
                 : t("flows.cost", { cost: usd(run.cost_usd) })}
             </Chip>
+            {run.headroom_saved_usd != null && (
+              <Chip>
+                {t("flows.headroomSaved", {
+                  usd: usd(run.headroom_saved_usd),
+                  tokens: (run.headroom_saved_tokens ?? 0).toLocaleString(i18n.language),
+                })}
+              </Chip>
+            )}
             <Chip>{t("flows.elapsed", { d: clock(elapsed) })}</Chip>
           </div>
         </div>

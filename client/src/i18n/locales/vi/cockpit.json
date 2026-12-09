@@ -532,6 +532,7 @@
     "total": "Tổng {{cost}}",
     "cost": "Chi phí {{cost}}",
     "costCap": "Chi phí {{cost}} / {{cap}}",
+    "headroomSaved": "Compression saved {{usd}} · {{tokens}} tokens",
     "elapsed": "Đã trôi qua {{d}}",
     "stripLabel": "Dải bước",
     "stepsLabel": "Các bước",

@@ -600,6 +600,18 @@ try {
 db.prepare("CREATE INDEX IF NOT EXISTS idx_agents_workflow ON agents(workflow_run_id)").run();
 
 // Migrate: the content hash a flow run was approved (or is waiting for approval) under.
+// Headroom: exact savings of a flow run (its /p/akis-<id> bucket) and one cumulative row per day.
+try {
+  db.prepare("SELECT headroom_saved_usd FROM flow_runs LIMIT 1").get();
+} catch {
+  db.prepare("ALTER TABLE flow_runs ADD COLUMN headroom_saved_usd REAL").run();
+  db.prepare("ALTER TABLE flow_runs ADD COLUMN headroom_saved_tokens INTEGER").run();
+}
+db.prepare(
+  `CREATE TABLE IF NOT EXISTS headroom_daily (date TEXT PRIMARY KEY, requests INTEGER NOT NULL DEFAULT 0,
+   tokens_saved INTEGER NOT NULL DEFAULT 0, compression_usd REAL NOT NULL DEFAULT 0,
+   cache_usd REAL NOT NULL DEFAULT 0, output_usd REAL NOT NULL DEFAULT 0)`
+).run();
 try {
   db.prepare("SELECT flow_hash FROM flow_runs LIMIT 1").get();
 } catch {

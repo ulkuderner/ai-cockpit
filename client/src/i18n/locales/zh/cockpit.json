@@ -532,6 +532,7 @@
     "total": "合计 {{cost}}",
     "cost": "费用 {{cost}}",
     "costCap": "费用 {{cost}} / {{cap}}",
+    "headroomSaved": "Compression saved {{usd}} · {{tokens}} tokens",
     "elapsed": "已用时 {{d}}",
     "stripLabel": "步骤条",
     "stepsLabel": "步骤",

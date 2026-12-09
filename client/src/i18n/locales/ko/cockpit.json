@@ -532,6 +532,7 @@
     "total": "합계 {{cost}}",
     "cost": "비용 {{cost}}",
     "costCap": "비용 {{cost}} / {{cap}}",
+    "headroomSaved": "Compression saved {{usd}} · {{tokens}} tokens",
     "elapsed": "경과 시간 {{d}}",
     "stripLabel": "단계 띠",
     "stepsLabel": "단계",

@@ -19,13 +19,11 @@ const wrap = (fn) => async (req, res) => {
     res.json((await fn(req)) ?? { ok: true });
   } catch (err) {
     const code = err.status || 500;
-    res
-      .status(code)
-      .json(
-        err.body || {
-          error: { code: code === 500 ? "EINTERNAL" : "EBADREQUEST", message: err.message },
-        }
-      );
+    res.status(code).json(
+      err.body || {
+        error: { code: code === 500 ? "EINTERNAL" : "EBADREQUEST", message: err.message },
+      }
+    );
   }
 };
 const badRequest = (fn) => (req) => {

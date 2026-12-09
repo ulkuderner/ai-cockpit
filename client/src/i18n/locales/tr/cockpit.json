@@ -532,6 +532,7 @@
     "total": "Toplam {{cost}}",
     "cost": "Maliyet {{cost}}",
     "costCap": "Maliyet {{cost}} / {{cap}}",
+    "headroomSaved": "Sıkıştırma kazancı {{usd}} · {{tokens}} token",
     "elapsed": "Geçen süre {{d}}",
     "stripLabel": "Adım şeridi",
     "stepsLabel": "Adımlar",

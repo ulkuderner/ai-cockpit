@@ -73,7 +73,7 @@ function spawnLogged(cmd, args, opts, logPath, timeoutMs) {
   return { promise, kill: () => killGroup(child) };
 }
 
-function runClaude({ prompt, cwd, model, timeoutMs }) {
+function runClaude({ prompt, cwd, model, timeoutMs, headroomProject }) {
   const spawner = require("../run-spawner");
   let handle;
   let timer;
@@ -88,6 +88,7 @@ function runClaude({ prompt, cwd, model, timeoutMs }) {
         cwd,
         model,
         permissionMode: "acceptEdits",
+        headroomProject,
       });
     } catch (err) {
       return reject(err);
@@ -217,8 +218,8 @@ function restore(before) {
 }
 
 /** argv for a flow's `codex exec` step; the Headroom override comes first, as a root option. */
-function codexArgs({ cwd, dirs, model, prompt }) {
-  const args = [...require("../headroom/route-env").routing("codex").args];
+function codexArgs({ cwd, dirs, model, prompt, project }) {
+  const args = [...require("../headroom/route-env").routing("codex", { project }).args];
   args.push("exec", "--json", "-C", cwd, "-s", "workspace-write");
   for (const d of dirs) args.push("--add-dir", d);
   if (model) args.push("-m", model);
@@ -226,9 +227,9 @@ function codexArgs({ cwd, dirs, model, prompt }) {
   return args;
 }
 
-function runCodex({ model, prompt, cwd, repo, logPath, timeoutMs }) {
+function runCodex({ model, prompt, cwd, repo, logPath, timeoutMs, headroomProject }) {
   const dirs = repo ? gitWriteDirs(cwd, repo) : [];
-  const args = codexArgs({ cwd, dirs, model, prompt });
+  const args = codexArgs({ cwd, dirs, model, prompt, project: headroomProject });
   const before = snapshot(guardFiles(cwd, dirs, repo));
   const { promise, kill } = spawnLogged("codex", args, { cwd }, logPath, timeoutMs);
   return {
@@ -245,9 +246,10 @@ function runCodex({ model, prompt, cwd, repo, logPath, timeoutMs }) {
   };
 }
 
-function runAgent({ ajan, model, prompt, cwd, repo, logPath, timeoutMs }) {
-  if (ajan === "claude") return runClaude({ prompt, cwd, model, timeoutMs });
-  if (ajan === "codex") return runCodex({ model, prompt, cwd, repo, logPath, timeoutMs });
+function runAgent({ ajan, model, prompt, cwd, repo, logPath, timeoutMs, headroomProject }) {
+  if (ajan === "claude") return runClaude({ prompt, cwd, model, timeoutMs, headroomProject });
+  if (ajan === "codex")
+    return runCodex({ model, prompt, cwd, repo, logPath, timeoutMs, headroomProject });
   if (ajan !== "opencode") throw new Error(`Desteklenmeyen ajan: ${ajan}`);
   const args = [
     "run",

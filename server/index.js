@@ -593,6 +593,7 @@ function startBackgroundServices() {
   require("./lib/headroom/route-env")
     .warm()
     .catch(() => {});
+  require("./lib/headroom/savings").startPoller(require("./db").db);
   require("./lib/headroom/agent")
     .autoStart()
     .catch((err) => console.warn("Headroom proxy failed to auto-start:", err.message));

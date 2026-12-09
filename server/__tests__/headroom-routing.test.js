@@ -42,6 +42,25 @@ test("routing() is direct when unhealthy, untrusted or for other agents", () => 
   assert.equal(route.routing("opencode").routed, false);
 });
 
+test("routing() fails closed when the cached probe is stale", () => {
+  route._setState({ ok: true, owner: "cockpit", at: Date.now() - 60_000 });
+  assert.deepEqual(route.routing("claude"), { routed: false, env: {}, args: [] });
+});
+
+test("routing() tags a project path only on the cockpit's own proxy", () => {
+  assert.deepEqual(route.routing("claude", { project: "akis-7" }).env, {
+    ANTHROPIC_BASE_URL: `${PROXY}/p/akis-7`,
+  });
+  assert.deepEqual(route.routing("codex", { project: "akis-7" }).args, [
+    "-c",
+    `openai_base_url="${PROXY}/p/akis-7/v1"`,
+  ]);
+  route._setState({ ok: true, owner: "headroom-app" });
+  assert.deepEqual(route.routing("claude", { project: "akis-7" }).env, {
+    ANTHROPIC_BASE_URL: PROXY,
+  });
+});
+
 test("claude run env points at the proxy when healthy", () => {
   const { env, headroom } = spawner.spawnEnv(null);
   assert.equal(env.ANTHROPIC_BASE_URL, PROXY);
@@ -54,6 +73,10 @@ test("claude run env is untouched when the proxy is down", () => {
   const { env, headroom } = spawner.spawnEnv(null);
   assert.equal(env.ANTHROPIC_BASE_URL, "https://example.invalid");
   assert.equal(headroom, "direct");
+});
+
+test("claude run env carries the flow run's project tag", () => {
+  assert.equal(spawner.spawnEnv(null, "akis-7").env.ANTHROPIC_BASE_URL, `${PROXY}/p/akis-7`);
 });
 
 test("local-model runs keep their own base url", () => {

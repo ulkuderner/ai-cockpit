@@ -93,7 +93,7 @@ const FENCE_END = "<!-- <<< ai-cockpit:headroom-learn <<< -->";
  * Writes exactly the recommendations the user saw (the stored dry run) into a fenced section of the project's
  * CLAUDE.local.md; never re-runs the model, so the approved text is the written text.
  */
-async function apply({ project, confirm }) {
+async function apply({ project, confirm, signature }) {
   const file = path.join(project, "CLAUDE.local.md");
   if (confirm !== true) {
     const e = new Error("onay gerekli");
@@ -106,6 +106,18 @@ async function apply({ project, confirm }) {
   if (!Array.isArray(recs) || recs.length === 0) {
     const e = new Error("uygulanacak öneri yok");
     e.status = 404;
+    throw e;
+  }
+  // Consent is bound to the card the user saw: a newer dry run changes `at` and needs a fresh look.
+  if (signature !== d.results[project].at) {
+    const e = new Error("öneri değişti, kartı yenileyin");
+    e.status = 409;
+    throw e;
+  }
+  const st = fs.lstatSync(file, { throwIfNoEntry: false });
+  if (st && !st.isFile()) {
+    const e = new Error("CLAUDE.local.md düz dosya değil");
+    e.status = 409;
     throw e;
   }
   const block = [
@@ -121,13 +133,18 @@ async function apply({ project, confirm }) {
     i >= 0 && j > i
       ? old.slice(0, i) + block + old.slice(j + FENCE_END.length)
       : `${old}${old && !old.endsWith("\n") ? "\n" : ""}${old ? "\n" : ""}${block}\n`;
-  if (old)
-    fs.copyFileSync(
-      file,
-      `${file}.ai-cockpit-${new Date().toISOString().replace(/[:.]/g, "-")}.bak`
-    );
-  const tmp = `${file}.ai-cockpit-tmp`;
-  fs.writeFileSync(tmp, next);
+  if (old) {
+    const dir = path.join(config.home(), "backups");
+    fs.mkdirSync(dir, { recursive: true });
+    const stamp = new Date().toISOString().replace(/[:.]/g, "-");
+    fs.writeFileSync(path.join(dir, `CLAUDE.local.md.${stamp}.bak`), old, { mode: 0o600 });
+  }
+  // Random name + O_EXCL: the temp file can never follow a planted path.
+  const tmp = path.join(
+    project,
+    `.ai-cockpit-${require("crypto").randomBytes(6).toString("hex")}.tmp`
+  );
+  fs.writeFileSync(tmp, next, { flag: "wx" });
   fs.renameSync(tmp, file);
   delete d.results[project];
   save(d);

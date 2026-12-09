@@ -126,6 +126,7 @@ router.post(
     dep("learn", learn).apply({
       project: projectDir(req.body?.project),
       confirm: req.body?.confirm === true,
+      signature: req.body?.signature,
     })
   )
 );

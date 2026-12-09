@@ -71,15 +71,24 @@ test("apply writes exactly the stored, shown recommendations; no model re-run", 
     project: proj,
     recommendations: ["Use npm run test:server.", "Read PDFs once."],
   });
+  const sig = learn.results().find((r) => r.project === proj).at;
   const exec = fakeExec("");
   await assert.rejects(learn.apply({ project: proj, execImpl: exec }), (e) => e.status === 428);
-  await learn.apply({ project: proj, confirm: true, execImpl: exec });
+  await assert.rejects(
+    learn.apply({ project: proj, confirm: true, signature: "stale" }),
+    (e) => e.status === 409
+  );
+  await learn.apply({ project: proj, confirm: true, signature: sig, execImpl: exec });
   assert.equal(exec.calls.length, 0);
   const text = fs.readFileSync(path.join(proj, "CLAUDE.local.md"), "utf8");
   assert.ok(text.startsWith("# Mine\nkeep me\n"));
   assert.match(text, /- Use npm run test:server\.\n- Read PDFs once\./);
   learn.remember({ project: proj, recommendations: ["Only this."] });
-  await learn.apply({ project: proj, confirm: true });
+  await learn.apply({
+    project: proj,
+    confirm: true,
+    signature: learn.results().find((r) => r.project === proj).at,
+  });
   const again = fs.readFileSync(path.join(proj, "CLAUDE.local.md"), "utf8");
   assert.equal((again.match(/ai-cockpit:headroom-learn >>>/g) || []).length, 1);
   assert.doesNotMatch(again, /Read PDFs once/);
@@ -88,6 +97,21 @@ test("apply writes exactly the stored, shown recommendations; no model re-run", 
     false
   );
   await assert.rejects(learn.apply({ project: proj, confirm: true }), (e) => e.status === 404);
+  assert.equal(fs.readdirSync(proj).filter((f) => f !== "CLAUDE.local.md").length, 0);
+});
+
+test("apply refuses a symlinked CLAUDE.local.md", async () => {
+  const proj = fs.mkdtempSync(path.join(root, "proj-"));
+  const target = path.join(root, "elsewhere.txt");
+  fs.writeFileSync(target, "x");
+  fs.symlinkSync(target, path.join(proj, "CLAUDE.local.md"));
+  learn.remember({ project: proj, recommendations: ["a"] });
+  const sig = learn.results().find((r) => r.project === proj).at;
+  await assert.rejects(
+    learn.apply({ project: proj, confirm: true, signature: sig }),
+    (e) => e.status === 409
+  );
+  assert.equal(fs.readFileSync(target, "utf8"), "x");
 });
 
 test("afterFlow runs once per flow run and stores the result", async () => {
@@ -107,7 +131,7 @@ test("afterFlow runs once per flow run and stores the result", async () => {
   assert.equal(exec.calls.length, 1);
   assert.equal(a.recommendations.length, 2);
   assert.equal(b, null);
-  assert.equal(learn.results()[0].project, "/p/app");
+  assert.ok(learn.results().some((r) => r.project === "/p/app"));
 });
 
 test("ruleHeadroomLearn makes one card per project with recommendations", () => {

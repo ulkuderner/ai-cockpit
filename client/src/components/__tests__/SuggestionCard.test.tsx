@@ -169,6 +169,6 @@ describe("headroom-learn card", () => {
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: /Onayla ve yaz/ }));
     });
-    expect(api.applyLearn).toHaveBeenCalledWith("/p/app");
+    expect(api.applyLearn).toHaveBeenCalledWith("/p/app", "sig1");
   });
 });

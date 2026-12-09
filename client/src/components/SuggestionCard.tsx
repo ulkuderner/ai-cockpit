@@ -37,7 +37,7 @@ export function SuggestionCard({
   const [confirming, setConfirming] = useState(false);
   const [applied, setApplied] = useState<"ok" | "fail" | null>(null);
   const applyLearn = () =>
-    suggestionsApi.applyLearn(String(s.params.project)).then(
+    suggestionsApi.applyLearn(String(s.params.project), s.signature).then(
       () => setApplied("ok"),
       () => setApplied("fail")
     );

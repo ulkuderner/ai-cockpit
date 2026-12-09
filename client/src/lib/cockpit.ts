@@ -635,10 +635,10 @@ export const suggestionsApi = {
   dismiss: (id: string, signature: string) =>
     request<{ ok: boolean }>("/suggestions/dismiss", { ...post, ...jsonBody({ id, signature }) }),
   /** Writes Headroom learn's recommendations into the project's CLAUDE.local.md; only after the user confirmed. */
-  applyLearn: (project: string) =>
+  applyLearn: (project: string, signature: string) =>
     request<{ applied: boolean }>("/headroom/learn/apply", {
       ...post,
-      ...jsonBody({ project, confirm: true }),
+      ...jsonBody({ project, confirm: true, signature }),
     }),
 };
 

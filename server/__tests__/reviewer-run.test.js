@@ -188,6 +188,12 @@ test("ollama: picks a qwen tag, 502 when none or unreachable, never a cloud tag"
   );
   assert.equal(await r.ollamaModel({ configured: "qwen3.6:8b" }), "qwen3.6:8b");
   assert.equal(
+    await r.ollamaModel({
+      fetchImpl: tags(["qwen3.8:27b", "qwen3-coder-next:cloud", "qwen3-coder-next:latest"]),
+    }),
+    "qwen3-coder-next:latest"
+  );
+  assert.equal(
     await r.ollamaModel({ fetchImpl: tags(["qwen3.6:cloud", "qwen3.6:8b"]) }),
     "qwen3.6:8b"
   );

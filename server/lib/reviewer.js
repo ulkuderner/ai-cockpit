@@ -568,7 +568,9 @@ async function ollamaModel({ configured, fetchImpl = fetch } = {}) {
   } catch {
     throw failWith(502, "Ollama'ya ulaşılamadı");
   }
-  const hit = names.find((n) => /^qwen/i.test(n) && !isCloudTag(n));
+  const local = names.filter((n) => /^qwen/i.test(n) && !isCloudTag(n));
+  // A Qwen coder model reviews code better than a general one, so it wins when present.
+  const hit = local.find((n) => /coder/i.test(n)) || local[0];
   if (!hit)
     throw failWith(
       502,

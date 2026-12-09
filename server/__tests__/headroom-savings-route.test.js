@@ -88,7 +88,9 @@ test("GET /savings maps /stats into totals, breakdown, agents and projects", asy
   assert.deepEqual(b.byAgent, [
     { agent: "anthropic", label: "Claude", requests: 5, tokens: 900, pct: 10 },
   ]);
-  assert.deepEqual(b.byProject, [{ name: "akis-1", requests: 2, tokens: 40, usd: 0.1 }]);
+  assert.deepEqual(b.byProject, [
+    { name: "akis-1", label: "akis-1", requests: 2, tokens: 40, usd: 0.1 },
+  ]);
   assert.ok(Array.isArray(b.daily));
 });
 

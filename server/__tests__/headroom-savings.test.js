@@ -114,3 +114,23 @@ test("recordRun stores the run's savings on flow_runs and survives a down proxy"
     .get();
   assert.deepEqual({ ...row }, { headroom_saved_usd: 0.03, headroom_saved_tokens: 9 });
 });
+
+test("project labels: OpenCode root-commit ids, path-hash suffixes, short fallback", () => {
+  const oc = { ef54a67e9c9a389d1e5b3d46f1b6762af3c20fdc: "/Users/u/GGVet" };
+  assert.equal(savings.projectLabel("ef54a67e9c9a389d1e5b3d46f1b6762af3c20fdc", oc), "GGVet");
+  assert.equal(savings.projectLabel("GGVet-grok-7e9943e858483f78", oc), "GGVet-grok");
+  assert.equal(savings.projectLabel("89778248b4f52ec88752eacdc5591f6cba77b47b", oc), "89778248");
+  assert.equal(savings.projectLabel("global", oc), "global");
+  assert.equal(savings.projectLabel("akis-12", oc), "akis-12");
+});
+
+test("summarize labels byProject rows and keeps the raw key", () => {
+  const s = savings.summarize(
+    { persistent_savings: { projects: { "mantis-c1f46b09721568c3": { tokens_saved: 5 } } } },
+    {}
+  );
+  assert.deepEqual(
+    { name: s.byProject[0].name, label: s.byProject[0].label },
+    { name: "mantis-c1f46b09721568c3", label: "mantis" }
+  );
+});

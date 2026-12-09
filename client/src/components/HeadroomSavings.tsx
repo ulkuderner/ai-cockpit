@@ -4,7 +4,7 @@
  * @author Caglar Ulkuderner
  */
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { request } from "../lib/api";
 
@@ -14,7 +14,7 @@ interface Savings {
   lifetime?: { usd: number; tokens: number; requests: number };
   breakdown?: { cache: number; compression: number; toolSearch: number };
   byAgent?: { agent: string; label: string; requests: number; tokens: number; pct: number }[];
-  byProject?: { name: string; requests: number; tokens: number; usd: number }[];
+  byProject?: { name: string; label?: string; requests: number; tokens: number; usd: number }[];
   daily?: { date: string; tokens: number; usd: number; requests: number }[];
 }
 interface Activity {
@@ -136,7 +136,15 @@ export function HeadroomSavings() {
         <Table
           title={t("headroom.byProject")}
           head={[t("headroom.project"), t("headroom.requests"), t("headroom.tokensSaved"), "$"]}
-          rows={(s.byProject || []).map((p) => [p.name, n(p.requests), n(p.tokens), usd(p.usd)])}
+          rows={(s.byProject || []).map((p) => [
+            // Raw engine key (hash or path-hash suffix) stays reachable as a tooltip.
+            <span key="p" title={p.name}>
+              {p.label || p.name}
+            </span>,
+            n(p.requests),
+            n(p.tokens),
+            usd(p.usd),
+          ])}
         />
       </div>
 
@@ -185,7 +193,7 @@ function Stat({ label, value }: { label: string; value: string }) {
   );
 }
 
-function Table({ title, head, rows }: { title: string; head: string[]; rows: string[][] }) {
+function Table({ title, head, rows }: { title: string; head: string[]; rows: ReactNode[][] }) {
   return (
     <div className="card p-5 overflow-x-auto">
       <h3 className="text-sm font-medium text-gray-300 mb-3">{title}</h3>

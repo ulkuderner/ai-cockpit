@@ -4,6 +4,8 @@
  */
 
 const status = require("./status");
+const os = require("os");
+const path = require("path");
 
 const runTag = (runId) => `akis-${runId}`;
 
@@ -82,7 +84,41 @@ async function recordRun(db, runId, { fetchStats: get = fetchStats } = {}) {
 }
 
 /** Pure: /stats → the Savings section's numbers. */
-function summarize(stats) {
+// OpenCode tags requests with its project id (the repo's root commit); map those back to the folder.
+const OC_TTL_MS = 10 * 60_000;
+let ocCache = { at: 0, map: {} };
+function opencodeProjects() {
+  if (Date.now() - ocCache.at < OC_TTL_MS) return ocCache.map;
+  const map = {};
+  try {
+    const dataHome = process.env.XDG_DATA_HOME || path.join(os.homedir(), ".local", "share");
+    const Database = require("better-sqlite3");
+    const db = new Database(path.join(dataHome, "opencode", "opencode.db"), {
+      readonly: true,
+      fileMustExist: true,
+    });
+    try {
+      for (const r of db.prepare("SELECT id, worktree FROM project").all()) map[r.id] = r.worktree;
+    } finally {
+      db.close();
+    }
+  } catch {
+    // No OpenCode, or a schema we do not know: fall back to the short id.
+  }
+  ocCache = { at: Date.now(), map };
+  return map;
+}
+
+/** Readable name for a Headroom project key: OpenCode id -> folder, "<name>-<16 hex>" -> name, bare hex -> 8 chars. */
+function projectLabel(name, oc = {}) {
+  if (oc[name]) return path.basename(oc[name]);
+  const m = name.match(/^(.+)-[0-9a-f]{16}$/);
+  if (m) return m[1];
+  if (/^[0-9a-f]{12,}$/.test(name)) return name.slice(0, 8);
+  return name;
+}
+
+function summarize(stats, oc = opencodeProjects()) {
   const c = stats.summary?.cost || {};
   const b = c.breakdown || {};
   const l = stats.persistent_savings?.lifetime || {};
@@ -115,6 +151,7 @@ function summarize(stats) {
     byProject: Object.entries(projects)
       .map(([name, p]) => ({
         name,
+        label: projectLabel(name, oc),
         requests: num(p.requests),
         tokens: num(p.tokens_saved),
         usd: num(p.compression_savings_usd),
@@ -165,5 +202,6 @@ module.exports = {
   recordRun,
   startPoller,
   summarize,
+  projectLabel,
   activity,
 };

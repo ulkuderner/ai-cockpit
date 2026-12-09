@@ -157,3 +157,33 @@ test("an untrusted listener on 6767 blocks enable and makes the watchdog revert"
   await check();
   assert.equal(gr.state(), "off");
 });
+
+test("a free port during a proxy restart counts toward the three failures, not an instant revert", async () => {
+  await gr.enable({ confirm: true, health: healthy, owner: cockpit });
+  const check = gr.watchdogTick({ health: async () => false, owner: async () => "free" });
+  await check();
+  await check();
+  assert.equal(gr.state(), "on");
+  await check();
+  assert.equal(gr.state(), "off");
+});
+
+test("a single-quoted codex openai_base_url is a conflict, not a second key", async () => {
+  fs.writeFileSync(toml, "openai_base_url = 'https://example.test/v1'\n" + TOML);
+  await assert.rejects(
+    gr.enable({ confirm: true, health: healthy, owner: cockpit }),
+    (e) => e.status === 409
+  );
+  assert.equal(fs.readFileSync(toml, "utf8").match(/openai_base_url/g).length, 1);
+});
+
+test("if the codex write fails, the claude edit is still recorded and disable undoes it", async () => {
+  fs.chmodSync(path.join(root, "codex"), 0o500);
+  try {
+    await assert.rejects(gr.enable({ confirm: true, health: healthy, owner: cockpit }));
+  } finally {
+    fs.chmodSync(path.join(root, "codex"), 0o700);
+  }
+  await gr.disable();
+  assert.equal(JSON.parse(fs.readFileSync(settings, "utf8")).env.ANTHROPIC_BASE_URL, undefined);
+});

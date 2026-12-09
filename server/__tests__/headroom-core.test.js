@@ -102,6 +102,16 @@ const rejecting = async () => {
   throw new Error("ECONNREFUSED");
 };
 
+test("an engine whose CLI does not import counts as missing (no crash-looping agent)", async () => {
+  const s = await status.get({
+    exists: () => true,
+    version: async () => null,
+    fetchImpl: rejecting,
+    probePort: async () => "free",
+  });
+  assert.equal(s.engine.present, false);
+});
+
 test("status reports a missing engine without throwing", async () => {
   const s = await status.get({
     exists: () => false,

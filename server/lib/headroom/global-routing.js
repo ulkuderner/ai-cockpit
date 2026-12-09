@@ -65,11 +65,21 @@ function codexTarget() {
   if (!fs.existsSync(getCodexHome())) return null;
   const text = readText(tomlFile()) ?? "";
   if (text.includes(FENCE_START)) return { file: tomlFile(), kind: "proxy", text };
-  const m = text.match(/^\s*openai_base_url\s*=\s*"([^"]*)"/m);
+  // Only the top level counts (before the first [table]); any quoting, so we never add a duplicate key.
+  const top = text.split(/^\s*\[/m)[0];
+  const m = top.match(/^\s*openai_base_url\s*=\s*(.*?)\s*$/m);
   if (!m) return { file: tomlFile(), kind: "absent", text };
-  return { file: tomlFile(), kind: m[1] === CODEX_URL ? "proxy" : "foreign", current: m[1], text };
+  const value = m[1].replace(/^(["'])(.*)\1$/, "$2");
+  return {
+    file: tomlFile(),
+    kind: value === CODEX_URL ? "proxy" : "foreign",
+    current: value,
+    text,
+  };
 }
 const targets = () => [claudeTarget(), codexTarget()].filter(Boolean);
+/** True when ~/.claude/settings.json env already sends Claude Code to the proxy (ours or Headroom.app's). */
+const claudeSettingsRouted = () => claudeTarget().kind === "proxy";
 
 function state() {
   const t = targets();
@@ -120,8 +130,9 @@ async function enable({ confirm, health = require("./status").health, owner = po
       backupAndWrite(t.file, BLOCK + t.text);
       side.codex = true;
     }
+    // Record each edit as soon as it lands, so a later failure still leaves disable() a way back.
+    writeSide({ ...side, enabledAt: new Date().toISOString() });
   }
-  writeSide({ ...side, enabledAt: new Date().toISOString() });
   config.write({ globalRouting: true });
   return { state: state() };
 }
@@ -155,11 +166,12 @@ function watchdogTick({ health = require("./status").health, owner = portOwner }
   return async () => {
     const side = readSide();
     if (!side.claude && !side.codex) return (fails = 0);
-    const trusted = TRUSTED.has(await owner());
-    if (trusted && (await health())) return (fails = 0);
+    const who = await owner();
+    if (TRUSTED.has(who) && (await health())) return (fails = 0);
     fails += 1;
-    // An untrusted listener reverts at once: it must not keep receiving traffic for three more minutes.
-    if (trusted && fails < FAILS_TO_REVERT) return fails;
+    // A foreign listener reverts at once: it must not keep receiving traffic for three more minutes.
+    // A free port (proxy restarting under launchd) only counts toward the limit.
+    if (who !== "other" && fails < FAILS_TO_REVERT) return fails;
     await disable();
     writeSide({
       ...readSide(),
@@ -178,4 +190,13 @@ function startWatchdog(intervalMs = 60_000) {
   timer.unref();
 }
 
-module.exports = { plan, enable, disable, state, lastEvent, watchdogTick, startWatchdog };
+module.exports = {
+  plan,
+  enable,
+  disable,
+  state,
+  lastEvent,
+  watchdogTick,
+  startWatchdog,
+  claudeSettingsRouted,
+};

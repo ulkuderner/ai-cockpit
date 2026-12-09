@@ -96,15 +96,16 @@ async function get({
   probePort: probe = probePort,
 } = {}) {
   const python = config.pythonPath(config.read());
-  const present = exists(python);
+  const found = exists(python);
   const [v, port6767, legacy, healthy] = await Promise.all([
-    present ? version(python) : null,
+    found ? version(python) : null,
     probe(PORT),
     probe(LEGACY_PORT),
     health({ fetchImpl }),
   ]);
   return {
-    engine: { path: python, version: v, present },
+    // A python whose headroom CLI does not run is no engine: starting it would only crash-loop under launchd.
+    engine: { path: python, version: v, present: found && v != null },
     port6767,
     healthy,
     legacy8787: legacy !== "free",

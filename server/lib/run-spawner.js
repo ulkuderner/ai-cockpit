@@ -188,9 +188,16 @@ function spawnEnv(local, project) {
     return {
       env: require("./local-claude").localEnv(cleanSpawnEnv(), local.baseUrl),
       headroom: "local",
+      args: [],
     };
   const r = require("./headroom/route-env").routing("claude", { project });
-  return { env: { ...cleanSpawnEnv(), ...r.env }, headroom: r.routed ? "routed" : "direct" };
+  // settings.json env beats the inherited env; when it already points at 6767, pass the
+  // run's tagged base in --settings (higher precedence) so per-run savings stay exact.
+  const args =
+    r.routed && project && require("./headroom/global-routing").claudeSettingsRouted()
+      ? ["--settings", JSON.stringify({ env: { ANTHROPIC_BASE_URL: r.env.ANTHROPIC_BASE_URL } })]
+      : [];
+  return { env: { ...cleanSpawnEnv(), ...r.env }, headroom: r.routed ? "routed" : "direct", args };
 }
 
 function cleanSpawnEnv() {
@@ -346,7 +353,8 @@ function spawnRun(args) {
 
   const id = randomUUID();
   const argv = buildArgv({ prompt, mode, model, permissionMode, resumeSessionId, effort });
-  const { env, headroom } = spawnEnv(local, args?.headroomProject);
+  const { env, headroom, args: routeArgs } = spawnEnv(local, args?.headroomProject);
+  argv.push(...routeArgs);
   const ask = writeAskConfig(id);
   if (ask) {
     argv.push("--mcp-config", ask.file, "--permission-prompt-tool", "mcp__cockpit__ask");

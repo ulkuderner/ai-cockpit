@@ -10,6 +10,7 @@ const os = require("os");
 const path = require("path");
 
 process.env.AI_COCKPIT_HOME = fs.mkdtempSync(path.join(os.tmpdir(), "hr-routing-"));
+process.env.CLAUDE_HOME = fs.mkdtempSync(path.join(os.tmpdir(), "hr-routing-claude-"));
 const route = require("../lib/headroom/route-env");
 const spawner = require("../lib/run-spawner");
 const agents = require("../lib/flows/agents");
@@ -90,4 +91,19 @@ test("flow codex step gets the -c override before exec; opencode gets nothing", 
   assert.deepEqual(args.slice(0, 3), ["-c", `openai_base_url="${PROXY}/v1"`, "exec"]);
   route._setState({ ok: false, owner: "free" });
   assert.equal(agents.codexArgs({ cwd: "/w", dirs: [], model: null, prompt: "p" })[0], "exec");
+});
+
+test("when settings.json already routes to 6767, the run tag goes in --settings so it wins", () => {
+  const settings = path.join(process.env.CLAUDE_HOME, "settings.json");
+  fs.writeFileSync(settings, JSON.stringify({ env: { ANTHROPIC_BASE_URL: PROXY } }));
+  try {
+    const { args } = spawner.spawnEnv(null, "akis-9");
+    assert.deepEqual(args, [
+      "--settings",
+      JSON.stringify({ env: { ANTHROPIC_BASE_URL: `${PROXY}/p/akis-9` } }),
+    ]);
+  } finally {
+    fs.rmSync(settings);
+  }
+  assert.deepEqual(spawner.spawnEnv(null, "akis-9").args, []);
 });

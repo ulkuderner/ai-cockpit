@@ -81,6 +81,67 @@ async function recordRun(db, runId, { fetchStats: get = fetchStats } = {}) {
   return s;
 }
 
+/** Pure: /stats → the Savings section's numbers. */
+function summarize(stats) {
+  const c = stats.summary?.cost || {};
+  const b = c.breakdown || {};
+  const l = stats.persistent_savings?.lifetime || {};
+  const projects = stats.persistent_savings?.projects || stats.savings?.per_project || {};
+  return {
+    totals: {
+      usd: num(c.total_saved_usd),
+      measuredUsd: num(c.measured_saved_usd),
+      projectedUsd: num(c.projected_saved_usd),
+      pct: num(c.savings_pct),
+      tokens: num(stats.summary?.compression?.total_tokens_saved_all_layers),
+    },
+    lifetime: {
+      usd: num(l.compression_savings_usd),
+      tokens: num(l.tokens_saved),
+      requests: num(l.requests),
+    },
+    breakdown: {
+      cache: num(b.cache_savings_usd),
+      compression: num(b.compression_savings_usd),
+      toolSearch: num(b.tool_search_savings_usd),
+    },
+    byAgent: (stats.agent_usage?.agents || []).map((a) => ({
+      agent: String(a.agent),
+      label: String(a.label ?? a.agent),
+      requests: num(a.requests),
+      tokens: num(a.tokens_saved),
+      pct: num(a.savings_percent),
+    })),
+    byProject: Object.entries(projects)
+      .map(([name, p]) => ({
+        name,
+        requests: num(p.requests),
+        tokens: num(p.tokens_saved),
+        usd: num(p.compression_savings_usd),
+      }))
+      .sort((a, b2) => b2.usd - a.usd),
+  };
+}
+
+/** Pure: last requests, whitelisted numeric fields only (no prompt text, no tags/paths). */
+function activity(stats, limit = 50) {
+  const list = Array.isArray(stats.recent_requests) ? stats.recent_requests : [];
+  return list
+    .slice(-limit)
+    .reverse()
+    .map((r) => ({
+      at: String(r.timestamp ?? ""),
+      provider: String(r.provider ?? ""),
+      model: String(r.model ?? ""),
+      before: num(r.input_tokens_original),
+      after: num(r.input_tokens_optimized),
+      saved: num(r.tokens_saved),
+      pct: num(r.savings_percent),
+      cacheHit: r.cache_hit === true,
+      transforms: Array.isArray(r.transforms_applied) ? r.transforms_applied.map(String) : [],
+    }));
+}
+
 let timer = null;
 /** Hourly daily-row upsert while the cockpit runs. */
 function startPoller(db, intervalMs = 3_600_000) {
@@ -103,4 +164,6 @@ module.exports = {
   dailyDeltas,
   recordRun,
   startPoller,
+  summarize,
+  activity,
 };

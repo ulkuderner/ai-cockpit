@@ -77,6 +77,7 @@ import { isRemoteDataRefreshMessage } from "../lib/remoteDataEvents";
 import { useDataScope } from "../lib/dataScope";
 import { fmt, fmtCost, fmtCostFull, formatModelName } from "../lib/format";
 import { Tip } from "../components/Tip";
+import { HeadroomSavings } from "../components/HeadroomSavings";
 import { PaginatedLegend } from "../components/PaginatedLegend";
 import { Skeleton, StatValueSkeleton, TextSkeleton } from "../components/Skeleton";
 import { useUrlTab } from "../hooks/usePageShortcuts";
@@ -734,7 +735,7 @@ function AnalyticsChartsSkeleton() {
 }
 
 /** Tab keys in render order — also the order `1`…`4` and `[`/`]` address them. */
-const ANALYTICS_TABS = ["cost", "tokens", "productivity", "workflow"] as const;
+const ANALYTICS_TABS = ["cost", "tokens", "productivity", "workflow", "savings"] as const;
 
 /** Label key per tab, kept beside the order so the two cannot drift. */
 const ANALYTICS_TAB_LABEL_KEYS: Record<(typeof ANALYTICS_TABS)[number], string> = {
@@ -742,13 +743,14 @@ const ANALYTICS_TAB_LABEL_KEYS: Record<(typeof ANALYTICS_TABS)[number], string> 
   tokens: "tabs.tokenAnalytics",
   productivity: "tabs.productivityAnalytics",
   workflow: "tabs.workflowIntelligence",
+  savings: "tabs.headroomSavings",
 };
 
 // ── Main page ─────────────────────────────────────────────────────────────────
 
 /**
- * Analytics page (`/analytics`). Four tabs, mirrored in the URL: cost (spend by model and over
- * time), tokens, productivity (activity heatmap and tool usage), and workflow. Follows the global
+ * Analytics page (`/analytics`). Five tabs, mirrored in the URL: cost (spend by model and over
+ * time), tokens, productivity (activity heatmap and tool usage), workflow, and Headroom savings. Follows the global
  * data scope and refreshes every 15 seconds and on live WebSocket updates.
  */
 export function Analytics() {
@@ -1382,6 +1384,8 @@ export function Analytics() {
                 </div>
               </div>
             )}
+
+            {activeTab === "savings" && <HeadroomSavings />}
 
             {activeTab === "workflow" && (
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">

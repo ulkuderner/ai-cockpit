@@ -16,7 +16,8 @@
     "tokenAnalytics": "Token Analitiği",
     "costAnalytics": "Maliyet Analitiği",
     "workflowIntelligence": "İş Akışı Zekası",
-    "productivityAnalytics": "Verimlilik Analitiği"
+    "productivityAnalytics": "Verimlilik Analitiği",
+    "headroomSavings": "Tasarruf"
   },
   "eventActivity": "Olay Etkinliği - Son 52 Hafta",
   "last30Days": "Son 30 Gün",
@@ -50,5 +51,37 @@
   "noSessionTrendData": "Henüz oturum eğilim verisi yok.",
   "last7Days": "Son 7 gün",
   "less": "Az",
-  "more": "Çok"
+  "more": "Çok",
+  "headroom": {
+    "loading": "Yükleniyor…",
+    "unavailable": "Headroom vekili çalışmıyor. Ayarlar > Headroom kartından başlatabilirsiniz.",
+    "range": {
+      "7d": "7 gün",
+      "30d": "30 gün",
+      "90d": "90 gün"
+    },
+    "sessionSaved": "Bu oturumda tasarruf",
+    "pct": "Tasarruf oranı",
+    "tokensSaved": "Kazanılan token",
+    "lifetime": "Toplam sıkıştırma kazancı",
+    "breakdown": "Kaynağa göre",
+    "compression": "Sıkıştırma",
+    "cache": "Önbellek",
+    "toolSearch": "Araç arama",
+    "daily": "Günlük kazanç",
+    "byAgent": "Ajana göre",
+    "byProject": "Projeye göre",
+    "agent": "Ajan",
+    "project": "Proje",
+    "requests": "İstek",
+    "activity": "Son istekler",
+    "time": "Saat",
+    "model": "Model",
+    "before": "Önce",
+    "after": "Sonra",
+    "audit": "Okuma denetimi çalıştır",
+    "auditing": "Denetleniyor…",
+    "auditFailed": "Denetim çalıştırılamadı",
+    "noEngine": "Headroom motoru bulunamadı"
+  }
 }

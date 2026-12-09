@@ -16,7 +16,8 @@
     "tokenAnalytics": "토큰 분석",
     "costAnalytics": "비용 분석",
     "workflowIntelligence": "워크플로 인텔리전스",
-    "productivityAnalytics": "생산성 분석"
+    "productivityAnalytics": "생산성 분석",
+    "headroomSavings": "Savings"
   },
   "eventActivity": "이벤트 활동 - 최근 52주",
   "last30Days": "최근 30일",
@@ -50,5 +51,37 @@
   "noSessionTrendData": "아직 세션 추이 데이터가 없습니다.",
   "last7Days": "최근 7일",
   "less": "적음",
-  "more": "많음"
+  "more": "많음",
+  "headroom": {
+    "loading": "Loading…",
+    "unavailable": "The Headroom proxy is not running. Start it from Settings > Headroom.",
+    "range": {
+      "7d": "7 days",
+      "30d": "30 days",
+      "90d": "90 days"
+    },
+    "sessionSaved": "Saved this session",
+    "pct": "Savings rate",
+    "tokensSaved": "Tokens saved",
+    "lifetime": "Lifetime compression savings",
+    "breakdown": "By source",
+    "compression": "Compression",
+    "cache": "Cache",
+    "toolSearch": "Tool search",
+    "daily": "Daily savings",
+    "byAgent": "By agent",
+    "byProject": "By project",
+    "agent": "Agent",
+    "project": "Project",
+    "requests": "Requests",
+    "activity": "Recent requests",
+    "time": "Time",
+    "model": "Model",
+    "before": "Before",
+    "after": "After",
+    "audit": "Run read audit",
+    "auditing": "Auditing…",
+    "auditFailed": "Audit could not run",
+    "noEngine": "Headroom engine not found"
+  }
 }

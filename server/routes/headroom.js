@@ -7,6 +7,8 @@ const { Router } = require("express");
 const config = require("../lib/headroom/config");
 const status = require("../lib/headroom/status");
 const agent = require("../lib/headroom/agent");
+const savings = require("../lib/headroom/savings");
+const { cli } = require("../lib/headroom/cli");
 const { __sameOriginGuard } = require("./run");
 
 const router = Router();
@@ -63,6 +65,44 @@ router.get(
   wrap(() => config.read())
 );
 router.patch("/config", __sameOriginGuard, wrap(badRequest((req) => config.write(req.body))));
+
+const RANGES = { "7d": 7, "30d": 30, "90d": 90 };
+router.get(
+  "/savings",
+  wrap(async (req) => {
+    const stats = await dep("fetchStats", savings.fetchStats)();
+    if (!stats) return { available: false };
+    const days = RANGES[req.query.range] || 30;
+    const daily = savings.dailyDeltas(savings.dailyRows(require("../db").db, days));
+    return { available: true, ...savings.summarize(stats), daily };
+  })
+);
+router.get(
+  "/activity",
+  wrap(async () => {
+    const stats = await dep("fetchStats", savings.fetchStats)();
+    return stats ? { available: true, requests: savings.activity(stats) } : { available: false };
+  })
+);
+router.get(
+  "/audit-reads",
+  wrap(async () => {
+    const r = await dep("cli", cli)(["audit-reads", "--format", "json"]);
+    if (!r.available || r.error) return r;
+    try {
+      return { available: true, report: JSON.parse(r.stdout) };
+    } catch {
+      return { available: true, error: "beklenmeyen çıktı" };
+    }
+  })
+);
+router.get(
+  "/output-savings",
+  wrap(async () => {
+    const r = await dep("cli", cli)(["output-savings"]);
+    return r.available && !r.error ? { available: true, text: r.stdout.trim() } : r;
+  })
+);
 
 /** Test seam: replace deps (status, start, stop, uninstall). */
 router._set = (over) => {

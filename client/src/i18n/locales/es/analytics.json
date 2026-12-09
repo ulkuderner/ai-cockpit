@@ -16,7 +16,8 @@
     "tokenAnalytics": "Analíticas de Tokens",
     "costAnalytics": "Analíticas de Costo",
     "workflowIntelligence": "Inteligencia de Flujos",
-    "productivityAnalytics": "Analíticas de Productividad"
+    "productivityAnalytics": "Analíticas de Productividad",
+    "headroomSavings": "Savings"
   },
   "eventActivity": "Actividad de Eventos - Últimas 52 Semanas",
   "last30Days": "Últimos 30 Días",
@@ -50,5 +51,37 @@
   "noSessionTrendData": "Sin datos de tendencias de sesiones aún.",
   "last7Days": "Últimos 7 días",
   "less": "Menos",
-  "more": "Más"
+  "more": "Más",
+  "headroom": {
+    "loading": "Loading…",
+    "unavailable": "The Headroom proxy is not running. Start it from Settings > Headroom.",
+    "range": {
+      "7d": "7 days",
+      "30d": "30 days",
+      "90d": "90 days"
+    },
+    "sessionSaved": "Saved this session",
+    "pct": "Savings rate",
+    "tokensSaved": "Tokens saved",
+    "lifetime": "Lifetime compression savings",
+    "breakdown": "By source",
+    "compression": "Compression",
+    "cache": "Cache",
+    "toolSearch": "Tool search",
+    "daily": "Daily savings",
+    "byAgent": "By agent",
+    "byProject": "By project",
+    "agent": "Agent",
+    "project": "Project",
+    "requests": "Requests",
+    "activity": "Recent requests",
+    "time": "Time",
+    "model": "Model",
+    "before": "Before",
+    "after": "After",
+    "audit": "Run read audit",
+    "auditing": "Auditing…",
+    "auditFailed": "Audit could not run",
+    "noEngine": "Headroom engine not found"
+  }
 }

@@ -16,7 +16,8 @@
     "tokenAnalytics": "Phân tích token",
     "costAnalytics": "Phân tích chi phí",
     "workflowIntelligence": "Thông minh quy trình",
-    "productivityAnalytics": "Phân tích năng suất"
+    "productivityAnalytics": "Phân tích năng suất",
+    "headroomSavings": "Savings"
   },
   "eventActivity": "Hoạt động sự kiện - 52 tuần gần nhất",
   "last30Days": "30 ngày gần nhất",
@@ -50,5 +51,37 @@
   "noSessionTrendData": "Chưa có dữ liệu xu hướng phiên.",
   "last7Days": "7 ngày gần nhất",
   "less": "Ít",
-  "more": "Nhiều"
+  "more": "Nhiều",
+  "headroom": {
+    "loading": "Loading…",
+    "unavailable": "The Headroom proxy is not running. Start it from Settings > Headroom.",
+    "range": {
+      "7d": "7 days",
+      "30d": "30 days",
+      "90d": "90 days"
+    },
+    "sessionSaved": "Saved this session",
+    "pct": "Savings rate",
+    "tokensSaved": "Tokens saved",
+    "lifetime": "Lifetime compression savings",
+    "breakdown": "By source",
+    "compression": "Compression",
+    "cache": "Cache",
+    "toolSearch": "Tool search",
+    "daily": "Daily savings",
+    "byAgent": "By agent",
+    "byProject": "By project",
+    "agent": "Agent",
+    "project": "Project",
+    "requests": "Requests",
+    "activity": "Recent requests",
+    "time": "Time",
+    "model": "Model",
+    "before": "Before",
+    "after": "After",
+    "audit": "Run read audit",
+    "auditing": "Auditing…",
+    "auditFailed": "Audit could not run",
+    "noEngine": "Headroom engine not found"
+  }
 }

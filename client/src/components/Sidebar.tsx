@@ -57,6 +57,7 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { NavLink } from "react-router";
+import { AttentionCount } from "./AttentionQueue";
 import { useTranslation } from "react-i18next";
 import {
   LayoutDashboard,
@@ -760,6 +761,7 @@ export function Sidebar({ wsConnected, collapsed, onToggle }: SidebarProps) {
               >
                 <Icon className="w-4 h-4 flex-shrink-0" />
                 {!collapsed && <span>{label}</span>}
+                {to === "/" && <AttentionCount collapsed={collapsed} />}
               </NavLink>
             );
           })}

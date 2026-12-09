@@ -106,6 +106,8 @@ import { StatCard } from "../components/StatCard";
 import { LimitsCard } from "../components/LimitsCard";
 import { TelemetryCard } from "../components/TelemetryCard";
 import { RereadsCard } from "../components/RereadsCard";
+import { AttentionQueue } from "../components/AttentionQueue";
+import { BudgetCard } from "../components/BudgetCard";
 import { PriceChangeNotice } from "../components/PriceSync";
 import { CostCoverage } from "../components/CostCoverage";
 import { AgentCard } from "../components/AgentCard";
@@ -1475,6 +1477,9 @@ export function Dashboard() {
               loading={totalCost === null}
             />
           </div>
+
+          <AttentionQueue />
+          <BudgetCard />
 
           <PriceChangeNotice />
           <div className="grid gap-4 xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">

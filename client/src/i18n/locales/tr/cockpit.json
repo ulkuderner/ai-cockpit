@@ -749,5 +749,25 @@
       "hookOn": "rtk hook'u etkin",
       "hookOff": "rtk hook'u yok"
     }
+  },
+  "attention": {
+    "title": "Seni bekliyor",
+    "summary_one": "{{count}} kayıt · hatalar son {{hours}} saat",
+    "summary_other": "{{count}} kayıt · hatalar son {{hours}} saat",
+    "countLabel_one": "{{count}} ajan seni bekliyor",
+    "countLabel_other": "{{count}} ajan seni bekliyor",
+    "error": "Hata",
+    "waiting": "Bekliyor"
+  },
+  "budget": {
+    "title": "Bütçe",
+    "hint": "Tahmini harcama, oturum başlangıç gününe göre",
+    "daily": "Günlük",
+    "weekly": "Haftalık (son 7 gün)",
+    "last7": "Son 7 gün",
+    "settingsHint": "Panel'deki bütçe göstergesi için USD limitleri. Boş bırakırsan o limit kapalı olur. Bu tarayıcıda saklanır.",
+    "dailyLimit": "Günlük limit (USD)",
+    "weeklyLimit": "Haftalık limit (USD)",
+    "off": "Kapalı"
   }
 }

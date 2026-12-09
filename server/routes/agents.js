@@ -97,6 +97,44 @@ router.get("/", (req, res) => {
   res.json({ agents: [...transient, ...attachAgentCosts(rows)], limit, offset });
 });
 
+/**
+ * GET /attention: cross-session "waiting on you" queue. Awaiting rows use the same rule as the
+ * client's isAgentAwaitingInput (awaiting_input_since set, not completed/error); failed agents
+ * count when they ended within `hours` (1..168, default 24).
+ */
+router.get("/attention", (req, res) => {
+  const raw = parseInt(req.query.hours, 10);
+  const hours = Number.isFinite(raw) ? Math.min(168, Math.max(1, raw)) : 24;
+  const cutoff = new Date(Date.now() - hours * 3600e3).toISOString();
+  const clauses = [];
+  const params = [];
+  for (const scope of [
+    sessionIdInSourcesClause(parseSources(req), "a.session_id"),
+    sessionIdInProvidersClause(parseProviders(req), "a.session_id"),
+  ]) {
+    if (!scope.clause) continue;
+    clauses.push(scope.clause);
+    params.push(...scope.params);
+  }
+  const scoped = clauses.length ? `AND ${clauses.join(" AND ")}` : "";
+  const items = db
+    .prepare(
+      `SELECT * FROM (
+         SELECT a.id, a.session_id, s.name AS session_name, a.name, a.type,
+           CASE WHEN a.status = 'error' THEN 'error' ELSE 'awaiting' END AS kind,
+           CASE WHEN a.status = 'error' THEN NULL ELSE a.awaiting_reason END AS reason,
+           CASE WHEN a.status = 'error' THEN COALESCE(a.ended_at, a.updated_at, a.started_at)
+             ELSE a.awaiting_input_since END AS since
+         FROM agents a JOIN sessions s ON s.id = a.session_id
+         WHERE ((a.awaiting_input_since IS NOT NULL AND a.status NOT IN ('completed','error'))
+             OR a.status = 'error') ${scoped}
+       ) WHERE kind = 'awaiting' OR since >= ?
+       ORDER BY since DESC LIMIT 100`
+    )
+    .all(...params, cutoff);
+  res.json({ hours, count: items.length, items });
+});
+
 router.get("/:id", (req, res) => {
   const agent = stmts.getAgent.get(req.params.id);
   if (!agent) {

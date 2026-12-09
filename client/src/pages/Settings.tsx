@@ -114,6 +114,7 @@ import {
   Cloud,
   Volume2,
   VolumeX,
+  Wallet,
 } from "lucide-react";
 import { useLocation } from "react-router";
 import { api, type SnapshotStorage as SnapshotStorageInfo } from "../lib/api";
@@ -138,6 +139,7 @@ import { RemoteSources } from "../components/RemoteSources";
 import { Skeleton } from "../components/Skeleton";
 import { AlertsNotifications } from "../components/AlertsNotifications";
 import { SnapshotStorage, formatStorageBytes } from "../components/SnapshotStorage";
+import { BudgetSettings } from "../components/BudgetCard";
 import type { CursorModelPricing, GptModelPricing, ModelPricing, WSMessage } from "../lib/types";
 import { useDataScope, type ProviderScope } from "../lib/dataScope";
 
@@ -167,6 +169,7 @@ const SETTINGS_SECTIONS: {
     Icon: Cloud,
   },
   { id: "tabby", labelKey: "tabby.title", fallback: "Samba", Icon: Dog },
+  { id: "budget", labelKey: "cockpit:budget.title", fallback: "Budget", Icon: Wallet },
   { id: "sound", labelKey: "sound.title", fallback: "Sound", Icon: Volume2 },
   { id: "notifications", labelKey: "notifications.title", Icon: Bell },
   { id: "alerts", labelKey: "alertsHub.title", Icon: BellRing },
@@ -2866,6 +2869,15 @@ export function Settings() {
             />
           </div>
         </div>
+      </section>
+
+      {/* ─── BUDGET ─── */}
+      <section id="budget" className="scroll-mt-24">
+        <h3 className="mb-4 flex items-center gap-2 text-sm font-medium text-gray-300">
+          <Wallet className="h-4 w-4 text-gray-500" />
+          {t("cockpit:budget.title", "Budget")}
+        </h3>
+        <BudgetSettings />
       </section>
 
       {/* ─── SOUND ─── */}

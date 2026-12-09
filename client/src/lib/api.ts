@@ -431,7 +431,7 @@ const BASE = "/api";
  * @param qs - Query parameters being built.
  * @returns The same parameters with the scope applied.
  */
-function applyScope(qs: URLSearchParams): URLSearchParams {
+export function applyScope(qs: URLSearchParams): URLSearchParams {
   if (!qs.has("sources")) {
     const sources = activeSourcesParam();
     if (sources) qs.set("sources", sources);

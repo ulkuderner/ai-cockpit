@@ -17,7 +17,8 @@
     "costAnalytics": "Maliyet Analitiği",
     "workflowIntelligence": "İş Akışı Zekası",
     "productivityAnalytics": "Verimlilik Analitiği",
-    "headroomSavings": "Tasarruf"
+    "headroomSavings": "Tasarruf",
+    "latency": "Gecikme"
   },
   "eventActivity": "Olay Etkinliği - Son 52 Hafta",
   "last30Days": "Son 30 Gün",
@@ -83,5 +84,23 @@
     "auditing": "Denetleniyor…",
     "auditFailed": "Denetim çalıştırılamadı",
     "noEngine": "Headroom motoru bulunamadı"
+  },
+  "latency": {
+    "title": "Araç gecikmesi",
+    "desc": "Araç başına PreToolUse ile PostToolUse arası süre: son, p95, en az, en çok ve son örnekler.",
+    "tool": "Araç",
+    "trend": "Son örnekler",
+    "last": "Son",
+    "min": "En az",
+    "max": "En çok",
+    "count": "Çağrı",
+    "empty": "Bu aralıkta süresi ölçülen araç çağrısı yok.",
+    "loading": "Yükleniyor…",
+    "failed": "Araç gecikmesi yüklenemedi.",
+    "window": {
+      "1": "1 saat",
+      "24": "24 saat",
+      "168": "7 gün"
+    }
   }
 }

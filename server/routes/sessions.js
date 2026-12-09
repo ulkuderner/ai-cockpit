@@ -18,6 +18,7 @@ const { parseSources, sourceColumnClause } = require("../lib/source-filter");
 const { parseProviders, providerColumnClause } = require("../lib/provider-filter");
 const { getCodexProcessSessions } = require("../lib/codex-process-overlay");
 const { extractSessionTaskProgress } = require("../lib/task-progress");
+const { buildLanes, toolLatency } = require("../lib/agent-lanes");
 const {
   createTranscriptLineReader,
   pickMoreComplete,
@@ -525,6 +526,33 @@ router.get("/:id", (req, res) => {
     return { ...w, phases, progress };
   });
   res.json({ session, agents, events, workflows });
+});
+
+/**
+ * GET /:id/lanes — Agent time lanes: one lane per agent with error/warn markers, a parallelism
+ * step function, idle gaps, and per-tool latency (PreToolUse -> PostToolUse). Only the columns the
+ * lanes need are read; `data` is parsed in SQL so large tool payloads never reach JS.
+ */
+router.get("/:id/lanes", (req, res) => {
+  const session = stmts.getSession.get(req.params.id);
+  if (!session || !sessionIsInScope(session, req)) {
+    return res.status(404).json({ error: { code: "NOT_FOUND", message: "Session not found" } });
+  }
+  const agents = db
+    .prepare(
+      `SELECT id, name, type, subagent_type, status, started_at, ended_at, parent_agent_id
+       FROM agents WHERE session_id = ?`
+    )
+    .all(session.id);
+  const events = db
+    .prepare(
+      `SELECT id, agent_id, event_type, tool_name, summary, created_at,
+              CASE WHEN json_valid(data) THEN json_extract(data, '$.tool_use_id') END AS tool_use_id,
+              CASE WHEN json_valid(data) THEN json_extract(data, '$.tool_response.is_error') END AS is_error
+       FROM events WHERE session_id = ? ORDER BY created_at, id`
+    )
+    .all(session.id);
+  res.json({ ...buildLanes(agents, events), latency: toolLatency(events) });
 });
 
 /**

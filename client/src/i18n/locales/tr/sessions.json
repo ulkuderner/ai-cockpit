@@ -84,5 +84,32 @@
       "loadOlder": "↑ Eski mesajları yükle"
     }
   },
-  "remoteSourceBadgeTitle": "Uzak bir makineden toplandı"
+  "remoteSourceBadgeTitle": "Uzak bir makineden toplandı",
+  "lanes": {
+    "tab": "Şeritler",
+    "loading": "Şeritler yükleniyor…",
+    "failed": "Şeritler yüklenemedi.",
+    "empty": "Bu oturumda ajan kaydı yok.",
+    "maxParallel": "En fazla {{n}} paralel ajan",
+    "idleGaps": "{{count}} boşta aralık",
+    "idleFor": "{{d}} boşta",
+    "parallel": "Paralellik",
+    "error": "Hata",
+    "warn": "Uyarı",
+    "zoomIn": "Yakınlaştır",
+    "zoomOut": "Uzaklaştır",
+    "panLeft": "Sola kaydır",
+    "panRight": "Sağa kaydır",
+    "reset": "Sıfırla",
+    "kind": "Tür",
+    "main": "Ana ajan",
+    "subagent": "Alt ajan",
+    "subagentType": "Alt ajan türü",
+    "status": "Durum",
+    "start": "Başlangıç",
+    "duration": "Süre",
+    "events": "Olay",
+    "noMarkers": "Bu şeritte hata veya uyarı yok.",
+    "latency": "Araç gecikmesi"
+  }
 }

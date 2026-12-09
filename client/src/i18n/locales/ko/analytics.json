@@ -17,7 +17,8 @@
     "costAnalytics": "비용 분석",
     "workflowIntelligence": "워크플로 인텔리전스",
     "productivityAnalytics": "생산성 분석",
-    "headroomSavings": "Savings"
+    "headroomSavings": "Savings",
+    "latency": "Latency"
   },
   "eventActivity": "이벤트 활동 - 최근 52주",
   "last30Days": "최근 30일",
@@ -83,5 +84,23 @@
     "auditing": "Auditing…",
     "auditFailed": "Audit could not run",
     "noEngine": "Headroom engine not found"
+  },
+  "latency": {
+    "title": "Tool latency",
+    "desc": "Time from PreToolUse to PostToolUse per tool: last, p95, min, max and recent samples.",
+    "tool": "Tool",
+    "trend": "Recent",
+    "last": "Last",
+    "min": "Min",
+    "max": "Max",
+    "count": "Calls",
+    "empty": "No tool calls with timing in this window.",
+    "loading": "Loading…",
+    "failed": "Could not load tool latency.",
+    "window": {
+      "1": "1 hour",
+      "24": "24 hours",
+      "168": "7 days"
+    }
   }
 }

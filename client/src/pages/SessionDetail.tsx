@@ -86,6 +86,7 @@ import {
   ExternalLink,
   Workflow,
   Hourglass,
+  ChartGantt,
 } from "lucide-react";
 import { api } from "../lib/api";
 import { useUrlTab } from "../hooks/usePageShortcuts";
@@ -141,10 +142,11 @@ import type {
   WorkflowRun,
 } from "../lib/types";
 import { WorkflowRunsPanel } from "../components/workflows/WorkflowRunsPanel";
+import { AgentLanes } from "../components/AgentLanes";
 
-/** Tab keys in render order — also the order `1`…`3` and `[`/`]` address them. */
-const DETAIL_TABS = ["agents", "conversation", "timeline"] as const;
-/** Session Detail tab: agents, conversation, or timeline. */
+/** Tab keys in render order — also the order `1`…`4` and `[`/`]` address them. */
+const DETAIL_TABS = ["agents", "conversation", "timeline", "lanes"] as const;
+/** Session Detail tab: agents, conversation, timeline, or agent lanes. */
 type DetailTab = (typeof DETAIL_TABS)[number];
 
 /** Events loaded when the timeline first opens. */
@@ -882,6 +884,20 @@ export function SessionDetail() {
           <List className="w-4 h-4" />
           {t("detail.timeline", { shown: events.length, total: eventsTotal })}
         </button>
+        <button
+          onClick={() => {
+            setActiveTab("lanes");
+            setTranscriptNotFound(false);
+          }}
+          className={`flex items-center gap-2 px-4 py-2.5 text-sm font-medium border-b-2 transition-colors ${
+            activeTab === "lanes"
+              ? "border-violet-500 text-violet-400"
+              : "border-transparent text-gray-500 hover:text-gray-300"
+          }`}
+        >
+          <ChartGantt className="w-4 h-4" />
+          {t("lanes.tab")}
+        </button>
       </div>
 
       {/* Tab Content */}
@@ -1171,6 +1187,12 @@ export function SessionDetail() {
       {visitedTabs.has("conversation") && (
         <div hidden={activeTab !== "conversation"}>
           <ConversationView sessionId={session.id} initialTranscriptId={pendingTranscriptId} />
+        </div>
+      )}
+
+      {visitedTabs.has("lanes") && (
+        <div hidden={activeTab !== "lanes"}>
+          <AgentLanes sessionId={session.id} refreshKey={eventsTotal} />
         </div>
       )}
 

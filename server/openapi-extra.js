@@ -15,6 +15,7 @@ const codexConfig = require("./openapi-extra/codex-config");
 const run = require("./openapi-extra/run");
 const push = require("./openapi-extra/push");
 const headroom = require("./openapi-extra/headroom");
+const agentLanes = require("./openapi-extra/agent-lanes");
 const misc = require("./openapi-extra/misc");
 // Enriched overrides of already-documented endpoints — same operationId, tags,
 // and request/response `$ref` schemas as the base, with added examples and
@@ -49,6 +50,7 @@ module.exports = combine(
   run,
   push,
   headroom,
+  agentLanes,
   misc,
   overrideSessionsAgents,
   overrideCore,

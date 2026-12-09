@@ -84,5 +84,32 @@
     "transcript": {
       "loadOlder": "↑ Tải các tin nhắn cũ hơn"
     }
+  },
+  "lanes": {
+    "tab": "Lanes",
+    "loading": "Loading lanes…",
+    "failed": "Could not load the lanes.",
+    "empty": "No agents recorded in this session.",
+    "maxParallel": "At most {{n}} parallel agents",
+    "idleGaps": "{{count}} idle gaps",
+    "idleFor": "Idle for {{d}}",
+    "parallel": "Parallel",
+    "error": "Error",
+    "warn": "Warning",
+    "zoomIn": "Zoom in",
+    "zoomOut": "Zoom out",
+    "panLeft": "Pan left",
+    "panRight": "Pan right",
+    "reset": "Reset",
+    "kind": "Kind",
+    "main": "Main agent",
+    "subagent": "Subagent",
+    "subagentType": "Subagent type",
+    "status": "Status",
+    "start": "Start",
+    "duration": "Duration",
+    "events": "Events",
+    "noMarkers": "No errors or warnings on this lane.",
+    "latency": "Tool latency"
   }
 }

@@ -17,7 +17,8 @@
     "costAnalytics": "Phân tích chi phí",
     "workflowIntelligence": "Thông minh quy trình",
     "productivityAnalytics": "Phân tích năng suất",
-    "headroomSavings": "Savings"
+    "headroomSavings": "Savings",
+    "latency": "Latency"
   },
   "eventActivity": "Hoạt động sự kiện - 52 tuần gần nhất",
   "last30Days": "30 ngày gần nhất",
@@ -83,5 +84,23 @@
     "auditing": "Auditing…",
     "auditFailed": "Audit could not run",
     "noEngine": "Headroom engine not found"
+  },
+  "latency": {
+    "title": "Tool latency",
+    "desc": "Time from PreToolUse to PostToolUse per tool: last, p95, min, max and recent samples.",
+    "tool": "Tool",
+    "trend": "Recent",
+    "last": "Last",
+    "min": "Min",
+    "max": "Max",
+    "count": "Calls",
+    "empty": "No tool calls with timing in this window.",
+    "loading": "Loading…",
+    "failed": "Could not load tool latency.",
+    "window": {
+      "1": "1 hour",
+      "24": "24 hours",
+      "168": "7 days"
+    }
   }
 }

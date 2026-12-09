@@ -17,7 +17,8 @@
     "costAnalytics": "Analíticas de Costo",
     "workflowIntelligence": "Inteligencia de Flujos",
     "productivityAnalytics": "Analíticas de Productividad",
-    "headroomSavings": "Savings"
+    "headroomSavings": "Savings",
+    "latency": "Latency"
   },
   "eventActivity": "Actividad de Eventos - Últimas 52 Semanas",
   "last30Days": "Últimos 30 Días",
@@ -83,5 +84,23 @@
     "auditing": "Auditing…",
     "auditFailed": "Audit could not run",
     "noEngine": "Headroom engine not found"
+  },
+  "latency": {
+    "title": "Tool latency",
+    "desc": "Time from PreToolUse to PostToolUse per tool: last, p95, min, max and recent samples.",
+    "tool": "Tool",
+    "trend": "Recent",
+    "last": "Last",
+    "min": "Min",
+    "max": "Max",
+    "count": "Calls",
+    "empty": "No tool calls with timing in this window.",
+    "loading": "Loading…",
+    "failed": "Could not load tool latency.",
+    "window": {
+      "1": "1 hour",
+      "24": "24 hours",
+      "168": "7 days"
+    }
   }
 }

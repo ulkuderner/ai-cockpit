@@ -78,6 +78,7 @@ import { useDataScope } from "../lib/dataScope";
 import { fmt, fmtCost, fmtCostFull, formatModelName } from "../lib/format";
 import { Tip } from "../components/Tip";
 import { HeadroomSavings } from "../components/HeadroomSavings";
+import { ToolLatencyPanel } from "../components/ToolLatency";
 import { PaginatedLegend } from "../components/PaginatedLegend";
 import { Skeleton, StatValueSkeleton, TextSkeleton } from "../components/Skeleton";
 import { useUrlTab } from "../hooks/usePageShortcuts";
@@ -735,7 +736,14 @@ function AnalyticsChartsSkeleton() {
 }
 
 /** Tab keys in render order — also the order `1`…`4` and `[`/`]` address them. */
-const ANALYTICS_TABS = ["cost", "tokens", "productivity", "workflow", "savings"] as const;
+const ANALYTICS_TABS = [
+  "cost",
+  "tokens",
+  "productivity",
+  "workflow",
+  "savings",
+  "latency",
+] as const;
 
 /** Label key per tab, kept beside the order so the two cannot drift. */
 const ANALYTICS_TAB_LABEL_KEYS: Record<(typeof ANALYTICS_TABS)[number], string> = {
@@ -744,6 +752,7 @@ const ANALYTICS_TAB_LABEL_KEYS: Record<(typeof ANALYTICS_TABS)[number], string> 
   productivity: "tabs.productivityAnalytics",
   workflow: "tabs.workflowIntelligence",
   savings: "tabs.headroomSavings",
+  latency: "tabs.latency",
 };
 
 // ── Main page ─────────────────────────────────────────────────────────────────
@@ -1386,6 +1395,8 @@ export function Analytics() {
             )}
 
             {activeTab === "savings" && <HeadroomSavings />}
+
+            {activeTab === "latency" && <ToolLatencyPanel />}
 
             {activeTab === "workflow" && (
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">

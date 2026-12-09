@@ -5,9 +5,10 @@
 
 const { Router } = require("express");
 const { stmts, db } = require("../db");
-const { parseSources } = require("../lib/source-filter");
+const { parseSources, sessionIdInSourcesClause } = require("../lib/source-filter");
 const { parseProviders } = require("../lib/provider-filter");
 const scoped = require("../lib/scoped-stats");
+const { toolLatency } = require("../lib/agent-lanes");
 
 const { calculateProviderCost } = require("./pricing");
 
@@ -96,6 +97,27 @@ router.get("/", (req, res) => {
     agents_by_status: Object.fromEntries(agentsByStatus.map((r) => [r.status, r.count])),
     sessions_by_status: Object.fromEntries(sessionsByStatus.map((r) => [r.status, r.count])),
   });
+});
+
+/**
+ * GET /tool-latency?hours=24 — Per-tool latency (PreToolUse -> PostToolUse) across sessions in the
+ * last `hours` (1..168, default 24): last, min, max, p95 and recent samples for sparklines.
+ */
+router.get("/tool-latency", (req, res) => {
+  const raw = parseInt(req.query.hours, 10);
+  const hours = Number.isFinite(raw) && raw > 0 ? Math.min(raw, 168) : 24;
+  const since = new Date(Date.now() - hours * 3600e3).toISOString();
+  const sf = sessionIdInSourcesClause(parseSources(req), "session_id");
+  const rows = db
+    .prepare(
+      `SELECT agent_id, event_type, tool_name, created_at,
+              CASE WHEN json_valid(data) THEN json_extract(data, '$.tool_use_id') END AS tool_use_id
+       FROM events
+       WHERE created_at >= ? AND event_type IN ('PreToolUse','PostToolUse','PostToolUseFailure')
+       ${sf.clause ? `AND ${sf.clause}` : ""}`
+    )
+    .all(since, ...sf.params);
+  res.json({ hours, tools: toolLatency(rows) });
 });
 
 module.exports = router;

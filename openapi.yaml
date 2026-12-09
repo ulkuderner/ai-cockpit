@@ -63,6 +63,8 @@ tags:
     description: Web Push notification subscriptions and broadcast (VAPID); also fires native Electron notifications when hosted in the desktop app
   - name: Headroom
     description: 'Local Headroom token-compression proxy on 127.0.0.1:6767: lifecycle, routing of cockpit runs and (opt-in) interactive sessions, savings, learnings and addons. Writes that touch files outside the cockpit or install software need `confirm: true` and answer 428 with what they would change otherwise.'
+  - name: Worktrees
+    description: Git worktrees of repos the cockpit already knows (flow runs, Run Agent runs, the community clone).
 components:
   parameters:
     SessionIdPath:
@@ -11134,6 +11136,68 @@ paths:
       responses:
         '200':
           description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+  /api/worktrees:
+    get:
+      tags:
+        - Worktrees
+      operationId: listWorktrees
+      summary: Worktrees of known repos
+      description: '`git worktree list --porcelain` per known repo. Each worktree: path, branch, head, main, detached, locked, missing, dirty, upstream, base (upstream, else the main worktree''s branch), ahead/behind against base, merged (branch tip is an ancestor of the main branch), created_at, run (the oldest flow run in that directory: id, flow, status) and removable (not main, not locked, clean and merged).'
+      responses:
+        '200':
+          description: '{ repos: [{ repo, main_branch, worktrees, error? }] }'
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+  /api/worktrees/remove:
+    post:
+      tags:
+        - Worktrees
+      operationId: removeWorktree
+      summary: Remove a clean, merged worktree
+      description: Runs `git worktree remove <path>` (never --force; the branch is kept) only when `path` is one of the listed worktrees, is not the main worktree and is still clean and merged at request time. Same-origin guarded.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - path
+              properties:
+                path:
+                  type: string
+      responses:
+        '200':
+          description: '{ removed: path }'
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+        '400':
+          description: Not a listed worktree, or the main worktree
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+        '403':
+          description: Cross-origin request
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+        '409':
+          description: Dirty, unmerged or locked; or git refused
           content:
             application/json:
               schema:

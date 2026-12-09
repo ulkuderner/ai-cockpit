@@ -580,6 +580,28 @@
       "raiseCap": "Tavanı artır ve devam et",
       "approvalNote": "Akış dosyası ya da rol istemleri değişirse yeniden onay istenir.",
       "answerFailed": "Cevap gönderilemedi: {{message}}"
+    },
+    "replay": {
+      "title": "Tekrar oynat",
+      "scrub": "Koşuyu zamanda gez"
+    },
+    "compare": {
+      "title": "Koşu karşılaştır",
+      "pick": "Karşılaştırılacak koşu",
+      "choose": "Koşu seç",
+      "table": "Koşu karşılaştırması",
+      "total": "Toplam",
+      "saved": "Sıkıştırma kazancı: bu {{a}}, diğer {{b}}",
+      "col": {
+        "step": "Adım",
+        "durThis": "Süre (bu)",
+        "durOther": "Süre (diğer)",
+        "durDelta": "Süre farkı",
+        "costThis": "Maliyet (bu)",
+        "costOther": "Maliyet (diğer)",
+        "costDelta": "Maliyet farkı",
+        "outcome": "Sonuç (bu / diğer)"
+      }
     }
   },
   "models": {
@@ -769,5 +791,33 @@
     "dailyLimit": "Günlük limit (USD)",
     "weeklyLimit": "Haftalık limit (USD)",
     "off": "Kapalı"
+  },
+  "worktrees": {
+    "title": "Worktree'ler",
+    "hint": "Yalnız temiz ve birleşmiş olanlar temizlenebilir; dal silinmez.",
+    "main": "Ana",
+    "missing": "Yok",
+    "dirty": "Kirli",
+    "clean": "Temiz",
+    "merged": "Birleşmiş",
+    "locked": "Kilitli",
+    "detached": "bağımsız HEAD",
+    "against": "{{base}} dalına göre",
+    "col": {
+      "path": "Yol",
+      "branch": "Dal",
+      "aheadBehind": "Önde / geride",
+      "status": "Durum",
+      "age": "Yaş",
+      "run": "Koşu",
+      "actions": "İşlemler"
+    },
+    "remove": "Temizle",
+    "removeLabel": "Temizle {{path}}",
+    "confirmTitle": "Worktree kaldırılsın mı?",
+    "confirmMessage": "{{path}} klasörü git worktree remove ile kaldırılır. {{branch}} dalı silinmez.",
+    "confirm": "Kaldır",
+    "cancel": "Vazgeç",
+    "removeFailed": "Worktree kaldırılamadı: {{message}}"
   }
 }

@@ -108,6 +108,7 @@ function createApp() {
   app.use("/api/plan", require("./routes/plan"));
   app.use("/api/decisions", require("./routes/decisions"));
   app.use("/api/flows", require("./routes/flows"));
+  app.use("/api/worktrees", require("./routes/worktrees"));
   app.use("/api/telemetry", require("./routes/telemetry"));
   app.use("/api/community", require("./routes/community"));
   app.use("/api/suggestions", require("./routes/suggestions"));

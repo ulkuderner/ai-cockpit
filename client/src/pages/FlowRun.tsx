@@ -1,6 +1,6 @@
 /**
  * @file FlowRun.tsx
- * @description AI Cockpit flow (akislar) run page: header with status, cost and time, the step strip with its back arrow, the step table (round, agent, cost, session, Log / Çıktı / Buradan başlat) and a side panel for run files. Polls every 3 seconds while the run is running.
+ * @description AI Cockpit flow (akislar) run page: header with status, cost and time, the step strip with its back arrow, the step table (round, agent, cost, session, Log / Çıktı / Buradan başlat), replay and comparison with another run once finished, and a side panel for run files. Polls every 3 seconds while the run is running.
  * @author Caglar Ulkuderner
  */
 
@@ -12,6 +12,8 @@ import { Chip } from "../components/decisions/Rows";
 import { FilePanel, type FilePanelState } from "../components/flows/FilePanel";
 import { FlowStatusChip, type ChipStatus } from "../components/flows/FlowStatusChip";
 import { StepStrip } from "../components/flows/StepStrip";
+import { RunReplay } from "../components/flows/RunReplay";
+import { RunCompare } from "../components/flows/RunCompare";
 import { clock, usd } from "../components/flows/format";
 
 const FOCUS = "focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent";
@@ -268,6 +270,12 @@ export default function FlowRun() {
           </tbody>
         </table>
       </div>
+      {canRestart && (
+        <>
+          <RunReplay key={run.id} run={run} />
+          <RunCompare run={run} />
+        </>
+      )}
       {panel && <FilePanel {...panel} onClose={() => setPanel(null)} />}
     </div>
   );

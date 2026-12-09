@@ -61,6 +61,7 @@ vi.mock("../../lib/cockpit", async (importOriginal) => {
     ...actual,
     cockpit: {
       flow: vi.fn(() => Promise.resolve({ run: current })),
+      flows: vi.fn(() => Promise.resolve({ runs: [] })),
       flowFile: vi.fn(() => Promise.resolve("log satiri bir")),
       stopFlow: vi.fn(() => Promise.resolve({ run: current })),
       retryFlow: vi.fn(() => Promise.resolve({ run: current })),

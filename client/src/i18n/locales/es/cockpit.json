@@ -580,6 +580,28 @@
       "raiseCap": "Subir el tope y continuar",
       "approvalNote": "Si cambia el archivo del flujo o los prompts de rol, se pide aprobación de nuevo.",
       "answerFailed": "No se pudo enviar la respuesta: {{message}}"
+    },
+    "replay": {
+      "title": "Replay",
+      "scrub": "Scrub through the run"
+    },
+    "compare": {
+      "title": "Compare runs",
+      "pick": "Run to compare",
+      "choose": "Pick a run",
+      "table": "Run comparison",
+      "total": "Total",
+      "saved": "Compression saving: this {{a}}, other {{b}}",
+      "col": {
+        "step": "Step",
+        "durThis": "Time (this)",
+        "durOther": "Time (other)",
+        "durDelta": "Time delta",
+        "costThis": "Cost (this)",
+        "costOther": "Cost (other)",
+        "costDelta": "Cost delta",
+        "outcome": "Outcome (this / other)"
+      }
     }
   },
   "models": {
@@ -769,5 +791,33 @@
     "dailyLimit": "Daily limit (USD)",
     "weeklyLimit": "Weekly limit (USD)",
     "off": "Off"
+  },
+  "worktrees": {
+    "title": "Worktrees",
+    "hint": "Only clean, merged ones can be cleaned up; the branch is kept.",
+    "main": "Main",
+    "missing": "Missing",
+    "dirty": "Dirty",
+    "clean": "Clean",
+    "merged": "Merged",
+    "locked": "Locked",
+    "detached": "detached HEAD",
+    "against": "against {{base}}",
+    "col": {
+      "path": "Path",
+      "branch": "Branch",
+      "aheadBehind": "Ahead / behind",
+      "status": "Status",
+      "age": "Age",
+      "run": "Run",
+      "actions": "Actions"
+    },
+    "remove": "Clean up",
+    "removeLabel": "Clean up {{path}}",
+    "confirmTitle": "Remove worktree?",
+    "confirmMessage": "The {{path}} folder is removed with git worktree remove. The {{branch}} branch is kept.",
+    "confirm": "Remove",
+    "cancel": "Cancel",
+    "removeFailed": "Could not remove worktree: {{message}}"
   }
 }

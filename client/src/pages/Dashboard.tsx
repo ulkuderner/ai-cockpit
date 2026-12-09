@@ -107,6 +107,7 @@ import { LimitsCard } from "../components/LimitsCard";
 import { TelemetryCard } from "../components/TelemetryCard";
 import { RereadsCard } from "../components/RereadsCard";
 import { AttentionQueue } from "../components/AttentionQueue";
+import { WorktreePanel } from "../components/WorktreePanel";
 import { BudgetCard } from "../components/BudgetCard";
 import { PriceChangeNotice } from "../components/PriceSync";
 import { CostCoverage } from "../components/CostCoverage";
@@ -1488,6 +1489,7 @@ export function Dashboard() {
           </div>
 
           <RereadsCard />
+          <WorktreePanel />
 
           <CostCoverage scope={scope} unpriced={unpriced} />
           {error && (

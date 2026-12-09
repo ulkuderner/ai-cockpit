@@ -734,6 +734,20 @@
       "onOther": "Açık, ama başka bir araç (ör. Headroom.app) ayarlamış; kokpit dokunmaz.",
       "conflict": "{{file}} başka bir adrese yönlendiriyor ({{current}}). Kokpit bunu değiştirmez.",
       "reverted": "Vekil yanıt vermediği için genel yönlendirme {{at}} tarihinde geri alındı."
+    },
+    "addons": {
+      "title": "Token tasarrufu eklentileri",
+      "hint": "Headroom ile birlikte işe yarayan araçlar. Kur, komutları gösterir; onaylamadan hiçbir şey indirilmez.",
+      "installed": "Kurulu",
+      "missing": "Kurulu değil",
+      "install": "Kur",
+      "installLabel": "Kur: {{name}}",
+      "willRun": "Şu komutlar çalışacak:",
+      "confirm": "Onayla ve kur",
+      "mcpOn": "Claude'da headroom MCP aracı var",
+      "mcpOff": "Claude'da headroom MCP aracı yok",
+      "hookOn": "rtk hook'u etkin",
+      "hookOff": "rtk hook'u yok"
     }
   }
 }

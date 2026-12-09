@@ -64,6 +64,7 @@
 
 import { PriceSyncCard } from "../components/PriceSync";
 import { HeadroomCard } from "../components/HeadroomCard";
+import { AddonsPanel } from "../components/AddonsPanel";
 import { useEffect, useState, useCallback, useRef, useSyncExternalStore, Fragment } from "react";
 import { useTranslation } from "react-i18next";
 import {
@@ -2441,6 +2442,7 @@ export function Settings() {
       <div id="prices" className="scroll-mt-24">
         <PriceSyncCard />
         <HeadroomCard />
+        <AddonsPanel />
       </div>
 
       {/* ─── CLAUDE PRICING ─── */}

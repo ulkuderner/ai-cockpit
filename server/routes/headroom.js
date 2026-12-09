@@ -11,6 +11,7 @@ const savings = require("../lib/headroom/savings");
 const { cli } = require("../lib/headroom/cli");
 const learn = require("../lib/headroom/learn");
 const globalRouting = require("../lib/headroom/global-routing");
+const addons = require("../lib/headroom/addons");
 const { __sameOriginGuard } = require("./run");
 
 const router = Router();
@@ -48,6 +49,20 @@ router.get(
     routingPlan: globalRouting.plan(),
     routingEvent: globalRouting.lastEvent(),
   }))
+);
+router.get(
+  "/addons",
+  wrap(() => addons.list())
+);
+router.post(
+  "/addons/:id/install",
+  __sameOriginGuard,
+  wrap((req) =>
+    addons.install(String(req.params.id), {
+      confirm: req.body?.confirm === true,
+      ...(deps.addonExec ? { execImpl: deps.addonExec } : {}),
+    })
+  )
 );
 router.post(
   "/routing",

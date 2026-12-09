@@ -734,6 +734,20 @@
       "onOther": "On, but set by another tool (e.g. Headroom.app); the cockpit leaves it alone.",
       "conflict": "{{file}} points at another address ({{current}}). The cockpit will not change it.",
       "reverted": "Global routing was undone at {{at}} because the proxy stopped answering."
+    },
+    "addons": {
+      "title": "Token-saving addons",
+      "hint": "Tools that work alongside Headroom. Install shows the commands; nothing is downloaded until you confirm.",
+      "installed": "Installed",
+      "missing": "Not installed",
+      "install": "Install",
+      "installLabel": "Install: {{name}}",
+      "willRun": "These commands will run:",
+      "confirm": "Confirm and install",
+      "mcpOn": "headroom MCP tool is in Claude",
+      "mcpOff": "headroom MCP tool is not in Claude",
+      "hookOn": "rtk hook is active",
+      "hookOff": "rtk hook is not set"
     }
   }
 }

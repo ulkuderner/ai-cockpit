@@ -9,8 +9,7 @@ const { getProjectAccess } = require("./users");
 
 /** null = unrestricted, otherwise the Set of project keys the user may see. */
 function scopeFor(user) {
-  // authGuard always sets req.user; routers mounted without it (unit tests) stay unscoped.
-  if (!user) return null;
+  if (!user) return new Set(); // fail closed: no user, no data
   if (user.system || can(user, "proje:tumu") || user.all_projects) return null;
   return new Set(getProjectAccess(user.id));
 }

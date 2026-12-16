@@ -10,7 +10,7 @@ const { attachAgentCosts } = require("./pricing");
 const { parseSources, sessionIdInSourcesClause } = require("../lib/source-filter");
 const { parseProviders, sessionIdInProvidersClause } = require("../lib/provider-filter");
 const { getCodexProcessAgents } = require("../lib/codex-process-overlay");
-const { scopeFor, sessionIdScopeSql, canSeeProject } = require("../lib/scope");
+const { sessionIdScopeSql, canSeeProject } = require("../lib/scope");
 
 const router = Router();
 
@@ -45,7 +45,7 @@ router.get("/", (req, res) => {
   const providers = parseProviders(req);
 
   const projectScope = sessionIdScopeSql(req.user, "a.session_id");
-  const restricted = !!scopeFor(req.user);
+  const restricted = projectScope.sql !== "1=1";
 
   let rows;
   if (session_id || sources || providers || restricted) {
@@ -171,6 +171,10 @@ router.post("/", (req, res) => {
     return res.status(400).json({
       error: { code: "INVALID_INPUT", message: "id, session_id, and name are required" },
     });
+  }
+  const target = stmts.getSession.get(session_id);
+  if (!target || !canSeeProject(req.user, target.project_key)) {
+    return res.status(404).json({ error: { code: "NOT_FOUND", message: "Session not found" } });
   }
 
   const existing = stmts.getAgent.get(id);

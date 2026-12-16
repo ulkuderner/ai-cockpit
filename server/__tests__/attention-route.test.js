@@ -20,6 +20,7 @@ process.env.DASHBOARD_DB_PATH = path.join(root, "test.db");
 process.env.AI_COCKPIT_HOME = path.join(root, "cockpit");
 const { db } = require("../db");
 const agentsRouter = require("../routes/agents");
+const { SYSTEM_USER } = require("../lib/auth");
 
 let server;
 let base;
@@ -48,6 +49,7 @@ before(async () => {
   ag.run("busy", "s1", "Busy", "subagent", "working", iso(-100e3), null, null, null);
 
   const app = express();
+  app.use((req, _res, next) => ((req.user = SYSTEM_USER), next()));
   app.use("/api/agents", agentsRouter);
   await new Promise((r) => (server = app.listen(0, "127.0.0.1", r)));
   base = `http://127.0.0.1:${server.address().port}/api`;

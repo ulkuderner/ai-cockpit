@@ -8,6 +8,7 @@ const os = require("os");
 const path = require("path");
 const { execFile } = require("child_process");
 const { db } = require("../db");
+const { scopeSql } = require("./scope");
 const { getLimits } = require("./usage-limits");
 
 const home = () => os.homedir();
@@ -78,34 +79,36 @@ function refreshCursor() {
   });
 }
 
-function today(provider) {
+function today(provider, user) {
+  const ps = scopeSql(user, "project_key");
   try {
     const row = db
       .prepare(
-        `SELECT COUNT(*) AS sessions FROM sessions WHERE provider = ? AND started_at >= date('now','localtime','start of day','utc')`
+        `SELECT COUNT(*) AS sessions FROM sessions WHERE provider = ? AND started_at >= date('now','localtime','start of day','utc') AND ${ps.sql}`
       )
-      .get(provider);
+      .get(provider, ...ps.params);
     return row.sessions;
   } catch {
     return null;
   }
 }
 
-function geminiRequestsToday() {
+function geminiRequestsToday(user) {
+  const ps = scopeSql(user, "s.project_key");
   try {
     return db
       .prepare(
         `SELECT COUNT(*) AS n FROM events e JOIN sessions s ON s.id = e.session_id
          WHERE s.provider = 'gemini' AND e.event_type = 'gemini_response_message'
-           AND e.created_at >= date('now','localtime','start of day','utc')`
+           AND e.created_at >= date('now','localtime','start of day','utc') AND ${ps.sql}`
       )
-      .get().n;
+      .get(...ps.params).n;
   } catch {
     return null;
   }
 }
 
-function list() {
+function list(user) {
   refreshCursor();
   const limits = getLimits();
   const out = [];
@@ -117,7 +120,7 @@ function list() {
       name: "Claude Code",
       plan: claudePlan(claudeAcct),
       windows: limits.claude,
-      sessions_today: today("claude"),
+      sessions_today: today("claude", user),
       dashboard: "https://claude.ai/settings/usage",
       note: limits.claude ? null : "statusline",
     });
@@ -130,7 +133,7 @@ function list() {
       name: "Codex",
       plan: codexPlan(codexAuth),
       windows: limits.codex,
-      sessions_today: today("codex"),
+      sessions_today: today("codex", user),
       dashboard: "https://chatgpt.com/codex/settings/usage",
       note: null,
     });
@@ -142,7 +145,7 @@ function list() {
       name: "Cursor",
       plan: cursorCache.plan,
       windows: null,
-      sessions_today: today("cursor"),
+      sessions_today: today("cursor", user),
       dashboard: "https://cursor.com/dashboard?tab=usage",
       note: "no-local-quota",
     });
@@ -155,8 +158,8 @@ function list() {
       name: "Gemini CLI",
       plan: geminiAuth(geminiSettings),
       windows: null,
-      sessions_today: today("gemini"),
-      requests_today: geminiRequestsToday(),
+      sessions_today: today("gemini", user),
+      requests_today: geminiRequestsToday(user),
       dashboard: "https://aistudio.google.com/usage",
       note: "no-local-quota",
     });

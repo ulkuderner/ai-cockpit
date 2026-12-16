@@ -16,6 +16,8 @@ const {
   sessionIdInSourcesClause,
 } = require("../lib/source-filter");
 
+const { projectKeys, canSeeProject, sessionIdScopeSql } = require("../lib/scope");
+
 const router = Router();
 
 function requestScope(req) {
@@ -23,6 +25,8 @@ function requestScope(req) {
     status: req.query.status || null,
     providers: parseProviders(req),
     sources: parseSources(req),
+    projects: projectKeys(req.user),
+    user: req.user,
   };
 }
 
@@ -32,9 +36,19 @@ function normalizedScope(scopeOrStatus) {
       status: scopeOrStatus.status || null,
       providers: scopeOrStatus.providers || null,
       sources: scopeOrStatus.sources || null,
+      projects: scopeOrStatus.projects || null,
+      user: scopeOrStatus.user,
     };
   }
-  return { status: scopeOrStatus || null, providers: null, sources: null };
+  return { status: scopeOrStatus || null, providers: null, sources: null, projects: null };
+}
+
+// projects: null = unrestricted, [] = nothing visible.
+function pushProjects(scope, column, clauses, params) {
+  if (!scope.projects) return;
+  if (scope.projects.length === 0) return void clauses.push("0=1");
+  clauses.push(`${column} IN (${scope.projects.map(() => "?").join(",")})`);
+  params.push(...scope.projects);
 }
 
 function includesProvider(scopeOrStatus, provider) {
@@ -46,6 +60,7 @@ function scopedSessionExists(session, scopeOrStatus) {
   if (!session) return false;
   const scope = normalizedScope(scopeOrStatus);
   return (
+    canSeeProject(scope.user, session.project_key) &&
     includesProvider(scope, session.provider || "claude") &&
     (!scope.sources || scope.sources.includes(session.source || "local"))
   );
@@ -155,6 +170,7 @@ function statusClause(scopeOrStatus, alias = "s") {
     clauses.push(sources.clause);
     params.push(...sources.params);
   }
+  pushProjects(scope, `${alias}.project_key`, clauses, params);
   return { clause: clauses.length ? ` AND ${clauses.join(" AND ")}` : "", params };
 }
 
@@ -176,6 +192,13 @@ function sessionIdFilter(scopeOrStatus, sessionIdColumn = "session_id") {
   if (sources.clause) {
     clauses.push(sources.clause.replace(/^ AND /, ""));
     params.push(...sources.params);
+  }
+  const p = [];
+  const c = [];
+  pushProjects(scope, "project_key", c, p);
+  if (c.length) {
+    clauses.push(`${sessionIdColumn} IN (SELECT id FROM sessions WHERE ${c[0]})`);
+    params.push(...p);
   }
   return { clause: clauses.length ? ` AND ${clauses.join(" AND ")}` : "", params };
 }
@@ -888,20 +911,31 @@ router.get("/runs", (req, res) => {
     const status = req.query.status && req.query.status !== "all" ? req.query.status : null;
     const sessionId = req.query.session_id || null;
 
-    let rows;
+    const ps = sessionIdScopeSql(req.user, "session_id");
+    const where = [ps.sql];
+    const params = [...ps.params];
     if (sessionId) {
-      rows = stmts.listWorkflowsBySessionFilter.all(sessionId, limit, offset);
-    } else if (status) {
-      rows = stmts.listWorkflowsByStatus.all(status, limit, offset);
-    } else {
-      rows = stmts.listWorkflows.all(limit, offset);
+      where.push("session_id = ?");
+      params.push(sessionId);
     }
+    if (status) where.push("status = ?");
+    const rows = db
+      .prepare(
+        `SELECT * FROM workflows WHERE ${where.join(" AND ")}
+         ORDER BY COALESCE(started_at, created_at) DESC LIMIT ? OFFSET ?`
+      )
+      .all(...params, ...(status ? [status] : []), limit, offset);
 
-    const total = status
-      ? stmts.countWorkflowsByStatus.get(status).n
-      : stmts.countWorkflows.get().n;
+    const total = db
+      .prepare(
+        `SELECT COUNT(*) AS n FROM workflows WHERE ${ps.sql}${status ? " AND status = ?" : ""}`
+      )
+      .get(...ps.params, ...(status ? [status] : [])).n;
     const counts = {};
-    for (const r of stmts.workflowStatusCounts.all()) counts[r.status] = r.n;
+    for (const r of db
+      .prepare(`SELECT status, COUNT(*) AS n FROM workflows WHERE ${ps.sql} GROUP BY status`)
+      .all(...ps.params))
+      counts[r.status] = r.n;
 
     res.json({ runs: rows.map(hydrateWorkflow), total, counts, limit, offset });
   } catch (err) {
@@ -918,7 +952,8 @@ router.get("/runs/:runId", (req, res) => {
         .json({ error: { code: "WORKFLOW_NOT_FOUND", message: "Workflow run not found" } });
     }
     const wf = stmts.getWorkflow.get(req.params.runId);
-    if (!wf) {
+    const wfSession = wf && stmts.getSession.get(wf.session_id);
+    if (!wf || !canSeeProject(req.user, wfSession?.project_key)) {
       return res
         .status(404)
         .json({ error: { code: "WORKFLOW_NOT_FOUND", message: "Workflow run not found" } });

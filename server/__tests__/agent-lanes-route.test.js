@@ -18,6 +18,7 @@ process.env.DASHBOARD_DATA_DIR = path.join(root, "data");
 process.env.DASHBOARD_DB_PATH = path.join(root, "test.db");
 process.env.AI_COCKPIT_HOME = path.join(root, "cockpit");
 const { db } = require("../db");
+const { SYSTEM_USER } = require("../lib/auth");
 const sessionsRouter = require("../routes/sessions");
 const analyticsRouter = require("../routes/analytics");
 
@@ -81,6 +82,7 @@ before(async () => {
   );
 
   const app = express();
+  app.use((req, _res, next) => ((req.user = SYSTEM_USER), next()));
   app.use("/api/sessions", sessionsRouter);
   app.use("/api/analytics", analyticsRouter);
   await new Promise((r) => (server = app.listen(0, "127.0.0.1", r)));

@@ -14,7 +14,7 @@ const { setImmediate: yieldToEventLoop } = require("node:timers/promises");
 const { stmts, db, readRowsQuery, TASK_EVENTS_SQL } = require("../db");
 const { broadcast } = require("../websocket");
 const { stampSession, ownerOfReq } = require("../lib/users");
-const { scopeFor, scopeSql, ownerSql, canSeeProject } = require("../lib/scope");
+const { scopeSql, ownerSql, canSeeProject } = require("../lib/scope");
 const { calculateProviderCost, attachAgentCosts } = require("./pricing");
 const { parseSources, sourceColumnClause } = require("../lib/source-filter");
 const { parseProviders, providerColumnClause } = require("../lib/provider-filter");
@@ -304,7 +304,8 @@ router.get("/", (req, res, next) => {
     params.push(...providerFilter.params);
   }
 
-  for (const f of [scopeSql(req.user), ownerSql(req)]) {
+  const projectFilter = scopeSql(req.user);
+  for (const f of [projectFilter, ownerSql(req)]) {
     where.push(f.sql);
     params.push(...f.params);
   }
@@ -443,7 +444,7 @@ router.get("/", (req, res, next) => {
     includesLocal &&
     includesCodex &&
     offset === 0 &&
-    !scopeFor(req.user) &&
+    projectFilter.sql === "1=1" &&
     req.query.owner !== "me"
       ? getCodexProcessSessions(
           db
@@ -497,8 +498,15 @@ router.get("/facets", (req, res) => {
     .all(...sourceFilter.params, ...providerFilter.params, ...projectFilter.params);
   // Distinct origins present in the data, so the UI can offer a source facet /
   // scope selector. Always includes at least 'local' (the column default).
-  const sources = stmts.distinctSessionSources.all().map((r) => r.source);
-  const providers = stmts.distinctSessionProviders.all().map((r) => r.provider);
+  const distinct = (col) =>
+    db
+      .prepare(
+        `SELECT DISTINCT ${col} FROM sessions s WHERE ${col} IS NOT NULL AND ${col} != '' AND ${projectFilter.sql} ORDER BY ${col}`
+      )
+      .all(...projectFilter.params)
+      .map((r) => r[col]);
+  const sources = distinct("source");
+  const providers = distinct("provider");
   res.json({ cwds: rows.map((r) => r.cwd), sources, providers });
 });
 

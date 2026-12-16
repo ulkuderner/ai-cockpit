@@ -7,18 +7,21 @@ const fs = require("fs");
 const path = require("path");
 const { Router } = require("express");
 const { db } = require("../db");
+const { scopeFor, scopeSql, sessionIdScopeSql } = require("../lib/scope");
 const plan = require("../lib/plan");
 const community = require("../lib/community");
 
 const router = Router();
 
 // shortcut: scans every session/agent row each request; add an index or cache if plans get slow with 10k+ sessions.
-function loadWork() {
+function loadWork(user) {
+  const ps = scopeSql(user, "project_key");
+  const asc = sessionIdScopeSql(user, "a.session_id");
   const sessions = db
     .prepare(
-      "SELECT id, name, card_prompt_preview, status, started_at, ended_at, cwd, transcript_path FROM sessions"
+      `SELECT id, name, card_prompt_preview, status, started_at, ended_at, cwd, transcript_path FROM sessions WHERE ${ps.sql}`
     )
-    .all()
+    .all(...ps.params)
     .map((s) => ({
       id: s.id,
       text: `${s.name || ""}\n${s.card_prompt_preview || ""}`,
@@ -32,9 +35,9 @@ function loadWork() {
   const agents = db
     .prepare(
       `SELECT a.name, a.task, a.status, a.started_at, a.ended_at, s.cwd
-       FROM agents a JOIN sessions s ON s.id = a.session_id WHERE a.type = 'subagent'`
+       FROM agents a JOIN sessions s ON s.id = a.session_id WHERE a.type = 'subagent' AND ${asc.sql}`
     )
-    .all()
+    .all(...asc.params)
     .map((a) => ({
       text: `${a.name || ""}\n${a.task || ""}`,
       started_at: a.started_at,
@@ -54,23 +57,24 @@ function loadWork() {
   for (const s of sessions) if (byId.has(s.id)) s.text += `\n${byId.get(s.id)}`;
   // Prompts sent to subagents / Cursor / Codex name the task ("Task 17a: ..."): they date the task's start.
   // Zero length on purpose: the orchestrating session spans many tasks, so its time is not this task's.
-  const sent = require("../lib/dispatches")
-    .list({ limit: 500 })
-    .items.map((d) => ({
-      text: d.prompt,
-      started_at: d.at,
-      ended_at: d.at,
-      live: false,
-      label: d.target,
-      cwd: d.cwd,
-    }));
+  // Dispatches are scoped in Task 9: restricted users get none.
+  const sent = (
+    scopeFor(user) ? { items: [] } : require("../lib/dispatches").list({ limit: 500 })
+  ).items.map((d) => ({
+    text: d.prompt,
+    started_at: d.at,
+    ended_at: d.at,
+    live: false,
+    label: d.target,
+    cwd: d.cwd,
+  }));
   return [...sessions, ...agents, ...sent];
 }
 
 /** Configured plans plus the ones found in repos agents work in: both accept status and order edits. */
-function knownPlan(state, planId) {
+function knownPlan(state, planId, user) {
   if (state.plans.some((p) => p.id === planId)) return true;
-  return plan.discoverPlans(loadWork(), state.plans).plans.some((p) => p.id === planId);
+  return plan.discoverPlans(loadWork(user), state.plans).plans.some((p) => p.id === planId);
 }
 
 /** Adds `cost` to every plan task: its issue's cost through the `<!-- issue:#n -->` marker, else null. */
@@ -115,9 +119,9 @@ function withCosts(built) {
   return attachPlanCosts(built, markdown, costOf);
 }
 
-router.get("/", (_req, res) => {
+router.get("/", (req, res) => {
   const state = plan.readState();
-  const work = loadWork();
+  const work = loadWork(req.user);
   // Plans of other projects agents work in are found on their own; the page asks for the rest.
   const found = plan.discoverPlans(work, state.plans);
   res.json({
@@ -152,7 +156,7 @@ router.patch("/:planId/tasks/:taskId", (req, res) => {
   if (!plan.STATUSES.has(status))
     return res.status(400).json({ error: "status: todo | done | blocked" });
   const state = plan.readState();
-  if (!knownPlan(state, planId)) return res.status(404).json({ error: "plan yok" });
+  if (!knownPlan(state, planId, req.user)) return res.status(404).json({ error: "plan yok" });
   state.tasks[planId] = state.tasks[planId] || {};
   if (status === "todo") delete state.tasks[planId][taskId];
   else state.tasks[planId][taskId] = { status, at: new Date().toISOString() };
@@ -167,7 +171,8 @@ router.put("/:planId/order", (req, res) => {
     return res.status(400).json({ error: "order dizisi gerekli" });
   }
   const state = plan.readState();
-  if (!knownPlan(state, req.params.planId)) return res.status(404).json({ error: "plan yok" });
+  if (!knownPlan(state, req.params.planId, req.user))
+    return res.status(404).json({ error: "plan yok" });
   state.order[req.params.planId] = order.map((x) => x.toLowerCase());
   plan.writeState(state);
   res.json({ ok: true });
@@ -175,3 +180,4 @@ router.put("/:planId/order", (req, res) => {
 
 module.exports = router;
 module.exports.attachPlanCosts = attachPlanCosts;
+module.exports.loadWork = loadWork;

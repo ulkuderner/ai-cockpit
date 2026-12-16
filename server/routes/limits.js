@@ -19,9 +19,9 @@ router.get("/", (_req, res) => {
 });
 
 // AI Cockpit: every AI subscription set up on this machine, with plan, windows and today's activity.
-router.get("/subscriptions", (_req, res) => {
+router.get("/subscriptions", (req, res) => {
   try {
-    res.json(require("../lib/subscriptions").list());
+    res.json(require("../lib/subscriptions").list(req.user));
   } catch {
     res.json({ items: [] });
   }

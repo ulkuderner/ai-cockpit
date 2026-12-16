@@ -19,7 +19,7 @@
 - Genel ayar düzenlemelerinde çit: `# >>> ai-cockpit:headroom >>>` / `# <<< ai-cockpit:headroom <<<` (TOML ve kabuk); JSON'da `env` anahtarı + yan dosyada kayıt. Her düzenlemeden önce `<dosya>.ai-cockpit-<ISO zaman>.bak`.
 - Hiçbir indirme, kurulum, launchd ajanı yazımı ya da `learn --apply`, istekte geçerli bir onay belirteci (`confirm`) yoksa yapılmaz.
 - Kokpit veritabanına istem içeriği yazılmaz; yalnız sayılar.
-- Arayüz metinleri Türkçe; her yeni i18n anahtarı tüm yerel dosyalara eklenir (`.claude/rules/i18n-parity.md`). Belgelerde HugVet/GGVet geçmez. Commit'lerde AI atfı yok, `--no-verify` yok, push yok.
+- Arayüz metinleri Türkçe; her yeni i18n anahtarı tüm yerel dosyalara eklenir (`.claude/rules/i18n-parity.md`). Belgelerde başka iç projelerin adları geçmez. Commit'lerde AI atfı yok, `--no-verify` yok, push yok.
 - Hiçbir yeni npm bağımlılığı eklenmez.
 
 ## Review Focus

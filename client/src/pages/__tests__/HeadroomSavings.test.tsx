@@ -26,7 +26,7 @@ const savings = {
     { name: "akis-1", label: "akis-1", requests: 2, tokens: 40, usd: 0.1 },
     {
       name: "ef54a67e9c9a389d1e5b3d46f1b6762af3c20fdc",
-      label: "GGVet",
+      label: "demo-app",
       requests: 1,
       tokens: 9,
       usd: 0.05,
@@ -51,7 +51,7 @@ describe("HeadroomSavings", () => {
     expect(await screen.findByText("$3.50")).toBeTruthy();
     expect(screen.getByText("Claude")).toBeTruthy();
     expect(screen.getByText("akis-1")).toBeTruthy();
-    expect(screen.getByText("GGVet").getAttribute("title")).toBe(
+    expect(screen.getByText("demo-app").getAttribute("title")).toBe(
       "ef54a67e9c9a389d1e5b3d46f1b6762af3c20fdc"
     );
   });

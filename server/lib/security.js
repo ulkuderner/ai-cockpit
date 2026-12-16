@@ -68,6 +68,20 @@ function isHostAllowed(hostHeader) {
  * — a rebound attacker domain arrives with its own Host (e.g. evil.example) and
  * is refused even though the TCP connection is local→local.
  */
+/**
+ * Multi-user loopback exemption: behind a same-host reverse proxy a request with no
+ * X-Forwarded-For still looks like 127.0.0.1, so trust only a genuinely local call:
+ * loopback socket, no proxy headers, loopback Host.
+ */
+const PROXY_HEADERS = ["x-forwarded-for", "x-forwarded-proto", "forwarded", "x-real-ip"];
+function isDirectLoopback(req) {
+  return (
+    isLoopbackIp(req.socket && req.socket.remoteAddress) &&
+    !PROXY_HEADERS.some((h) => req.headers[h] !== undefined) &&
+    isLoopbackHostname(hostnameOf(req.headers.host))
+  );
+}
+
 function hostGuard(req, res, next) {
   if (isHostAllowed(req.headers.host)) return next();
   return res.status(403).json({ error: { code: "EBADHOST", message: "host not allowed" } });
@@ -248,7 +262,7 @@ function hookGuard(req, res, next) {
     const push = getRemotePushToken();
     if (push && tokensMatch(headerOnly, push)) return next();
     if (agentTokenUser(req, provided)) return next();
-    if (isLoopbackIp(req.ip)) return next();
+    if (isDirectLoopback(req)) return next();
     return res
       .status(401)
       .json({ error: { code: "EUNAUTHORIZED", message: "missing or invalid hook token" } });

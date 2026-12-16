@@ -17,6 +17,7 @@ process.env.DASHBOARD_DB_PATH = path.join(root, "test.db");
 process.env.AI_COCKPIT_HOME = path.join(root, "cockpit");
 process.env.COCKPIT_LOCAL_OWNER_EMAIL = "local@profelis.com.tr";
 process.env.DASHBOARD_REMOTE_SYNC_MS = "0";
+process.env.DASHBOARD_ALLOWED_HOSTS = "kokpit.profelis.com.tr";
 delete process.env.DASHBOARD_TOKEN;
 delete process.env.DASHBOARD_TOKEN_FILE;
 delete process.env.DASHBOARD_HOOK_TOKEN;
@@ -156,6 +157,34 @@ test("a deactivated user's agent token is rejected", async () => {
   assert.equal((await hook("act-1", {}, { ...REMOTE_IP, "x-ccam-hook-token": token })).status, 200);
   users.updateUser(u.id, { active: false });
   assert.equal((await hook("act-2", {}, { ...REMOTE_IP, "x-ccam-hook-token": token })).status, 401);
+});
+
+// fetch cannot override Host; http.request can.
+const rawHook = (sid, headers) =>
+  new Promise((resolve, reject) => {
+    const body = JSON.stringify({
+      hook_type: "SessionStart",
+      data: { session_id: sid, cwd: root },
+    });
+    const req = require("node:http").request(
+      `${base}/hooks/event`,
+      { method: "POST", headers: json(headers) },
+      (res) => (res.resume(), resolve(res.statusCode))
+    );
+    req.on("error", reject).end(body);
+  });
+
+test("multi-user: loopback socket behind a proxy still needs a token", async () => {
+  assert.equal((await hook("px-1", {}, { "x-forwarded-proto": "https" })).status, 401);
+  assert.equal((await hook("px-2", {}, { "x-real-ip": "127.0.0.1" })).status, 401);
+  assert.equal((await hook("px-3", {}, { forwarded: "for=203.0.113.9" })).status, 401);
+  const { token } = await mintToken(admin);
+  assert.equal(await rawHook("px-4", { host: "kokpit.profelis.com.tr" }), 401);
+  assert.equal(
+    await rawHook("px-5", { host: "kokpit.profelis.com.tr", "x-ccam-hook-token": token }),
+    200
+  );
+  assert.equal((await hook("px-6")).status, 200);
 });
 
 test("a token in ?token= is not accepted on hooks", async () => {

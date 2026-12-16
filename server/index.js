@@ -35,6 +35,7 @@ const {
 } = require("./lib/security");
 
 const { authGuard, csrfGuard } = require("./lib/auth");
+const { requirePermission } = require("./lib/permissions");
 
 const sessionsRouter = require("./routes/sessions");
 const agentsRouter = require("./routes/agents");
@@ -83,7 +84,7 @@ function createApp() {
   // skips a request it already parsed, leaving the global 1 MB limit below unchanged elsewhere.
   app.use("/api/hooks/ingest-transcript", remotePushGuard, express.json({ limit: "8mb" }));
   app.use(express.json({ limit: "1mb" }));
-  app.use("/api", authGuard, csrfGuard);
+  app.use("/api", authGuard, csrfGuard, requirePermission);
   app.use("/api/hooks", hookGuard);
   app.use("/api/hooks/ag-ui", require("./routes/ag-ui"));
   app.use("/api/hooks/run-questions", require("./routes/run-questions"));

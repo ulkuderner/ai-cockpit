@@ -5,6 +5,7 @@
 
 const crypto = require("node:crypto");
 const express = require("express");
+const { ROLE_PERMISSIONS } = require("../lib/permissions");
 const { loadAuthConfig } = require("../lib/auth-config");
 const { createUser, findUserByEmail, updateUser } = require("../lib/users");
 const {
@@ -173,7 +174,7 @@ router.post("/logout", (req, res) => {
 });
 
 // Task 6 replaces this with can()-derived permissions.
-const permissionsFor = () => [];
+const permissionsFor = (user) => ROLE_PERMISSIONS[user.role] || [];
 
 router.get("/me", (req, res) => {
   if (!isMultiUser()) {

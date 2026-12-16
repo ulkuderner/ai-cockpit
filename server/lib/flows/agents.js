@@ -73,8 +73,66 @@ function spawnLogged(cmd, args, opts, logPath, timeoutMs) {
   return { promise, kill: () => killGroup(child) };
 }
 
-function runClaude({ prompt, cwd, model, timeoutMs, headroomProject, ownerUserId = null }) {
-  const spawner = require("../run-spawner");
+// model "auto": the supervisor starts the chain (and stamps owner per link); the poll follows
+// the handoff successor so one timer and one kill cover the whole chain.
+function runClaudeAuto({ prompt, cwd, timeoutMs, headroomProject, ownerUserId }, deps) {
+  const spawner = deps.spawner || require("../run-spawner");
+  const supervisor = deps.supervisor || require("../routing-supervisor");
+  const resolveChain = deps.resolveChain || require("../routing").resolveChain;
+  let cur = null;
+  let timer;
+  let poll;
+  let done = false;
+  let settle;
+  const sid = () => (cur ? (spawner.getRun(cur)?.sessionId ?? null) : null);
+  const finish = (exitCode) => {
+    if (done) return;
+    done = true;
+    clearInterval(poll);
+    clearTimeout(timer);
+    settle({ exitCode, sessionId: sid() });
+  };
+  const promise = new Promise((resolve, reject) => {
+    settle = resolve;
+    supervisor
+      .startChain({
+        chain: resolveChain({ cwd, runKind: "flow_step" }),
+        cwd,
+        runKind: "flow_step",
+        prompt,
+        mode: "headless",
+        permissionMode: "acceptEdits",
+        headroomProject,
+        ownerUserId,
+      })
+      .then((h) => {
+        if (done) return spawner.killRun(h.id);
+        cur = h.id;
+        poll = setInterval(() => {
+          const r = spawner.getRun(cur);
+          if (!r) return finish(1);
+          if (!["completed", "error", "killed"].includes(r.status)) return;
+          const next = supervisor.successor(cur);
+          if (next) cur = next;
+          else finish(r.exitCode ?? 1);
+        }, POLL_MS);
+        timer = setTimeout(() => {
+          spawner.killRun(cur);
+          finish(TIMEOUT_EXIT);
+        }, timeoutMs);
+      }, reject);
+  });
+  const kill = () => {
+    if (cur) spawner.killRun(cur);
+    finish(1);
+  };
+  return { promise, kill };
+}
+
+function runClaude(opts, deps = {}) {
+  if (opts.model === "auto") return runClaudeAuto(opts, deps);
+  const { prompt, cwd, model, timeoutMs, headroomProject, ownerUserId = null } = opts;
+  const spawner = deps.spawner || require("../run-spawner");
   let handle;
   let timer;
   let poll;
@@ -310,6 +368,7 @@ function sessionCostUsd(db, sessionId) {
 module.exports = {
   codexArgs,
   runAgent,
+  runClaude,
   runScript,
   sessionCostUsd,
   codexThreadId,

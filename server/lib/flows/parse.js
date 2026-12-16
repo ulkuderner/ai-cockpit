@@ -86,6 +86,8 @@ function parseFlow(text) {
         zaman_asimi_dk: dk,
       });
       if (raw.model != null) step.model = String(raw.model);
+      if (step.model === "auto" && raw.ajan !== "claude")
+        fail(`${at}.model: auto yalnız claude ajanında kullanılabilir`);
       if (raw.cikti != null) {
         path("cikti", raw.cikti);
         step.cikti = raw.cikti;

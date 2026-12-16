@@ -157,7 +157,23 @@ function stampRow(table, id, opts) {
                           THEN ? ELSE project_key END WHERE id = ?`
   ).run(owner, key, key, id);
 }
-const stampSession = (sessionId, opts = {}) => stampRow("sessions", sessionId, opts);
+// The one exception to "owner never changes": a session spawned by a cockpit run belongs to the
+// run's owner, even if the loopback hook first stamped it with the localOwnerEmail fallback.
+function adoptRunOwner(sessionId) {
+  const run = db
+    .prepare(
+      "SELECT owner_user_id FROM dashboard_runs WHERE session_id = ? AND owner_user_id IS NOT NULL LIMIT 1"
+    )
+    .get(sessionId);
+  if (!run) return;
+  db.prepare(
+    "UPDATE sessions SET owner_user_id = ? WHERE id = ? AND (owner_user_id IS NULL OR owner_user_id = ?)"
+  ).run(run.owner_user_id, sessionId, localOwnerId());
+}
+const stampSession = (sessionId, opts = {}) => {
+  stampRow("sessions", sessionId, opts);
+  if (opts.ownerUserId === undefined) adoptRunOwner(sessionId);
+};
 const stampRun = (table, id, opts = {}) => {
   if (!["dashboard_runs", "flow_runs"].includes(table)) throw new Error(`bad table ${table}`);
   stampRow(table, id, opts);
@@ -174,6 +190,7 @@ module.exports = {
   userForAgentToken,
   localOwnerId,
   stampSession,
+  adoptRunOwner,
   stampRun,
   hashSecret,
   newSecret,

@@ -2517,6 +2517,11 @@ router.post("/ingest-batch", (req, res) => {
         provider,
         REMOTE_PUSH_SOURCE
       );
+      stampSession(sessionId, {
+        ownerUserId: req.agentUser?.id,
+        remoteUrl: repoRemoteUrl,
+        cwd: body.cwd,
+      });
       session = stmts.getSession.get(sessionId);
     }
 

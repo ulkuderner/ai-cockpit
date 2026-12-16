@@ -7,6 +7,7 @@ const { projectKey, normalizeRemote } = require("../lib/project-key");
 
 test("normalizeRemote", () => {
   assert.equal(normalizeRemote("git@github.com:Owner/Repo.git"), "github.com/Owner/Repo");
+  assert.equal(normalizeRemote("github.com:a/b.git"), "github.com/a/b");
   assert.equal(normalizeRemote("https://GitHub.com/owner/repo/"), "github.com/owner/repo");
   assert.equal(
     normalizeRemote("ssh://git@git.profelis.com.tr:2222/grup/alt/proje.git"),

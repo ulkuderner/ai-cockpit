@@ -123,6 +123,90 @@ test("remote-push route accepts an agent token (guard passes), rejects none", as
   assert.equal((await post({ ...REMOTE_IP })).status, 503);
   assert.notEqual((await post({ ...REMOTE_IP, authorization: `Bearer ${token}` })).status, 401);
   assert.notEqual((await post({ ...REMOTE_IP, authorization: `Bearer ${token}` })).status, 503);
+  // the agent-token request is attributed to its owner when it creates a session
+  const b = await fetch(`${base}/hooks/ingest-batch`, {
+    method: "POST",
+    headers: json({ ...REMOTE_IP, authorization: `Bearer ${token}` }),
+    body: JSON.stringify({ session_id: "push-1", provider: "claude" }),
+  });
+  assert.equal(b.status, 200);
+  assert.equal(row("push-1").owner_user_id, member.id);
+});
+
+test("ingest-batch with an agent token stamps owner and project_key", async () => {
+  const { token } = await mintToken(member);
+  const r = await fetch(`${base}/hooks/ingest-batch`, {
+    method: "POST",
+    headers: json({ ...REMOTE_IP, authorization: `Bearer ${token}` }),
+    body: JSON.stringify({
+      session_id: "batch-1",
+      provider: "claude",
+      cwd: root,
+      repo_remote_url: "https://github.com/a/b.git",
+    }),
+  });
+  assert.equal(r.status, 200);
+  assert.equal(row("batch-1").owner_user_id, member.id);
+  assert.equal(row("batch-1").project_key, "github.com/a/b");
+});
+
+test("a deactivated user's agent token is rejected", async () => {
+  const u = users.createUser({ email: "gone@profelis.com.tr", role: "member" });
+  const { token } = await mintToken(u);
+  assert.equal((await hook("act-1", {}, { ...REMOTE_IP, "x-ccam-hook-token": token })).status, 200);
+  users.updateUser(u.id, { active: false });
+  assert.equal((await hook("act-2", {}, { ...REMOTE_IP, "x-ccam-hook-token": token })).status, 401);
+});
+
+test("a token in ?token= is not accepted on hooks", async () => {
+  const { token } = await mintToken(member);
+  const r = await fetch(`${base}/hooks/event?token=${token}`, {
+    method: "POST",
+    headers: json(REMOTE_IP),
+    body: JSON.stringify({ hook_type: "SessionStart", data: { session_id: "q-1" } }),
+  });
+  assert.equal(r.status, 401);
+});
+
+test("session of a cockpit run belongs to the run's owner, both orders", () => {
+  const run = (id, sid) =>
+    db
+      .prepare(
+        "INSERT INTO dashboard_runs (id, session_id, provider, mode, cwd, status, started_at) VALUES (?,?,?,?,?,?,?)"
+      )
+      .run(id, sid, "claude", "headless", root, "running", new Date().toISOString());
+  // session first (local owner), link afterwards via patchRun
+  db.prepare("INSERT INTO sessions (id, name, status, cwd) VALUES ('run-s1','x','active',?)").run(
+    root
+  );
+  users.stampSession("run-s1", { cwd: root });
+  assert.equal(row("run-s1").owner_user_id, local.id);
+  run("run-1", null);
+  users.stampRun("dashboard_runs", "run-1", { ownerUserId: member.id, cwd: root });
+  require("../lib/dashboard-runs").patchRun({ id: "run-1", sessionId: "run-s1" });
+  assert.equal(row("run-s1").owner_user_id, member.id);
+  // link first, session created afterwards by the loopback hook
+  run("run-2", "run-s2");
+  users.stampRun("dashboard_runs", "run-2", { ownerUserId: member.id, cwd: root });
+  db.prepare("INSERT INTO sessions (id, name, status, cwd) VALUES ('run-s2','x','active',?)").run(
+    root
+  );
+  users.stampSession("run-s2", { cwd: root });
+  assert.equal(row("run-s2").owner_user_id, member.id);
+  // an explicitly different owner is never taken over
+  db.prepare(
+    "INSERT INTO sessions (id, name, status, cwd, owner_user_id) VALUES ('run-s3','x','active',?,?)"
+  ).run(root, admin.id);
+  run("run-3", "run-s3");
+  users.stampRun("dashboard_runs", "run-3", { ownerUserId: member.id, cwd: root });
+  users.adoptRunOwner("run-s3");
+  assert.equal(row("run-s3").owner_user_id, admin.id);
+  // re-recording a run keeps owner and project_key
+  require("../lib/dashboard-runs").recordRun({ id: "run-1", mode: "headless", cwd: root });
+  assert.equal(
+    db.prepare("SELECT owner_user_id FROM dashboard_runs WHERE id='run-1'").get().owner_user_id,
+    member.id
+  );
 });
 
 test("deleting someone else's token -> 404", async () => {

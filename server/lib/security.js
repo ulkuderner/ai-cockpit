@@ -241,10 +241,11 @@ function hookGuard(req, res, next) {
   const expected = getHookToken();
   if (require("./users").hasUsers()) {
     // Multi-user: shared hook token, remote-push token or a live agent token; loopback needs none.
-    const provided = extractHookToken(req);
-    if (expected && tokensMatch(provided, expected)) return next();
+    const headerOnly = extractHeaderOnlyToken(req);
+    const provided = req.headers["x-ccam-hook-token"] || headerOnly;
+    if (expected && tokensMatch(extractHookToken(req), expected)) return next();
     const push = getRemotePushToken();
-    if (push && tokensMatch(extractHeaderOnlyToken(req), push)) return next();
+    if (push && tokensMatch(headerOnly, push)) return next();
     if (agentTokenUser(req, provided)) return next();
     if (isLoopbackIp(req.ip)) return next();
     return res

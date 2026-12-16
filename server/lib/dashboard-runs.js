@@ -17,13 +17,19 @@ const { db } = require("../db");
 const PROMPT_PREVIEW_LIMIT = 500;
 
 const insertStmt = db.prepare(`
-  INSERT OR REPLACE INTO dashboard_runs (
+  INSERT INTO dashboard_runs (
     id, session_id, provider, mode, cwd, model, permission_mode, sandbox, effort,
     resume_session_id, prompt_preview, status, exit_code, started_at, ended_at
   ) VALUES (
     @id, @session_id, @provider, @mode, @cwd, @model, @permission_mode, @sandbox, @effort,
     @resume_session_id, @prompt_preview, @status, @exit_code, @started_at, @ended_at
-  )
+  ) ON CONFLICT(id) DO UPDATE SET
+    session_id = excluded.session_id, provider = excluded.provider, mode = excluded.mode,
+    cwd = excluded.cwd, model = excluded.model, permission_mode = excluded.permission_mode,
+    sandbox = excluded.sandbox, effort = excluded.effort,
+    resume_session_id = excluded.resume_session_id, prompt_preview = excluded.prompt_preview,
+    status = excluded.status, exit_code = excluded.exit_code, started_at = excluded.started_at,
+    ended_at = excluded.ended_at
 `);
 
 const updateStmt = db.prepare(`
@@ -94,6 +100,7 @@ function patchRun({ id, sessionId, status, exitCode, endedAt }) {
       exit_code: typeof exitCode === "number" ? exitCode : null,
       ended_at: endedAt ? new Date(endedAt).toISOString() : null,
     });
+    if (sessionId) require("./users").adoptRunOwner(sessionId);
   } catch {
     /* ignore */
   }

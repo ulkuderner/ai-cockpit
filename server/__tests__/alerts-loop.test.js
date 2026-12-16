@@ -99,6 +99,14 @@ describe("loop alert rule", () => {
     assert.equal(last().reason, "error");
   });
 
+  it("PostToolUseFailure counts as an error", () => {
+    addRule(["error"]);
+    const ev = { session_id: SID, event_type: "PostToolUseFailure", tool_name: "Bash" };
+    for (let i = 0; i < 3; i++) alerts.evaluateEvent(ev, { error: "exit 1" });
+    assert.equal(count(), 1);
+    assert.equal(last().reason, "error");
+  });
+
   it("run_link set only when local model available", async () => {
     routing.localStatus = async () => ({ local_model: "m", available: true });
     await alerts._refreshLocalStatus();

@@ -250,6 +250,10 @@ function loopToolEvent(event, data) {
   if (event.event_type === "PreToolUse" && tool) {
     return { tool, inputKey: loopDetector.inputKey(d.tool_input), ...tk };
   }
+  if (event.event_type === "PostToolUseFailure") {
+    const e = d.error ?? d.tool_response?.error;
+    return { error: String(typeof e === "string" && e ? e : "tool error").slice(0, 200), ...tk };
+  }
   if (event.event_type === "PostToolUse") {
     const r = d.tool_response;
     const obj = r && typeof r === "object" ? r : {};

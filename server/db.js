@@ -606,7 +606,9 @@ db.prepare(
           created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
           updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
         )`);
-        db.prepare("INSERT INTO alert_rules_new SELECT * FROM alert_rules").run();
+        db.prepare(
+          "INSERT INTO alert_rules_new (id, name, rule_type, config, enabled, cooldown_seconds, created_at, updated_at) SELECT id, name, rule_type, config, enabled, cooldown_seconds, created_at, updated_at FROM alert_rules"
+        ).run();
         db.prepare("DROP TABLE alert_rules").run();
         db.prepare("ALTER TABLE alert_rules_new RENAME TO alert_rules").run();
       })();

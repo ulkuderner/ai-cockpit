@@ -20,9 +20,12 @@ old.exec(`CREATE TABLE alert_rules (
   cooldown_seconds INTEGER NOT NULL DEFAULT 300,
   created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
   updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')));
-  INSERT INTO alert_rules(id,name,rule_type) VALUES('a','old','inactivity');`);
+  INSERT INTO alert_rules(id,name,rule_type) VALUES('a','old','inactivity');
+  CREATE TABLE alert_events (id INTEGER PRIMARY KEY AUTOINCREMENT, rule_id TEXT NOT NULL, rule_name TEXT NOT NULL, rule_type TEXT NOT NULL, session_id TEXT, agent_id TEXT, message TEXT NOT NULL, details TEXT, triggered_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')), acknowledged_at TEXT, FOREIGN KEY (rule_id) REFERENCES alert_rules(id) ON DELETE CASCADE);
+  INSERT INTO alert_events(rule_id,rule_name,rule_type,message) VALUES('a','old','inactivity','m');`);
 old.close();
 process.env.DASHBOARD_SKIP_HOOK_INSTALL = "1";
+process.env.AI_COCKPIT_HOME = fs.mkdtempSync(path.join(os.tmpdir(), "alerts-mig-home-"));
 process.env.DASHBOARD_DB_PATH = file;
 
 it("old alert_rules table accepts loop rules and keeps rows", () => {
@@ -33,5 +36,9 @@ it("old alert_rules table accepts loop rules and keeps rows", () => {
     { id: "a", rule_type: "inactivity" },
     { id: "b", rule_type: "loop" },
   ]);
-  fs.rmSync(file, { force: true });
+  assert.equal(db.prepare("SELECT COUNT(*) c FROM alert_events").get().c, 1);
+  db.prepare("DELETE FROM alert_rules WHERE id='a'").run();
+  assert.equal(db.prepare("SELECT COUNT(*) c FROM alert_events").get().c, 0);
+  db.close();
+  for (const f of [file, `${file}-wal`, `${file}-shm`]) fs.rmSync(f, { force: true });
 });

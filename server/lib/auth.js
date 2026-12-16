@@ -131,6 +131,7 @@ module.exports = {
   createSession,
   destroySession,
   userFromRequest,
+  readCookie,
   authGuard,
   csrfGuard,
   setSessionCookie,

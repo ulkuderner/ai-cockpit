@@ -88,6 +88,7 @@ function createApp() {
   app.use("/api/hooks/ag-ui", require("./routes/ag-ui"));
   app.use("/api/hooks/run-questions", require("./routes/run-questions"));
 
+  app.use("/api/auth", require("./routes/auth"));
   app.use("/api/sessions", sessionsRouter);
   app.use("/api/agents", agentsRouter);
   app.use("/api/events", eventsRouter);

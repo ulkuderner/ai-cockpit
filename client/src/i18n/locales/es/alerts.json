@@ -7,20 +7,23 @@
     "event_pattern": "Patrón de evento",
     "inactivity": "Inactividad",
     "status_duration": "Agente bloqueado",
-    "token_threshold": "Umbral de tokens"
+    "token_threshold": "Umbral de tokens",
+    "loop": "Bucle"
   },
   "ruleTypeHints": {
     "event_pattern": "Se activa cuando un evento ingestado coincide con el patrón. Establece un conteo superior a 1 para requerir N eventos coincidentes dentro de una ventana de tiempo (p. ej., más de 5 errores en 2 minutos).",
     "inactivity": "Se activa cuando una sesión activa no ha recibido eventos durante el número de minutos configurado.",
     "status_duration": "Se activa cuando un agente ha permanecido en el estado seleccionado sin actividad durante el número de minutos configurado.",
-    "token_threshold": "Se activa cuando el uso total de tokens de una sesión (entrada + salida + caché) supera el umbral."
+    "token_threshold": "Se activa cuando el uso total de tokens de una sesión (entrada + salida + caché) supera el umbral.",
+    "loop": "Se activa cuando una ejecución repite la misma llamada, repite el mismo error o gasta tokens sin avanzar."
   },
   "ruleDesc": {
     "eventPattern": "Coincide con {{pattern}}",
     "eventPatternCount": "≥{{count}} × {{pattern}} en {{window}} min",
     "inactivity": "Sin actividad de sesión durante {{minutes}} min",
     "statusDuration": "Agente bloqueado en {{status}} durante {{minutes}} min",
-    "tokenThreshold": "Tokens de sesión superan {{tokens}}"
+    "tokenThreshold": "Tokens de sesión superan {{tokens}}",
+    "loop": "Bucle: {{criteria}}"
   },
   "rules": {
     "title": "Reglas de alerta",
@@ -48,7 +51,12 @@
       "agentStatus": "Estado del agente",
       "minutes": "Minutos",
       "totalTokens": "Total de tokens",
-      "cooldown": "Tiempo de espera (segundos)"
+      "cooldown": "Tiempo de espera (segundos)",
+      "criteria": {
+        "repeat": "Repetición",
+        "error": "Error",
+        "idle": "Inactividad"
+      }
     },
     "deleteTitle": "¿Eliminar regla de alerta?",
     "help": {
@@ -75,6 +83,7 @@
     "loadMore": "Cargar más ({{shown}} de {{total}})",
     "emptyTitle": "Sin alertas",
     "emptyDescription": "Las alertas disparadas por tus reglas aparecerán aquí en tiempo real.",
-    "emptyUnacked": "Todo está reconocido. Las nuevas alertas aparecerán aquí cuando se disparen."
+    "emptyUnacked": "Todo está reconocido. Las nuevas alertas aparecerán aquí cuando se disparen.",
+    "startLocal": "Iniciar con un modelo local en el cockpit"
   }
 }

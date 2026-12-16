@@ -73,7 +73,10 @@
     "effortHint": "Modelin yanıtlamadan önce ne kadar akıl yürüteceğini belirler. Yüksek = daha çok düşünme tokenı, daha yavaş, daha derin. Boş bırakılırsa modelin varsayılanı kullanılır.",
     "cursorModelPlaceholder": "Boş = CLI varsayılanı",
     "cursorModelHint": "--model olarak iletilir. CLI varsayılanı için boş bırakın.",
-    "promptPlaceholderWithProvider": "{{agent}}'a istediğinizi sorun…"
+    "promptPlaceholderWithProvider": "{{agent}}'a istediğinizi sorun…",
+    "modelAuto": "Otomatik (yönlendirme)",
+    "modelAutoHint": "Önce yerel model dener, döngüye girerse buluta devreder",
+    "autoNoLocal": "Yerel model yok: otomatik koşu doğrudan buluta gider"
   },
   "actions": {
     "start": "Çalıştır",
@@ -262,5 +265,13 @@
     "plugin": "Eklentileri yönet",
     "output-style": "Çıktı stilini değiştir"
   },
-  "localOnlyStrip": "Bu repo yalnız yerel model etiketli: bulut ajanları kapalı. Claude Code'u model listesindeki yerel bir Ollama modeliyle başlatabilirsiniz."
+  "localOnlyStrip": "Bu repo yalnız yerel model etiketli: bulut ajanları kapalı. Claude Code'u model listesindeki yerel bir Ollama modeliyle başlatabilirsiniz.",
+  "handoff": {
+    "line": "{{from}} döngüye girdi ({{reason}}), {{to}} ile devam ediyor",
+    "reason": {
+      "repeat": "tekrar",
+      "error": "hata",
+      "idle": "boşta"
+    }
+  }
 }

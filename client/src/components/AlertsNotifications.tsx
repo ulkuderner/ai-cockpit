@@ -139,7 +139,21 @@ const RULE_TYPES: AlertRuleType[] = [
   "inactivity",
   "status_duration",
   "token_threshold",
+  "loop",
 ];
+
+/** Loop kinds a `loop` rule can match. */
+const LOOP_CRITERIA = ["repeat", "error", "idle"] as const;
+
+/** In-app Run page path from a loop alert's details, or null (only `/run?` paths are followed). */
+function runLinkOf(alert: AlertEvent): string | null {
+  try {
+    const link = JSON.parse(alert.details || "null")?.run_link;
+    return typeof link === "string" && link.startsWith("/run?") ? link : null;
+  } catch {
+    return null;
+  }
+}
 
 /** Panel tabs: alert rules, notification channels (webhooks), and the fired-alert activity feed. */
 type TabKey = "rules" | "channels" | "activity";
@@ -172,6 +186,8 @@ interface RuleFormState {
   status: "working" | "waiting";
   /** Token-threshold rule: session token total that fires the alert. */
   total_tokens: string;
+  /** Loop rule: loop kinds that fire the rule. */
+  criteria: string[];
   /**
    * Minimum seconds between two alerts from this rule for the same target, so a noisy condition
    * does not flood the feed.
@@ -191,6 +207,7 @@ const EMPTY_FORM: RuleFormState = {
   minutes: "10",
   status: "working",
   total_tokens: "1000000",
+  criteria: [...LOOP_CRITERIA],
   cooldown_seconds: "300",
 };
 
@@ -223,6 +240,8 @@ function buildConfig(form: RuleFormState): AlertRule["config"] {
       return { status: form.status, minutes: parseFloat(form.minutes) };
     case "token_threshold":
       return { total_tokens: parseInt(form.total_tokens, 10) };
+    case "loop":
+      return { criteria: form.criteria as AlertRule["config"]["criteria"] };
   }
 }
 
@@ -258,6 +277,8 @@ function describeRule(rule: AlertRule, t: (key: string, opts?: Record<string, un
       return t("ruleDesc.statusDuration", { status: c.status, minutes: c.minutes });
     case "token_threshold":
       return t("ruleDesc.tokenThreshold", { tokens: (c.total_tokens ?? 0).toLocaleString() });
+    case "loop":
+      return t("ruleDesc.loop", { criteria: (c.criteria ?? LOOP_CRITERIA).join(", ") });
   }
 }
 
@@ -439,7 +460,8 @@ export function AlertsNotifications() {
         (countVal <= 1 || (Number.isFinite(windowVal) && windowVal > 0)))) &&
     ((form.rule_type !== "inactivity" && form.rule_type !== "status_duration") ||
       (Number.isFinite(minutesVal) && minutesVal > 0)) &&
-    (form.rule_type !== "token_threshold" || (Number.isFinite(tokensVal) && tokensVal > 0));
+    (form.rule_type !== "token_threshold" || (Number.isFinite(tokensVal) && tokensVal > 0)) &&
+    (form.rule_type !== "loop" || form.criteria.length > 0);
 
   const TABS: { key: TabKey; label: string; icon: typeof ListChecks; badge?: number }[] = [
     {
@@ -681,6 +703,25 @@ export function AlertsNotifications() {
                 </div>
               )}
 
+              {form.rule_type === "loop" && (
+                <div className="flex flex-wrap items-center gap-4" role="group">
+                  {LOOP_CRITERIA.map((c) => (
+                    <Checkbox
+                      key={c}
+                      checked={form.criteria.includes(c)}
+                      onChange={(on) =>
+                        set({
+                          criteria: on
+                            ? [...form.criteria, c]
+                            : form.criteria.filter((x) => x !== c),
+                        })
+                      }
+                      label={t(`rules.form.criteria.${c}`)}
+                    />
+                  ))}
+                </div>
+              )}
+
               {form.rule_type === "token_threshold" && (
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                   <label className="block text-xs text-gray-400">
@@ -861,6 +902,17 @@ export function AlertsNotifications() {
                       </div>
                       <p className="text-[11px] text-gray-500 mt-0.5 font-mono">
                         {timeAgo(alert.triggered_at)} · {alert.rule_name}
+                        {runLinkOf(alert) && (
+                          <>
+                            {" · "}
+                            <Link
+                              to={runLinkOf(alert) as string}
+                              className="text-accent hover:underline"
+                            >
+                              {t("feed.startLocal")}
+                            </Link>
+                          </>
+                        )}
                         {alert.session_id && (
                           <>
                             {" · "}

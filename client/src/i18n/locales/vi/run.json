@@ -73,7 +73,10 @@
     "effortHint": "Điều chỉnh mức suy luận của model trước khi trả lời. Cao hơn = nhiều token suy nghĩ hơn, chậm hơn, sâu hơn. Để trống để dùng mặc định của model.",
     "cursorModelPlaceholder": "Trống = mặc định của CLI",
     "cursorModelHint": "Được truyền qua --model. Để trống để dùng mặc định của CLI.",
-    "promptPlaceholderWithProvider": "Hỏi {{agent}} bất cứ điều gì…"
+    "promptPlaceholderWithProvider": "Hỏi {{agent}} bất cứ điều gì…",
+    "modelAuto": "Tự động (định tuyến)",
+    "modelAutoHint": "Thử model cục bộ trước, chuyển lên đám mây khi bị lặp",
+    "autoNoLocal": "Không có model cục bộ: lần chạy tự động đi thẳng lên đám mây"
   },
   "actions": {
     "start": "Chạy",
@@ -262,5 +265,13 @@
     "plugin": "Quản lý plugin",
     "output-style": "Đổi kiểu đầu ra"
   },
-  "localOnlyStrip": "This repo is labeled local models only: cloud agents are off. You can start Claude Code with a local Ollama model from the model list."
+  "localOnlyStrip": "This repo is labeled local models only: cloud agents are off. You can start Claude Code with a local Ollama model from the model list.",
+  "handoff": {
+    "line": "{{from}} rơi vào vòng lặp ({{reason}}), tiếp tục với {{to}}",
+    "reason": {
+      "repeat": "lặp lại",
+      "error": "lỗi",
+      "idle": "nhàn rỗi"
+    }
+  }
 }

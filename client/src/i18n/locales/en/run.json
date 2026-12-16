@@ -73,7 +73,10 @@
     "effortHint": "Drives how much the model reasons before answering. Higher = more thinking tokens, slower, deeper. Empty inherits the model's default.",
     "cursorModelPlaceholder": "Empty = CLI default",
     "cursorModelHint": "Passed as --model. Leave empty for the CLI default.",
-    "promptPlaceholderWithProvider": "Ask {{agent}} anything…"
+    "promptPlaceholderWithProvider": "Ask {{agent}} anything…",
+    "modelAuto": "Automatic (routing)",
+    "modelAutoHint": "Tries the local model first and hands off to the cloud on a loop",
+    "autoNoLocal": "No local model: automatic runs go straight to the cloud"
   },
   "actions": {
     "start": "Run",
@@ -262,5 +265,13 @@
     "plugin": "Manage plugins",
     "output-style": "Change output style"
   },
-  "localOnlyStrip": "This repo is labeled local models only: cloud agents are off. You can start Claude Code with a local Ollama model from the model list."
+  "localOnlyStrip": "This repo is labeled local models only: cloud agents are off. You can start Claude Code with a local Ollama model from the model list.",
+  "handoff": {
+    "line": "{{from}} entered a loop ({{reason}}), continuing with {{to}}",
+    "reason": {
+      "repeat": "repeat",
+      "error": "error",
+      "idle": "idle"
+    }
+  }
 }

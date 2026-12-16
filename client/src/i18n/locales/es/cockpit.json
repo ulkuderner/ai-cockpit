@@ -446,7 +446,11 @@
     "never": "never read",
     "sizeLabel": "Size",
     "size": "{{bytes}} bytes, ~{{tokens}} tokens",
-    "source": { "global": "global", "project": "project", "memory": "memory" }
+    "source": {
+      "global": "global",
+      "project": "project",
+      "memory": "memory"
+    }
   },
   "daysValue_one": "{{count}} day",
   "daysValue_other": "{{count}} days",
@@ -694,7 +698,42 @@
     "unlabeled": "unlabeled",
     "hint": "hint in repo: {{label}} (not applied)",
     "enforce": "Apply to unlabeled repos too",
-    "enforceNote": "Off by default. When on, unlabeled repos also count as local only."
+    "enforceNote": "Off by default. When on, unlabeled repos also count as local only.",
+    "routing": {
+      "title": "Enrutamiento",
+      "localModel": "Modelo local",
+      "noLocal": "(ninguno)",
+      "defaultChain": "Cadena predeterminada",
+      "chainHint": "Separa los eslabones con >, p. ej. ollama:@local > claude:sonnet",
+      "noLocalWarning": "No hay modelo local definido o descargado: las ejecuciones automáticas van directo a la nube",
+      "rules": "Reglas (gana la primera coincidencia)",
+      "colProject": "Proyecto",
+      "colKind": "Tipo de ejecución",
+      "colChain": "Cadena",
+      "anyProject": "Todos los proyectos",
+      "anyKind": "Cualquiera",
+      "addRule": "+ regla",
+      "deleteRule": "Eliminar",
+      "thresholds": "Umbrales de bucle",
+      "loop": {
+        "repeat_window": "Ventana de repetición",
+        "repeat_count": "Repeticiones",
+        "error_repeat": "Errores repetidos",
+        "idle_minutes": "Inactivo (min)",
+        "idle_tokens": "Inactivo (tokens)"
+      },
+      "maxHandoffs": "Máx. traspasos",
+      "save": "Guardar",
+      "saved": "Guardado",
+      "outcomes": "Resultados del modelo local",
+      "noOutcomes": "Aún no hay registros",
+      "colLink": "Eslabón",
+      "colRuns": "Ejecuciones",
+      "colCompleted": "Finalización",
+      "colLoop": "Bucle",
+      "colAvg": "Tiempo medio",
+      "minutes": "{{n}} min"
+    }
   },
   "planCost": "Cost",
   "planCostUnpriced": "Some models have no price; the total is incomplete",

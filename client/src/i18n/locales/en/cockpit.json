@@ -446,7 +446,11 @@
     "never": "never read",
     "sizeLabel": "Size",
     "size": "{{bytes}} bytes, ~{{tokens}} tokens",
-    "source": { "global": "global", "project": "project", "memory": "memory" }
+    "source": {
+      "global": "global",
+      "project": "project",
+      "memory": "memory"
+    }
   },
   "daysValue_one": "{{count}} day",
   "daysValue_other": "{{count}} days",
@@ -694,7 +698,42 @@
     "unlabeled": "unlabeled",
     "hint": "hint in repo: {{label}} (not applied)",
     "enforce": "Apply to unlabeled repos too",
-    "enforceNote": "Off by default. When on, unlabeled repos also count as local only."
+    "enforceNote": "Off by default. When on, unlabeled repos also count as local only.",
+    "routing": {
+      "title": "Routing",
+      "localModel": "Local model",
+      "noLocal": "(none)",
+      "defaultChain": "Default chain",
+      "chainHint": "Separate links with >, e.g. ollama:@local > claude:sonnet",
+      "noLocalWarning": "No local model is set or pulled: automatic runs go straight to the cloud",
+      "rules": "Rules (first match wins)",
+      "colProject": "Project",
+      "colKind": "Run kind",
+      "colChain": "Chain",
+      "anyProject": "All projects",
+      "anyKind": "Any",
+      "addRule": "+ rule",
+      "deleteRule": "Delete",
+      "thresholds": "Loop thresholds",
+      "loop": {
+        "repeat_window": "Repeat window",
+        "repeat_count": "Repeat count",
+        "error_repeat": "Error repeats",
+        "idle_minutes": "Idle (min)",
+        "idle_tokens": "Idle (tokens)"
+      },
+      "maxHandoffs": "Max handoffs",
+      "save": "Save",
+      "saved": "Saved",
+      "outcomes": "Local model results",
+      "noOutcomes": "No records yet",
+      "colLink": "Link",
+      "colRuns": "Runs",
+      "colCompleted": "Completion",
+      "colLoop": "Loop",
+      "colAvg": "Avg. time",
+      "minutes": "{{n}} min"
+    }
   },
   "planCost": "Cost",
   "planCostUnpriced": "Some models have no price; the total is incomplete",

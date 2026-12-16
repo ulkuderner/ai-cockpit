@@ -446,7 +446,11 @@
     "never": "never read",
     "sizeLabel": "Size",
     "size": "{{bytes}} bytes, ~{{tokens}} tokens",
-    "source": { "global": "global", "project": "project", "memory": "memory" }
+    "source": {
+      "global": "global",
+      "project": "project",
+      "memory": "memory"
+    }
   },
   "daysValue_one": "{{count}} day",
   "daysValue_other": "{{count}} days",
@@ -694,7 +698,42 @@
     "unlabeled": "unlabeled",
     "hint": "hint in repo: {{label}} (not applied)",
     "enforce": "Apply to unlabeled repos too",
-    "enforceNote": "Off by default. When on, unlabeled repos also count as local only."
+    "enforceNote": "Off by default. When on, unlabeled repos also count as local only.",
+    "routing": {
+      "title": "路由",
+      "localModel": "本地模型",
+      "noLocal": "(无)",
+      "defaultChain": "默认链",
+      "chainHint": "用 > 分隔环节,例如 ollama:@local > claude:sonnet",
+      "noLocalWarning": "未设置本地模型或尚未拉取:自动运行将直接使用云端",
+      "rules": "规则(先匹配者生效)",
+      "colProject": "项目",
+      "colKind": "运行类型",
+      "colChain": "链",
+      "anyProject": "所有项目",
+      "anyKind": "任意",
+      "addRule": "+ 规则",
+      "deleteRule": "删除",
+      "thresholds": "循环阈值",
+      "loop": {
+        "repeat_window": "重复窗口",
+        "repeat_count": "重复次数",
+        "error_repeat": "错误重复",
+        "idle_minutes": "空闲(分钟)",
+        "idle_tokens": "空闲(token)"
+      },
+      "maxHandoffs": "最大交接次数",
+      "save": "保存",
+      "saved": "已保存",
+      "outcomes": "本地模型结果",
+      "noOutcomes": "暂无记录",
+      "colLink": "环节",
+      "colRuns": "运行",
+      "colCompleted": "完成率",
+      "colLoop": "循环",
+      "colAvg": "平均时长",
+      "minutes": "{{n}} 分钟"
+    }
   },
   "planCost": "Cost",
   "planCostUnpriced": "Some models have no price; the total is incomplete",

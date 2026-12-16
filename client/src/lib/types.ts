@@ -1544,6 +1544,16 @@ export interface RunQuestionPayload {
   status: "pending" | "resolved" | "cancelled";
 }
 
+/** Payload for the `run_handoff` WebSocket message: the routing supervisor stopped a looping run
+ *  and continued the chain in a new run. `link` is the link that looped (`provider:model`). */
+export interface RunHandoffPayload {
+  rootRunId: string;
+  fromRunId: string;
+  toRunId: string;
+  link: string;
+  reason: "repeat" | "error" | "idle";
+}
+
 /** Payload for the `run_status` WebSocket message: a lifecycle transition for
  *  a run started via POST /api/run (mirrors `RunHandle.status`). */
 export interface RunStatusPayload {
@@ -1611,7 +1621,12 @@ export interface CcConfigChangedPayload {
 /** Kind of condition an {@link AlertRule} evaluates. "event_pattern" and
  *  "token_threshold" are checked on every hook ingest; "inactivity" and
  *  "status_duration" are checked on a periodic server-side sweep. */
-export type AlertRuleType = "event_pattern" | "inactivity" | "status_duration" | "token_threshold";
+export type AlertRuleType =
+  | "event_pattern"
+  | "inactivity"
+  | "status_duration"
+  | "token_threshold"
+  | "loop";
 
 /**
  * Rule-type-specific settings for an {@link AlertRule}. Which fields apply
@@ -1643,6 +1658,8 @@ export interface AlertRuleConfig {
   status?: "working" | "waiting";
   /** token_threshold: cumulative token count that triggers the alert. */
   total_tokens?: number;
+  /** loop: which loop kinds fire the rule (default all three). */
+  criteria?: Array<"repeat" | "error" | "idle">;
 }
 
 /** A user-defined alert rule from GET/POST/PATCH /api/alerts/rules. Couples a
@@ -1910,6 +1927,7 @@ export interface WSMessage {
     | "update_status"
     | "run_stream"
     | "run_status"
+    | "run_handoff"
     | "run_input_ack"
     | "run_question"
     | "cc_config_changed"
@@ -1928,6 +1946,7 @@ export interface WSMessage {
     | UpdateStatusPayload
     | RunStreamPayload
     | RunStatusPayload
+    | RunHandoffPayload
     | RunInputAckPayload
     | RunQuestionPayload
     | CcConfigChangedPayload

@@ -446,7 +446,11 @@
     "never": "never read",
     "sizeLabel": "Size",
     "size": "{{bytes}} bytes, ~{{tokens}} tokens",
-    "source": { "global": "global", "project": "project", "memory": "memory" }
+    "source": {
+      "global": "global",
+      "project": "project",
+      "memory": "memory"
+    }
   },
   "daysValue_one": "{{count}} day",
   "daysValue_other": "{{count}} days",
@@ -694,7 +698,42 @@
     "unlabeled": "unlabeled",
     "hint": "hint in repo: {{label}} (not applied)",
     "enforce": "Apply to unlabeled repos too",
-    "enforceNote": "Off by default. When on, unlabeled repos also count as local only."
+    "enforceNote": "Off by default. When on, unlabeled repos also count as local only.",
+    "routing": {
+      "title": "라우팅",
+      "localModel": "로컬 모델",
+      "noLocal": "(없음)",
+      "defaultChain": "기본 체인",
+      "chainHint": "링크는 >로 구분합니다. 예: ollama:@local > claude:sonnet",
+      "noLocalWarning": "로컬 모델이 지정되지 않았거나 내려받지 않았습니다. 자동 실행은 곧바로 클라우드로 갑니다",
+      "rules": "규칙 (먼저 일치하는 규칙 적용)",
+      "colProject": "프로젝트",
+      "colKind": "실행 유형",
+      "colChain": "체인",
+      "anyProject": "모든 프로젝트",
+      "anyKind": "전체",
+      "addRule": "+ 규칙",
+      "deleteRule": "삭제",
+      "thresholds": "루프 임계값",
+      "loop": {
+        "repeat_window": "반복 창",
+        "repeat_count": "반복 횟수",
+        "error_repeat": "오류 반복",
+        "idle_minutes": "유휴(분)",
+        "idle_tokens": "유휴(토큰)"
+      },
+      "maxHandoffs": "최대 인계 횟수",
+      "save": "저장",
+      "saved": "저장됨",
+      "outcomes": "로컬 모델 결과",
+      "noOutcomes": "아직 기록이 없습니다",
+      "colLink": "링크",
+      "colRuns": "실행",
+      "colCompleted": "완료율",
+      "colLoop": "루프",
+      "colAvg": "평균 시간",
+      "minutes": "{{n}}분"
+    }
   },
   "planCost": "Cost",
   "planCostUnpriced": "Some models have no price; the total is incomplete",

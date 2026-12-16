@@ -7,20 +7,23 @@
     "event_pattern": "Event pattern",
     "inactivity": "Inactivity",
     "status_duration": "Stuck agent",
-    "token_threshold": "Token threshold"
+    "token_threshold": "Token threshold",
+    "loop": "Loop"
   },
   "ruleTypeHints": {
     "event_pattern": "Fires when an ingested event matches the pattern. Set a count above 1 to require N matching events within a time window (e.g. more than 5 errors in 2 minutes).",
     "inactivity": "Fires when an active session has received no events for the configured number of minutes.",
     "status_duration": "Fires when an agent has remained in the selected status with no activity for the configured number of minutes.",
-    "token_threshold": "Fires when a session's total token usage (input + output + cache) exceeds the threshold."
+    "token_threshold": "Fires when a session's total token usage (input + output + cache) exceeds the threshold.",
+    "loop": "Fires when a run repeats the same call, hits the same error, or burns tokens while idle."
   },
   "ruleDesc": {
     "eventPattern": "Matches {{pattern}}",
     "eventPatternCount": "≥{{count}} × {{pattern}} within {{window}} min",
     "inactivity": "No session activity for {{minutes}} min",
     "statusDuration": "Agent stuck in {{status}} for {{minutes}} min",
-    "tokenThreshold": "Session tokens exceed {{tokens}}"
+    "tokenThreshold": "Session tokens exceed {{tokens}}",
+    "loop": "Loop: {{criteria}}"
   },
   "rules": {
     "title": "Alert rules",
@@ -48,7 +51,12 @@
       "agentStatus": "Agent status",
       "minutes": "Minutes",
       "totalTokens": "Total tokens",
-      "cooldown": "Cooldown (seconds)"
+      "cooldown": "Cooldown (seconds)",
+      "criteria": {
+        "repeat": "Repeat",
+        "error": "Error",
+        "idle": "Idle"
+      }
     },
     "deleteTitle": "Delete alert rule?",
     "help": {
@@ -75,6 +83,7 @@
     "loadMore": "Load more ({{shown}} of {{total}})",
     "emptyTitle": "No alerts",
     "emptyDescription": "Alerts fired by your rules will appear here in real time.",
-    "emptyUnacked": "Everything is acknowledged. New alerts will appear here as they fire."
+    "emptyUnacked": "Everything is acknowledged. New alerts will appear here as they fire.",
+    "startLocal": "Start with a local model in the cockpit"
   }
 }

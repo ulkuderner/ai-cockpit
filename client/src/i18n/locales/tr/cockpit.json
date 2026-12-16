@@ -446,7 +446,11 @@
     "never": "hiç okunmadı",
     "sizeLabel": "Boyut",
     "size": "{{bytes}} bayt, ~{{tokens}} token",
-    "source": { "global": "genel", "project": "proje", "memory": "hafıza" }
+    "source": {
+      "global": "genel",
+      "project": "proje",
+      "memory": "hafıza"
+    }
   },
   "daysValue_one": "{{count}} gün",
   "daysValue_other": "{{count}} gün",
@@ -694,7 +698,42 @@
     "unlabeled": "etiketsiz",
     "hint": "repodaki ipucu: {{label}} (uygulanmaz)",
     "enforce": "Etiketsiz repolarda da uygula",
-    "enforceNote": "Varsayılan kapalı. Açılırsa etiketsiz repolar da yalnız yerel sayılır."
+    "enforceNote": "Varsayılan kapalı. Açılırsa etiketsiz repolar da yalnız yerel sayılır.",
+    "routing": {
+      "title": "Yönlendirme",
+      "localModel": "Yerel model",
+      "noLocal": "(seçilmedi)",
+      "defaultChain": "Varsayılan zincir",
+      "chainHint": "Halkaları > ile ayırın, örn. ollama:@local > claude:sonnet",
+      "noLocalWarning": "Yerel model tanımlı değil ya da çekili değil: otomatik koşular doğrudan buluta gider",
+      "rules": "Kurallar (ilk eşleşen kazanır)",
+      "colProject": "Proje",
+      "colKind": "Koşu türü",
+      "colChain": "Zincir",
+      "anyProject": "Tüm projeler",
+      "anyKind": "Hepsi",
+      "addRule": "+ kural",
+      "deleteRule": "Sil",
+      "thresholds": "Döngü eşikleri",
+      "loop": {
+        "repeat_window": "Tekrar penceresi",
+        "repeat_count": "Tekrar sayısı",
+        "error_repeat": "Hata tekrarı",
+        "idle_minutes": "Boşta (dk)",
+        "idle_tokens": "Boşta (token)"
+      },
+      "maxHandoffs": "En fazla devir",
+      "save": "Kaydet",
+      "saved": "Kaydedildi",
+      "outcomes": "Yerel model sonuçları",
+      "noOutcomes": "Henüz kayıt yok",
+      "colLink": "Halka",
+      "colRuns": "Koşu",
+      "colCompleted": "Tamamlama",
+      "colLoop": "Döngü",
+      "colAvg": "Ort. süre",
+      "minutes": "{{n}} dk"
+    }
   },
   "planCost": "Maliyet",
   "planCostUnpriced": "Bazı modellerin fiyatı yok; toplam eksik",

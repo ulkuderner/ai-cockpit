@@ -73,7 +73,10 @@
     "effortHint": "控制模型在回答前的推理量。越高 = 越多思考 token,越慢、越深入。留空使用模型默认值。",
     "cursorModelPlaceholder": "空 = CLI 默认值",
     "cursorModelHint": "以 --model 传入。留空则使用 CLI 默认值。",
-    "promptPlaceholderWithProvider": "向 {{agent}} 随便问点什么…"
+    "promptPlaceholderWithProvider": "向 {{agent}} 随便问点什么…",
+    "modelAuto": "自动(路由)",
+    "modelAutoHint": "先尝试本地模型,陷入循环时交给云端",
+    "autoNoLocal": "没有本地模型:自动运行将直接使用云端"
   },
   "actions": {
     "start": "运行",
@@ -262,5 +265,13 @@
     "plugin": "管理插件",
     "output-style": "更改输出样式"
   },
-  "localOnlyStrip": "This repo is labeled local models only: cloud agents are off. You can start Claude Code with a local Ollama model from the model list."
+  "localOnlyStrip": "This repo is labeled local models only: cloud agents are off. You can start Claude Code with a local Ollama model from the model list.",
+  "handoff": {
+    "line": "{{from}} 陷入循环({{reason}}),改由 {{to}} 继续",
+    "reason": {
+      "repeat": "重复",
+      "error": "错误",
+      "idle": "空闲"
+    }
+  }
 }

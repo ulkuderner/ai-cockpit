@@ -11,6 +11,8 @@ import i18n from "i18next";
 
 let accounts: Array<Record<string, unknown>> = [];
 let configPreview: Record<string, unknown> = {};
+let routingAnswer: Promise<unknown> | null = null;
+const setRoutingSpy = vi.hoisted(() => vi.fn((c: unknown) => Promise.resolve(c)));
 const installSpy = vi.hoisted(() => vi.fn(() => Promise.resolve({ ok: true, output: "" })));
 
 vi.mock("../../lib/cockpit", async (importOriginal) => {
@@ -44,6 +46,22 @@ vi.mock("../../lib/cockpit", async (importOriginal) => {
       ccrConfigPreview: vi.fn(() => Promise.resolve(configPreview)),
       ccrLogs: vi.fn(() => Promise.resolve({ items: [], note: "no-log-file" })),
       repoLabel: vi.fn(),
+      routing: vi.fn(() => routingAnswer ?? Promise.reject(new Error("403"))),
+      setRouting: setRoutingSpy,
+      runModels: vi.fn(() => Promise.resolve({ items: [{ id: "auto" }, { id: "ollama:qwen3" }] })),
+      routingOutcomes: vi.fn(() =>
+        Promise.resolve({
+          items: [
+            {
+              link: "ollama:qwen3",
+              runs: 42,
+              completed_rate: 0.61,
+              loop_rate: 0.24,
+              avg_ms: 180000,
+            },
+          ],
+        })
+      ),
     },
   };
 });
@@ -76,6 +94,7 @@ async function renderModels() {
 beforeEach(() => {
   i18n.changeLanguage("tr");
   accounts = [];
+  routingAnswer = null;
   configPreview = { redacted: { Providers: [] }, skipped: [], warnings: [], writable: true };
 });
 afterEach(() => vi.clearAllMocks());
@@ -113,5 +132,60 @@ describe("Models screen", () => {
     expect(installSpy).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole("button", { name: /Onayla ve kur/ }));
     expect(installSpy).toHaveBeenCalledTimes(1);
+  });
+
+  const routingConfig = {
+    local_model: null,
+    default_chain: ["ollama:@local", "ollama:@local", "claude:sonnet"],
+    rules: [],
+    loop: {
+      repeat_window: 10,
+      repeat_count: 3,
+      error_repeat: 3,
+      idle_minutes: 15,
+      idle_tokens: 200000,
+    },
+    max_handoffs: 3,
+  };
+
+  it("routing section renders default chain, local warning and outcomes with a Tamamlama column", async () => {
+    routingAnswer = Promise.resolve({
+      config: routingConfig,
+      local: { local_model: null, available: false },
+    });
+    await renderModels();
+    expect(
+      await screen.findByDisplayValue("ollama:@local > ollama:@local > claude:sonnet")
+    ).toBeInTheDocument();
+    expect(screen.getByText(/Yerel model tanımlı değil ya da çekili değil/)).toBeInTheDocument();
+    expect(screen.getByText("Tamamlama")).toBeInTheDocument();
+    expect(screen.getByText("61%")).toBeInTheDocument();
+    expect(screen.queryByText("Başarı")).toBeNull();
+  });
+
+  it("adding a rule PUTs the full config", async () => {
+    routingAnswer = Promise.resolve({
+      config: routingConfig,
+      local: { local_model: "qwen3", available: true },
+    });
+    await renderModels();
+    fireEvent.click(await screen.findByRole("button", { name: "+ kural" }));
+    fireEvent.click(screen.getByRole("button", { name: "Kaydet" }));
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 0));
+    });
+    expect(setRoutingSpy).toHaveBeenCalledTimes(1);
+    const body = setRoutingSpy.mock.calls[0]?.[0] as {
+      rules: Array<{ chain: string[] }>;
+      max_handoffs: number;
+    };
+    expect(body.rules).toHaveLength(1);
+    expect(body.rules[0]?.chain).toEqual(["ollama:@local", "ollama:@local", "claude:sonnet"]);
+    expect(body.max_handoffs).toBe(3);
+  });
+
+  it("hides the routing section when the config is not readable (non-admin)", async () => {
+    await renderModels();
+    expect(screen.queryByText("Yönlendirme")).toBeNull();
   });
 });

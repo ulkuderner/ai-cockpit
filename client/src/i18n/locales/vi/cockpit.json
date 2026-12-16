@@ -446,7 +446,11 @@
     "never": "never read",
     "sizeLabel": "Size",
     "size": "{{bytes}} bytes, ~{{tokens}} tokens",
-    "source": { "global": "global", "project": "project", "memory": "memory" }
+    "source": {
+      "global": "global",
+      "project": "project",
+      "memory": "memory"
+    }
   },
   "daysValue_one": "{{count}} day",
   "daysValue_other": "{{count}} days",
@@ -694,7 +698,42 @@
     "unlabeled": "unlabeled",
     "hint": "hint in repo: {{label}} (not applied)",
     "enforce": "Apply to unlabeled repos too",
-    "enforceNote": "Off by default. When on, unlabeled repos also count as local only."
+    "enforceNote": "Off by default. When on, unlabeled repos also count as local only.",
+    "routing": {
+      "title": "Định tuyến",
+      "localModel": "Model cục bộ",
+      "noLocal": "(không có)",
+      "defaultChain": "Chuỗi mặc định",
+      "chainHint": "Phân tách các mắt xích bằng >, ví dụ ollama:@local > claude:sonnet",
+      "noLocalWarning": "Chưa chọn hoặc chưa tải model cục bộ: các lần chạy tự động sẽ đi thẳng lên đám mây",
+      "rules": "Quy tắc (khớp đầu tiên thắng)",
+      "colProject": "Dự án",
+      "colKind": "Loại lần chạy",
+      "colChain": "Chuỗi",
+      "anyProject": "Mọi dự án",
+      "anyKind": "Bất kỳ",
+      "addRule": "+ quy tắc",
+      "deleteRule": "Xóa",
+      "thresholds": "Ngưỡng vòng lặp",
+      "loop": {
+        "repeat_window": "Cửa sổ lặp",
+        "repeat_count": "Số lần lặp",
+        "error_repeat": "Lỗi lặp lại",
+        "idle_minutes": "Nhàn rỗi (phút)",
+        "idle_tokens": "Nhàn rỗi (token)"
+      },
+      "maxHandoffs": "Số lần chuyển giao tối đa",
+      "save": "Lưu",
+      "saved": "Đã lưu",
+      "outcomes": "Kết quả model cục bộ",
+      "noOutcomes": "Chưa có bản ghi",
+      "colLink": "Mắt xích",
+      "colRuns": "Lần chạy",
+      "colCompleted": "Hoàn thành",
+      "colLoop": "Vòng lặp",
+      "colAvg": "Thời gian TB",
+      "minutes": "{{n}} phút"
+    }
   },
   "planCost": "Cost",
   "planCostUnpriced": "Some models have no price; the total is incomplete",

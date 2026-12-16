@@ -7,20 +7,23 @@
     "event_pattern": "Olay deseni",
     "inactivity": "Hareketsizlik",
     "status_duration": "Takılan ajan",
-    "token_threshold": "Token eşiği"
+    "token_threshold": "Token eşiği",
+    "loop": "Döngü"
   },
   "ruleTypeHints": {
     "event_pattern": "Alınan bir olay desene uyduğunda tetiklenir. N eşleşen olayı bir zaman penceresi içinde şart koşmak için sayıyı 1'in üzerine ayarlayın (örn. 2 dakikada 5'ten fazla hata).",
     "inactivity": "Etkin bir oturum yapılandırılan dakika boyunca hiç olay almadığında tetiklenir.",
     "status_duration": "Bir ajan seçilen durumda yapılandırılan dakika boyunca hareketsiz kaldığında tetiklenir.",
-    "token_threshold": "Bir oturumun toplam token kullanımı (girdi + çıktı + önbellek) eşiği aştığında tetiklenir."
+    "token_threshold": "Bir oturumun toplam token kullanımı (girdi + çıktı + önbellek) eşiği aştığında tetiklenir.",
+    "loop": "Bir koşu aynı çağrıyı tekrarlarsa, aynı hatayı alırsa ya da boşta token harcarsa tetiklenir."
   },
   "ruleDesc": {
     "eventPattern": "{{pattern}} ile eşleşir",
     "eventPatternCount": "{{window}} dk içinde ≥{{count}} × {{pattern}}",
     "inactivity": "{{minutes}} dk boyunca oturum etkinliği yok",
     "statusDuration": "Ajan {{minutes}} dk boyunca {{status}} durumunda takıldı",
-    "tokenThreshold": "Oturum tokenları {{tokens}} değerini aşıyor"
+    "tokenThreshold": "Oturum tokenları {{tokens}} değerini aşıyor",
+    "loop": "Döngü: {{criteria}}"
   },
   "rules": {
     "title": "Uyarı kuralları",
@@ -48,7 +51,12 @@
       "agentStatus": "Ajan durumu",
       "minutes": "Dakika",
       "totalTokens": "Toplam token",
-      "cooldown": "Bekleme süresi (saniye)"
+      "cooldown": "Bekleme süresi (saniye)",
+      "criteria": {
+        "repeat": "Tekrar",
+        "error": "Hata",
+        "idle": "Boşta"
+      }
     },
     "deleteTitle": "Uyarı kuralı silinsin mi?",
     "help": {
@@ -75,6 +83,7 @@
     "loadMore": "Daha fazla yükle ({{shown}} / {{total}})",
     "emptyTitle": "Uyarı yok",
     "emptyDescription": "Kurallarınızın tetiklediği uyarılar burada gerçek zamanlı görünür.",
-    "emptyUnacked": "Her şey onaylandı. Yeni uyarılar tetiklendikçe burada görünür."
+    "emptyUnacked": "Her şey onaylandı. Yeni uyarılar tetiklendikçe burada görünür.",
+    "startLocal": "Kokpitte yerel modelle başlat"
   }
 }

@@ -73,7 +73,10 @@
     "effortHint": "Controla cuánto razona el modelo antes de responder. Mayor = más tokens de pensamiento, más lento, más profundo. Vacío hereda el valor predeterminado del modelo.",
     "cursorModelPlaceholder": "Vacío = predeterminado de la CLI",
     "cursorModelHint": "Se pasa como --model. Déjalo vacío para usar el valor predeterminado de la CLI.",
-    "promptPlaceholderWithProvider": "Pregunta lo que quieras a {{agent}}…"
+    "promptPlaceholderWithProvider": "Pregunta lo que quieras a {{agent}}…",
+    "modelAuto": "Automático (enrutamiento)",
+    "modelAutoHint": "Prueba primero el modelo local y pasa a la nube si entra en bucle",
+    "autoNoLocal": "Sin modelo local: la ejecución automática va directo a la nube"
   },
   "actions": {
     "start": "Ejecutar",
@@ -262,5 +265,13 @@
     "plugin": "Gestionar plugins",
     "output-style": "Cambiar el estilo de salida"
   },
-  "localOnlyStrip": "This repo is labeled local models only: cloud agents are off. You can start Claude Code with a local Ollama model from the model list."
+  "localOnlyStrip": "This repo is labeled local models only: cloud agents are off. You can start Claude Code with a local Ollama model from the model list.",
+  "handoff": {
+    "line": "{{from}} entró en un bucle ({{reason}}), continúa con {{to}}",
+    "reason": {
+      "repeat": "repetición",
+      "error": "error",
+      "idle": "inactividad"
+    }
+  }
 }

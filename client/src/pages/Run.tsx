@@ -140,6 +140,7 @@ import { eventBus } from "../lib/eventBus";
 import type {
   RunInputAckPayload,
   RunStatusPayload,
+  RunHandoffPayload,
   RunStreamPayload,
   WSMessage,
 } from "../lib/types";
@@ -912,6 +913,8 @@ export function Run() {
     };
   }, [cwd]);
   const [resumeSession, setResumeSession] = useState<Session | null>(null);
+  // Set when the routing supervisor handed the run to the next chain link.
+  const [handoff, setHandoff] = useState<{ from: string; to: string; reason: string } | null>(null);
   const [handle, setHandle] = useState<RunHandle | null>(null);
   const [envelopes, setEnvelopes] = useState<Envelope[]>([]);
   const displayEnvelopes = useTypewriterEnvelopes(envelopes);
@@ -1080,7 +1083,7 @@ export function Run() {
             mode: "conversation",
             provider: item.provider,
             cwd: item.cwd || undefined,
-            model: item.model || undefined,
+            model: item.model && item.model !== "auto" ? item.model : undefined,
             permissionMode: item.permission_mode || undefined,
             sandbox: item.sandbox || undefined,
             effort: item.effort || undefined,
@@ -1189,6 +1192,23 @@ export function Run() {
           );
         }
         refreshList();
+      } else if (msg.type === "run_handoff") {
+        const p = msg.data as RunHandoffPayload;
+        if (handle && p.fromRunId === handle.id) {
+          api.run
+            .get(p.toRunId, { envelopes: true })
+            .then((fetched) => {
+              setHandoff({
+                from: p.link,
+                to: fetched.model || p.toRunId,
+                reason: p.reason,
+              });
+              setHandle(fetched);
+              setEnvelopes((fetched.envelopes as Envelope[]) || []);
+              refreshList();
+            })
+            .catch(() => undefined);
+        }
       } else if (msg.type === "run_input_ack") {
         const p = msg.data as RunInputAckPayload;
         if (handle && p.id === handle.id) {
@@ -1223,8 +1243,10 @@ export function Run() {
     setEnvelopes([]);
     try {
       // Resume always uses conversation mode (server enforces this too).
-      const effectiveMode: RunMode = resumeSession ? "conversation" : mode;
-      const effectiveCwd = resumeSession?.cwd || cwd || undefined;
+      // Automatic routing starts every link fresh, so a pinned resume session is ignored.
+      const resume = model === "auto" ? null : resumeSession;
+      const effectiveMode: RunMode = resume ? "conversation" : mode;
+      const effectiveCwd = resume?.cwd || cwd || undefined;
       // Expand /user-or-project slash commands client-side so the model
       // receives the rendered template, matching what the CLI does.
       // Cursor runs send the prompt verbatim so it matches the command-line preview.
@@ -1238,11 +1260,12 @@ export function Run() {
         permissionMode: provider === "cursor" ? undefined : permissionMode,
         provider: provider || "claude",
         sandbox: provider === "codex" ? sandbox : undefined,
-        resumeSessionId: resumeSession?.id,
+        resumeSessionId: resume?.id,
         effort: provider === "cursor" ? undefined : effort || undefined,
         trust: provider === "cursor" ? cursorTrust : undefined,
       });
       setHandle(result);
+      setHandoff(null);
       // Optimistic user-turn injection so the chat shows your prompt right away.
       setEnvelopes([{ type: "user", message: { content: prompt } } as UserMessage]);
       refreshList();
@@ -1376,10 +1399,18 @@ export function Run() {
   useEffect(() => {
     if (promptPrefilledRef.current) return;
     const p = searchParams.get("prompt");
-    if (!p) return;
+    // ?model=auto comes from a loop alert's "start with a local model" link.
+    const autoModel = searchParams.get("model") === "auto";
+    if (!p && !autoModel) return;
     promptPrefilledRef.current = true;
-    if (searchParams.get("autostart") === "1") pendingAutostartRef.current = true;
-    setPrompt(p);
+    if (p) {
+      if (searchParams.get("autostart") === "1") pendingAutostartRef.current = true;
+      setPrompt(p);
+    }
+    if (autoModel) {
+      setProvider("claude");
+      setModel("auto");
+    }
     // AI Cockpit community tasks also hand over the clone folder and the provider.
     const c = searchParams.get("cwd");
     if (c) setCwd(c);
@@ -1387,6 +1418,7 @@ export function Run() {
     if (prov === "claude" || prov === "codex" || prov === "cursor") setProvider(prov);
     const next = new URLSearchParams(searchParams);
     next.delete("prompt");
+    next.delete("model");
     next.delete("autostart");
     next.delete("cwd");
     next.delete("provider");
@@ -1582,7 +1614,7 @@ export function Run() {
           busy={busy === "start"}
           onStart={start}
           activeRuns={activeRuns}
-          resumeSession={resumeSession}
+          resumeSession={model === "auto" ? null : resumeSession}
           onResumeSessionChange={setResumeSession}
           slashCommands={slashCommands}
           runHistory={runHistory}
@@ -1592,6 +1624,15 @@ export function Run() {
         // Run session is wrapped in a flex container so its inner chat panel
         // can take all remaining viewport height; long chats scroll inside.
         <div className="flex-1 min-h-0 flex flex-col">
+          {handoff && (
+            <p className="px-4 py-1.5 text-xs text-amber-300" role="status">
+              {t("handoff.line", {
+                from: handoff.from,
+                to: handoff.to,
+                reason: t(`handoff.reason.${handoff.reason}`, handoff.reason),
+              })}
+            </p>
+          )}
           <RunSession
             handle={handle}
             envelopes={displayEnvelopes}
@@ -4219,8 +4260,9 @@ function ModelPicker({
   // response. This keeps advanced CLI model aliases available without making
   // a static client catalog the source of truth.
   const knownIds = useMemo(() => models.map((c) => c.id), [models]);
-  const isCustom = value !== "" && !knownIds.includes(value);
-  const [showCustom, setShowCustom] = useState(isCustom);
+  // Not "custom" while the list is still loading (a prefilled ?model=auto would otherwise stick).
+  const isCustom = value !== "" && knownIds.length > 0 && !knownIds.includes(value);
+  const [showCustom, setShowCustom] = useState(false);
 
   // Reuse the shared Select so the Model dropdown renders identically to the
   // Permission Mode and Effort dropdowns (Tailwind + lucide popover) instead of
@@ -4231,8 +4273,13 @@ function ModelPicker({
         value: c.id,
         // The empty model ID intentionally omits --model and therefore
         // matches Claude's own "Default (recommended)" behavior.
-        label: c.id === "" ? t("fields.modelInheritLabel", "Default (recommended)") : c.label,
-        hint: c.hint,
+        label:
+          c.id === ""
+            ? t("fields.modelInheritLabel", "Default (recommended)")
+            : c.id === "auto"
+              ? t("fields.modelAuto")
+              : c.label,
+        hint: c.id === "auto" ? t("fields.modelAutoHint") : c.hint,
       })),
       { value: MODEL_CUSTOM, label: t("fields.modelCustom"), hint: undefined },
     ],
@@ -4275,6 +4322,9 @@ function ModelPicker({
           spellCheck={false}
           className="w-full bg-surface-2 border border-border rounded-md px-3 py-1.5 text-[11px] font-mono text-gray-100 placeholder:text-gray-500 focus:outline-none focus:border-accent/50"
         />
+      )}
+      {selectValue === "auto" && !knownIds.some((id) => id.startsWith("ollama:")) && (
+        <p className="text-[10px] leading-relaxed text-amber-300">{t("fields.autoNoLocal")}</p>
       )}
       {selected?.hint && !(showCustom || isCustom) && (
         <p className="text-[10px] leading-relaxed text-gray-500">{selected.hint}</p>

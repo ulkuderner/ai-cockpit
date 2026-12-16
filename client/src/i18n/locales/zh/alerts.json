@@ -7,20 +7,23 @@
     "event_pattern": "事件模式",
     "inactivity": "无活动",
     "status_duration": "卡住的 Agent",
-    "token_threshold": "Token 阈值"
+    "token_threshold": "Token 阈值",
+    "loop": "循环"
   },
   "ruleTypeHints": {
     "event_pattern": "当摄入的事件匹配该模式时触发。将次数设为大于 1 可要求在时间窗口内出现 N 次匹配（例如 2 分钟内超过 5 个错误）。",
     "inactivity": "当活跃会话在配置的分钟数内没有收到任何事件时触发。",
     "status_duration": "当 Agent 在所选状态下保持无活动达到配置的分钟数时触发。",
-    "token_threshold": "当会话的总 Token 用量（输入 + 输出 + 缓存）超过阈值时触发。"
+    "token_threshold": "当会话的总 Token 用量（输入 + 输出 + 缓存）超过阈值时触发。",
+    "loop": "当运行重复同一调用、重复同一错误或空耗 token 时触发。"
   },
   "ruleDesc": {
     "eventPattern": "匹配 {{pattern}}",
     "eventPatternCount": "{{window}} 分钟内 ≥{{count}} 次 {{pattern}}",
     "inactivity": "会话 {{minutes}} 分钟无活动",
     "statusDuration": "Agent 在 {{status}} 状态卡住 {{minutes}} 分钟",
-    "tokenThreshold": "会话 Token 超过 {{tokens}}"
+    "tokenThreshold": "会话 Token 超过 {{tokens}}",
+    "loop": "循环:{{criteria}}"
   },
   "rules": {
     "title": "警报规则",
@@ -48,7 +51,12 @@
       "agentStatus": "Agent 状态",
       "minutes": "分钟",
       "totalTokens": "Token 总量",
-      "cooldown": "冷却时间（秒）"
+      "cooldown": "冷却时间（秒）",
+      "criteria": {
+        "repeat": "重复",
+        "error": "错误",
+        "idle": "空闲"
+      }
     },
     "deleteTitle": "删除告警规则？",
     "help": {
@@ -75,6 +83,7 @@
     "loadMore": "加载更多（{{shown}} / {{total}}）",
     "emptyTitle": "暂无警报",
     "emptyDescription": "规则触发的警报会实时显示在这里。",
-    "emptyUnacked": "所有警报均已确认。新警报触发后会显示在这里。"
+    "emptyUnacked": "所有警报均已确认。新警报触发后会显示在这里。",
+    "startLocal": "在驾驶舱中用本地模型启动"
   }
 }

@@ -643,7 +643,50 @@ export const suggestionsApi = {
 };
 
 /** Models and accounts screen: registry, local model discovery, ccr and repo data label. */
+/** One routing rule: first match wins; `chain` links are `provider:model` (`ollama:@local` = the local model). */
+export interface RoutingRule {
+  id: string;
+  project?: string | null;
+  run_kind?: "headless" | "conversation" | "flow_step";
+  chain: string[];
+}
+
+/** Loop detection thresholds of the routing supervisor. */
+export interface RoutingLoopThresholds {
+  repeat_window: number;
+  repeat_count: number;
+  error_repeat: number;
+  idle_minutes: number;
+  idle_tokens: number;
+}
+
+/** GET/PUT /api/models/routing config. */
+export interface RoutingConfig {
+  local_model: string | null;
+  default_chain: string[];
+  rules: RoutingRule[];
+  loop: RoutingLoopThresholds;
+  max_handoffs: number;
+}
+
+/** Per-link outcome summary row from GET /api/routing/outcomes. */
+export interface RoutingOutcomeRow {
+  link: string;
+  runs: number;
+  completed_rate: number;
+  loop_rate: number;
+  avg_ms: number | null;
+}
+
 export const modelsApi = {
+  routing: () =>
+    request<{ config: RoutingConfig; local: { local_model: string | null; available: boolean } }>(
+      "/models/routing"
+    ),
+  setRouting: (config: RoutingConfig) =>
+    request<RoutingConfig>("/models/routing", { method: "PUT", ...jsonBody(config) }),
+  routingOutcomes: () => request<{ items: RoutingOutcomeRow[] }>("/routing/outcomes"),
+  runModels: () => request<{ items: Array<{ id: string }> }>("/run/models?provider=claude"),
   accounts: () => request<ModelAccount[]>("/models/accounts"),
   addAccount: (a: {
     type: "api_key" | "local";

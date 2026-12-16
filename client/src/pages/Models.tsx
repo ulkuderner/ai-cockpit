@@ -15,6 +15,8 @@ import {
   type ModelAccount,
   type RepoLabel,
   type RepoLabelValue,
+  type RoutingConfig,
+  type RoutingOutcomeRow,
 } from "../lib/cockpit";
 import { DirPicker, useModal } from "./Community";
 
@@ -651,6 +653,302 @@ function RepoLabelPanel() {
   );
 }
 
+const RUN_KINDS = ["headless", "conversation", "flow_step"] as const;
+const LOOP_FIELDS = [
+  "repeat_window",
+  "repeat_count",
+  "error_repeat",
+  "idle_minutes",
+  "idle_tokens",
+] as const;
+const INPUT =
+  "rounded-md border border-border bg-surface-2 px-2 py-1 text-xs text-gray-100 focus:outline-none focus:border-accent/50";
+
+const chainText = (c: string[]) => c.join(" > ");
+const parseChain = (s: string) =>
+  s
+    .split(">")
+    .map((x) => x.trim())
+    .filter(Boolean);
+
+type RuleDraft = { id: string; project: string; run_kind: string; chain: string };
+
+/**
+ * Routing section: local model, default chain, rules, loop thresholds and per-link outcomes.
+ * Reading the config needs the admin permission; for other roles the request fails and the
+ * section stays hidden.
+ */
+function RoutingSection() {
+  const { t } = useTranslation("cockpit");
+  const [cfg, setCfg] = useState<RoutingConfig | null>(null);
+  const [available, setAvailable] = useState(false);
+  const [localOptions, setLocalOptions] = useState<string[]>([]);
+  const [chain, setChain] = useState("");
+  const [rules, setRules] = useState<RuleDraft[]>([]);
+  const [outcomes, setOutcomes] = useState<RoutingOutcomeRow[]>([]);
+  const [saving, setSaving] = useState(false);
+  const [msg, setMsg] = useState<string | null>(null);
+
+  const apply = (c: RoutingConfig) => {
+    setCfg(c);
+    setChain(chainText(c.default_chain));
+    setRules(
+      c.rules.map((r) => ({
+        id: r.id,
+        project: r.project ?? "",
+        run_kind: r.run_kind ?? "",
+        chain: chainText(r.chain),
+      }))
+    );
+  };
+
+  useEffect(() => {
+    modelsApi.routing().then(
+      (r) => {
+        apply(r.config);
+        setAvailable(r.local.available);
+      },
+      () => setCfg(null)
+    );
+    modelsApi.runModels().then(
+      (r) =>
+        setLocalOptions(
+          r.items.filter((i) => i.id.startsWith("ollama:")).map((i) => i.id.slice("ollama:".length))
+        ),
+      () => setLocalOptions([])
+    );
+    modelsApi.routingOutcomes().then(
+      (r) => setOutcomes(r.items),
+      () => setOutcomes([])
+    );
+  }, []);
+
+  if (!cfg) return null;
+
+  const setLoop = (k: (typeof LOOP_FIELDS)[number], v: string) =>
+    setCfg({ ...cfg, loop: { ...cfg.loop, [k]: Number(v) } });
+  const patchRule = (i: number, p: Partial<RuleDraft>) =>
+    setRules(rules.map((r, j) => (j === i ? { ...r, ...p } : r)));
+
+  const save = async () => {
+    setSaving(true);
+    setMsg(null);
+    try {
+      const body = {
+        ...cfg,
+        default_chain: parseChain(chain),
+        rules: rules.map((r) => ({
+          id: r.id,
+          project: r.project.trim() || null,
+          ...(r.run_kind ? { run_kind: r.run_kind as (typeof RUN_KINDS)[number] } : {}),
+          chain: parseChain(r.chain),
+        })),
+      };
+      apply(await modelsApi.setRouting(body));
+      setMsg(t("models.routing.saved"));
+    } catch (e) {
+      setMsg(errText(e));
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const pct = (n: number) => `${Math.round(n * 100)}%`;
+  const localNames =
+    cfg.local_model && !localOptions.includes(cfg.local_model)
+      ? [cfg.local_model, ...localOptions]
+      : localOptions;
+
+  return (
+    <section className="card p-4 space-y-3" aria-labelledby="routing-title">
+      <h2 id="routing-title" className="text-sm font-semibold text-gray-100">
+        {t("models.routing.title")}
+      </h2>
+      <div className="flex flex-wrap items-end gap-4">
+        <label className="block text-xs text-gray-400">
+          {t("models.routing.localModel")}
+          <select
+            className={`${INPUT} mt-1 block`}
+            value={cfg.local_model ?? ""}
+            onChange={(e) => setCfg({ ...cfg, local_model: e.target.value || null })}
+          >
+            <option value="">{t("models.routing.noLocal")}</option>
+            {localNames.map((n) => (
+              <option key={n} value={n}>
+                {n}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="block flex-1 min-w-[16rem] text-xs text-gray-400">
+          {t("models.routing.defaultChain")}
+          <input
+            className={`${INPUT} mt-1 block w-full font-mono`}
+            value={chain}
+            onChange={(e) => setChain(e.target.value)}
+          />
+        </label>
+      </div>
+      <p className={NOTE}>{t("models.routing.chainHint")}</p>
+      {!available && (
+        <p className={`${NOTE} text-amber-300`} role="status">
+          {t("models.routing.noLocalWarning")}
+        </p>
+      )}
+      <div>
+        <h3 className="text-xs font-medium text-gray-300">{t("models.routing.rules")}</h3>
+        {rules.length > 0 && (
+          <table className="mt-1 w-full">
+            <thead>
+              <tr>
+                <th className={TH}>{t("models.routing.colProject")}</th>
+                <th className={TH}>{t("models.routing.colKind")}</th>
+                <th className={TH}>{t("models.routing.colChain")}</th>
+                <th className={TH} />
+              </tr>
+            </thead>
+            <tbody>
+              {rules.map((r, i) => (
+                <tr key={r.id}>
+                  <td className={TD}>
+                    <input
+                      aria-label={t("models.routing.colProject")}
+                      className={`${INPUT} w-full font-mono`}
+                      placeholder={t("models.routing.anyProject")}
+                      value={r.project}
+                      onChange={(e) => patchRule(i, { project: e.target.value })}
+                    />
+                  </td>
+                  <td className={TD}>
+                    <select
+                      aria-label={t("models.routing.colKind")}
+                      className={INPUT}
+                      value={r.run_kind}
+                      onChange={(e) => patchRule(i, { run_kind: e.target.value })}
+                    >
+                      <option value="">{t("models.routing.anyKind")}</option>
+                      {RUN_KINDS.map((k) => (
+                        <option key={k} value={k}>
+                          {k}
+                        </option>
+                      ))}
+                    </select>
+                  </td>
+                  <td className={TD}>
+                    <input
+                      aria-label={t("models.routing.colChain")}
+                      className={`${INPUT} w-full font-mono`}
+                      value={r.chain}
+                      onChange={(e) => patchRule(i, { chain: e.target.value })}
+                    />
+                  </td>
+                  <td className={TD}>
+                    <button
+                      type="button"
+                      className={BTN}
+                      onClick={() => setRules(rules.filter((_, j) => j !== i))}
+                    >
+                      {t("models.routing.deleteRule")}
+                    </button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+        <button
+          type="button"
+          className={`${BTN} mt-2`}
+          onClick={() =>
+            setRules([
+              ...rules,
+              {
+                id: `r${Date.now().toString(36)}`,
+                project: "",
+                run_kind: "",
+                chain: chain,
+              },
+            ])
+          }
+        >
+          {t("models.routing.addRule")}
+        </button>
+      </div>
+      <div>
+        <h3 className="text-xs font-medium text-gray-300">{t("models.routing.thresholds")}</h3>
+        <div className="mt-1 flex flex-wrap gap-3">
+          {LOOP_FIELDS.map((k) => (
+            <label key={k} className="block text-xs text-gray-400">
+              {t(`models.routing.loop.${k}`)}
+              <input
+                type="number"
+                min={1}
+                className={`${INPUT} mt-1 block w-24`}
+                value={cfg.loop[k]}
+                onChange={(e) => setLoop(k, e.target.value)}
+              />
+            </label>
+          ))}
+          <label className="block text-xs text-gray-400">
+            {t("models.routing.maxHandoffs")}
+            <input
+              type="number"
+              min={1}
+              max={10}
+              className={`${INPUT} mt-1 block w-24`}
+              value={cfg.max_handoffs}
+              onChange={(e) => setCfg({ ...cfg, max_handoffs: Number(e.target.value) })}
+            />
+          </label>
+        </div>
+      </div>
+      <div className="flex items-center gap-3">
+        <button type="button" className={BTN_PRIMARY} disabled={saving} onClick={save}>
+          {t("models.routing.save")}
+        </button>
+        {msg && (
+          <span className={NOTE} role="status">
+            {msg}
+          </span>
+        )}
+      </div>
+      <div>
+        <h3 className="text-xs font-medium text-gray-300">{t("models.routing.outcomes")}</h3>
+        {outcomes.length === 0 ? (
+          <p className={NOTE}>{t("models.routing.noOutcomes")}</p>
+        ) : (
+          <table className="mt-1 w-full">
+            <thead>
+              <tr>
+                <th className={TH}>{t("models.routing.colLink")}</th>
+                <th className={TH}>{t("models.routing.colRuns")}</th>
+                <th className={TH}>{t("models.routing.colCompleted")}</th>
+                <th className={TH}>{t("models.routing.colLoop")}</th>
+                <th className={TH}>{t("models.routing.colAvg")}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {outcomes.map((o) => (
+                <tr key={o.link}>
+                  <td className={`${TD} font-mono`}>{o.link}</td>
+                  <td className={TD}>{o.runs}</td>
+                  <td className={TD}>{pct(o.completed_rate)}</td>
+                  <td className={TD}>{pct(o.loop_rate)}</td>
+                  <td className={TD}>
+                    {o.avg_ms == null
+                      ? "-"
+                      : t("models.routing.minutes", { n: Math.round(o.avg_ms / 60000) })}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+      </div>
+    </section>
+  );
+}
+
 export default function Models() {
   const { t } = useTranslation("cockpit");
   return (
@@ -664,6 +962,7 @@ export default function Models() {
       <CcrCard />
       <RequestLogs />
       <RepoLabelPanel />
+      <RoutingSection />
     </div>
   );
 }

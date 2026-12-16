@@ -73,7 +73,10 @@
     "effortHint": "모델이 답변 전에 얼마나 많이 추론할지를 결정합니다. 높을수록 더 많은 사고 토큰을 사용해 느리지만 더 깊게 생각합니다. 비워 두면 모델의 기본값을 상속합니다.",
     "cursorModelPlaceholder": "비움 = CLI 기본값",
     "cursorModelHint": "--model로 전달됩니다. 비워 두면 CLI 기본값을 사용합니다.",
-    "promptPlaceholderWithProvider": "{{agent}}에게 무엇이든 물어보세요…"
+    "promptPlaceholderWithProvider": "{{agent}}에게 무엇이든 물어보세요…",
+    "modelAuto": "자동 (라우팅)",
+    "modelAutoHint": "로컬 모델을 먼저 시도하고 루프에 빠지면 클라우드로 넘깁니다",
+    "autoNoLocal": "로컬 모델 없음: 자동 실행은 곧바로 클라우드로 갑니다"
   },
   "actions": {
     "start": "실행",
@@ -262,5 +265,13 @@
     "plugin": "플러그인 관리",
     "output-style": "출력 스타일 변경"
   },
-  "localOnlyStrip": "This repo is labeled local models only: cloud agents are off. You can start Claude Code with a local Ollama model from the model list."
+  "localOnlyStrip": "This repo is labeled local models only: cloud agents are off. You can start Claude Code with a local Ollama model from the model list.",
+  "handoff": {
+    "line": "{{from}}이(가) 루프에 빠졌습니다({{reason}}). {{to}}(으)로 계속합니다",
+    "reason": {
+      "repeat": "반복",
+      "error": "오류",
+      "idle": "유휴"
+    }
+  }
 }

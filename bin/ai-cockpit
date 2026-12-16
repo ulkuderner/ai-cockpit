@@ -228,5 +228,6 @@ case "$cmd" in
   connect) connect "$@" ;;
   disconnect) disconnect ;;
   autostart) node "$ROOT/scripts/autostart.js" "${1:-status}" ;;
-  *) echo "Kullanım: ai-cockpit [start [--remote|--local]|stop|restart [--remote|--local]|status|autostart on|off|status|connect <url> <anahtar> [--insecure]|disconnect]" >&2; exit 2 ;;
+  user) node "$ROOT/scripts/user.js" "$@" ;;
+  *) echo "Kullanım: ai-cockpit [start [--remote|--local]|stop|restart [--remote|--local]|status|autostart on|off|status|user add|list|role|disable|connect <url> <anahtar> [--insecure]|disconnect]" >&2; exit 2 ;;
 esac

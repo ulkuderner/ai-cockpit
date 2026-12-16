@@ -6,6 +6,12 @@ const { Router } = require("express");
 const inputs = require("../lib/suggestions/inputs");
 const store = require("../lib/suggestions/store");
 const { __sameOriginGuard } = require("./run");
+const { canSeeBoard } = require("../lib/scope");
+const community = require("../lib/community");
+
+// Board tasks and review findings belong to the board's project; hide them outside its scope.
+const scopedDeps = (user) =>
+  canSeeBoard(user, community.readConfig()) ? {} : { tasks: [], findings: [] };
 
 const router = Router();
 let collectImpl = inputs.collect;
@@ -14,9 +20,9 @@ router._setCollect = (fn) => {
   collectImpl = fn || inputs.collect;
 };
 
-router.get("/", async (_req, res) => {
+router.get("/", async (req, res) => {
   try {
-    const items = inputs.evaluate(await collectImpl());
+    const items = inputs.evaluate(await collectImpl(scopedDeps(req.user)));
     res.json({ items, history: store.history() });
   } catch {
     res.json({ items: [], history: [] });
@@ -30,7 +36,7 @@ router.post("/dismiss", __sameOriginGuard, async (req, res) => {
   let card;
   try {
     card = inputs
-      .produce(await collectImpl())
+      .produce(await collectImpl(scopedDeps(req.user)))
       .find((s) => s.id === id && s.signature === signature);
   } catch {}
   if (!card) return res.status(404).json({ error: "Öneri bulunamadı" });

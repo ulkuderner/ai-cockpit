@@ -4,12 +4,18 @@
  * database on every call so a revoked project takes effect on the next request.
  */
 
+const fs = require("fs");
+const { execFileSync } = require("child_process");
+const { db } = require("../db");
 const { can } = require("./permissions");
-const { getProjectAccess } = require("./users");
+const { getProjectAccess, hasUsers } = require("./users");
+const { projectKey, normalizeRemote } = require("./project-key");
+const { gitSafeEnv } = require("./git-env");
 
 /** null = unrestricted, otherwise the Set of project keys the user may see. */
 function scopeFor(user) {
-  if (!user) return new Set(); // fail closed: no user, no data
+  // Fail closed without a user once users exist; with none (single-user mode) nothing is scoped.
+  if (!user) return hasUsers() ? new Set() : null;
   if (user.system || can(user, "proje:tumu") || user.all_projects) return null;
   return new Set(getProjectAccess(user.id));
 }
@@ -47,4 +53,80 @@ function canSeeProject(user, key) {
   return !keys || (key != null && keys.has(key));
 }
 
-module.exports = { scopeFor, projectKeys, scopeSql, sessionIdScopeSql, ownerSql, canSeeProject };
+/**
+ * Keys a directory can carry: its git origin remote and its machine-local key. The real path is
+ * used, so ".." and symlinks resolve to the directory they actually reach.
+ */
+function cwdKeys(cwd) {
+  if (typeof cwd !== "string" || !cwd) return [];
+  let real;
+  try {
+    real = fs.realpathSync(cwd);
+  } catch {
+    return [];
+  }
+  return [projectKey({ remoteUrl: originUrl(real) }), projectKey({ cwd: real })].filter(Boolean);
+}
+
+/** The git origin remote of a directory, or null. */
+function originUrl(cwd) {
+  try {
+    return (
+      execFileSync("git", ["config", "--get", "remote.origin.url"], {
+        cwd,
+        env: gitSafeEnv(),
+        encoding: "utf8",
+        stdio: ["ignore", "pipe", "ignore"],
+        timeout: 5000,
+      }).trim() || null
+    );
+  } catch {
+    return null; // not a git repo, no origin, or a missing directory
+  }
+}
+
+function cwdAllowed(user, cwd) {
+  const keys = scopeFor(user);
+  return !keys || cwdKeys(cwd).some((k) => keys.has(k));
+}
+
+/** Throws 403 when cwd resolves to no project the user may work in. */
+function assertCwdAllowed(user, cwd) {
+  if (!cwdAllowed(user, cwd))
+    throw Object.assign(new Error("Bu projeye erişiminiz yok"), { status: 403, code: "EPROJECT" });
+}
+
+/** Whether the user may see a row of a table with a project_key column (dashboard_runs, flow_runs). */
+function canSeeRow(user, table, id) {
+  if (!scopeFor(user)) return true;
+  const row = db.prepare(`SELECT project_key FROM ${table} WHERE id = ?`).get(id);
+  return canSeeProject(user, row?.project_key);
+}
+
+/** Project keys of the work board: its hosted repo and its local checkout. */
+function boardKeys(cfg) {
+  const host = cfg.host || (cfg.provider === "gitlab" ? "gitlab.com" : "github.com");
+  const hosted =
+    cfg.provider !== "local" && cfg.repo && normalizeRemote(`https://${host}/${cfg.repo}`);
+  return [hosted, ...cwdKeys(cfg.localPath)].filter(Boolean);
+}
+
+function canSeeBoard(user, cfg) {
+  const keys = scopeFor(user);
+  return !keys || (!!cfg && boardKeys(cfg).some((k) => keys.has(k)));
+}
+
+module.exports = {
+  canSeeBoard,
+  scopeFor,
+  projectKeys,
+  scopeSql,
+  sessionIdScopeSql,
+  ownerSql,
+  canSeeProject,
+  cwdKeys,
+  originUrl,
+  cwdAllowed,
+  assertCwdAllowed,
+  canSeeRow,
+};

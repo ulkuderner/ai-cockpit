@@ -5,9 +5,12 @@
 
 const { Router } = require("express");
 const telemetry = require("../lib/telemetry");
+const { scopeFor, scopeSql } = require("../lib/scope");
 
 const router = Router();
 
-router.get("/", (_req, res) => res.json(telemetry.report()));
+router.get("/", (req, res) =>
+  res.json(scopeFor(req.user) ? telemetry.scopedReport(scopeSql(req.user)) : telemetry.report())
+);
 
 module.exports = router;

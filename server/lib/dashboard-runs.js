@@ -44,7 +44,7 @@ const updateStmt = db.prepare(`
 const listStmt = db.prepare(`
   SELECT id, session_id, provider, mode, cwd, model, permission_mode, sandbox, effort,
          resume_session_id, prompt_preview, status, exit_code,
-         started_at, ended_at
+         started_at, ended_at, project_key, owner_user_id
   FROM dashboard_runs
   ORDER BY started_at DESC
   LIMIT @limit
@@ -53,7 +53,7 @@ const listStmt = db.prepare(`
 const getStmt = db.prepare(`
   SELECT id, session_id, provider, mode, cwd, model, permission_mode, sandbox, effort,
          resume_session_id, prompt_preview, status, exit_code,
-         started_at, ended_at
+         started_at, ended_at, project_key, owner_user_id
   FROM dashboard_runs WHERE id = @id
 `);
 

@@ -5,6 +5,7 @@
 
 const { Router } = require("express");
 const community = require("../lib/community");
+const { assertCwdAllowed, canSeeBoard } = require("../lib/scope");
 
 const router = Router();
 
@@ -13,6 +14,16 @@ const router = Router();
 router.use((req, res, next) => {
   if (req.method === "GET" || req.method === "HEAD" || req.is("application/json")) return next();
   res.status(415).json({ error: "JSON istek bekleniyor" });
+});
+
+// Board data belongs to the board's project: a user without it gets 404, not an empty board.
+// /config is ayar:yaz (unrestricted users only); /dirs is checked per path below.
+router.use((req, res, next) => {
+  if (req.path === "/config" || req.path === "/dirs") return next();
+  const cfg = community.readConfig();
+  if (cfg && !canSeeBoard(req.user, cfg))
+    return res.status(404).json({ error: "Topluluk deposu bulunamadı" });
+  next();
 });
 
 const wrap = (fn) => async (req, res) => {
@@ -80,7 +91,11 @@ router.get(
 );
 router.get(
   "/dirs",
-  wrap(async (req) => community.listDirs(typeof req.query.path === "string" ? req.query.path : ""))
+  wrap(async (req) => {
+    const p = typeof req.query.path === "string" ? req.query.path : "";
+    assertCwdAllowed(req.user, p || require("os").homedir());
+    return community.listDirs(p);
+  })
 );
 router.get(
   "/board",

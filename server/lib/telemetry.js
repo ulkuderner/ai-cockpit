@@ -119,14 +119,14 @@ function stop() {
 }
 
 /** Report: all-time totals, last-hour window and per-minute series. */
-function report(now = Date.now()) {
-  const latest = samples.length ? samples[samples.length - 1].totals : sample(now);
-  const first = samples[0];
+function report(now = Date.now(), list = samples) {
+  const latest = list.length ? list[list.length - 1].totals : sample(now);
+  const first = list[0];
   const windowTotals = first ? diff(first.totals, latest) : diff(latest, latest);
   const series = [];
-  for (let i = 1; i < samples.length; i++) {
-    const d = diff(samples[i - 1].totals, samples[i].totals);
-    const minute = Math.floor(samples[i].t / 60_000) * 60_000;
+  for (let i = 1; i < list.length; i++) {
+    const d = diff(list[i - 1].totals, list[i].totals);
+    const minute = Math.floor(list[i].t / 60_000) * 60_000;
     let bucket = series[series.length - 1];
     if (!bucket || bucket.t !== minute) {
       bucket = {
@@ -152,7 +152,7 @@ function report(now = Date.now()) {
       saved: tokens > 0 && t.no_cache_cost === 0 ? null : Math.max(t.no_cache_cost - t.cost, 0),
     };
   };
-  const lastModels = samples.length ? samples[samples.length - 1].models : {};
+  const lastModels = list.length ? list[list.length - 1].models : {};
   const firstModels = first ? first.models : lastModels;
   const models = Object.entries(lastModels)
     .map(([key, totals]) => {
@@ -177,7 +177,20 @@ function report(now = Date.now()) {
   };
 }
 
+/**
+ * One snapshot over the projects a restricted user may see (scope: SQL on s.project_key).
+ * The in-memory window mixes every project, so it is not shown: window and series stay empty.
+ */
+function scopedReport(scope, now = Date.now()) {
+  const rows = db
+    .prepare(TOTALS_SQL.replace("GROUP BY", `WHERE ${scope.sql} GROUP BY`))
+    .all(...scope.params);
+  const rules = loadRules();
+  return report(now, [{ t: now, totals: summarize(rows, rules), models: byModel(rows, rules) }]);
+}
+
 module.exports = {
+  scopedReport,
   start,
   stop,
   sample,

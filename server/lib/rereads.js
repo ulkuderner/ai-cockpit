@@ -69,15 +69,17 @@ function sizeOf(file) {
   }
 }
 
-function report({ days = 7, limit = 15 } = {}) {
+/** scope: an SQL predicate on events.session_id (scope.sessionIdScopeSql); default unrestricted. */
+function report({ days = 7, limit = 15, scope = { sql: "1=1", params: [] } } = {}) {
   const d = Math.min(Math.max(Number(days) || 7, 1), 90);
   const events = db
     .prepare(
       `SELECT session_id, data, created_at FROM events
        WHERE event_type = 'PreToolUse' AND tool_name = 'Read' AND created_at > datetime('now', ?)
+         AND ${scope.sql}
        ORDER BY id DESC LIMIT 50000`
     )
-    .all(`-${d} days`);
+    .all(`-${d} days`, ...scope.params);
   const rows = aggregate(events, sizeOf);
   return {
     days: d,

@@ -7,6 +7,7 @@
 const { Router } = require("express");
 const store = require("../lib/run-questions");
 const claudeRuns = require("../lib/run-spawner");
+const { canSeeRow } = require("../lib/scope");
 
 const router = Router();
 const WAIT_MS = 25_000;
@@ -14,6 +15,10 @@ const WAIT_MS = 25_000;
 router.use("/:runId", (req, res, next) => {
   if (!store.checkKey(req.params.runId, req.get("x-cockpit-run-key"))) {
     return res.status(401).json({ error: { code: "EUNAUTHORIZED", message: "bad run key" } });
+  }
+  // A per-user agent token acts only on runs in its owner's projects.
+  if (req.agentUser && !canSeeRow(req.agentUser, "dashboard_runs", req.params.runId)) {
+    return res.status(404).json({ error: { code: "ENOTFOUND", message: "run not found" } });
   }
   next();
 });

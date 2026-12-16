@@ -22,7 +22,7 @@ const at = (ev) =>
   new Date(Number.isSafeInteger(ev.timestamp) ? ev.timestamp : Date.now()).toISOString();
 
 /** Applies a batch; returns counts. Throws an Error with `.status` 400 on a malformed body. */
-function ingest(db, body) {
+function ingest(db, body, { sameProjectOnly = false } = {}) {
   const bad = (m) => Object.assign(new Error(m), { status: 400 });
   if (!body || typeof body !== "object") throw bad("gövde JSON nesnesi olmalı");
   const { cwd, events } = body;
@@ -38,7 +38,8 @@ function ingest(db, body) {
   // Only an open record changes: a replayed resume cannot rewrite an answer already recorded.
   const close = db.prepare(
     `UPDATE ag_ui_interrupts SET status = ?, payload = ?, resolved_at = ?
-     WHERE thread_id = ? AND interrupt_id = ? AND status = 'pending'`
+     WHERE thread_id = ? AND interrupt_id = ? AND status = 'pending'
+       ${sameProjectOnly ? "AND project = ?" : ""}`
   );
   let opened = 0;
   let closed = 0;
@@ -73,7 +74,8 @@ function ingest(db, body) {
           const id = r && str(r.interruptId, 256);
           if (!id || !["resolved", "cancelled"].includes(r.status)) continue;
           const payload = r.status === "resolved" ? json(r.payload) : null;
-          closed += close.run(r.status, payload, at(ev), thread, id).changes;
+          const args = [r.status, payload, at(ev), thread, id];
+          closed += close.run(...args, ...(sameProjectOnly ? [project] : [])).changes;
         }
       }
     }

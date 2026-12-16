@@ -5,6 +5,7 @@
 
 const { Router } = require("express");
 const dispatches = require("../lib/dispatches");
+const { scopeSql } = require("../lib/scope");
 
 const router = Router();
 
@@ -13,6 +14,7 @@ router.get("/", (req, res) =>
     dispatches.list({
       session: typeof req.query.session === "string" ? req.query.session : null,
       limit: req.query.limit,
+      scope: scopeSql(req.user),
     })
   )
 );

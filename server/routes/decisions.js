@@ -8,6 +8,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const { db } = require("../db");
 const { listDecisions, listDesigns, listProjects, toAgUi } = require("../lib/decisions");
+const { cwdAllowed } = require("../lib/scope");
 
 const router = Router();
 
@@ -21,27 +22,53 @@ const wrap = (fn) => async (req, res) => {
 };
 const fail = (status, message) => Object.assign(new Error(message), { status });
 const str = (v) => (typeof v === "string" && v ? v : undefined);
-const needProject = (req) => str(req.query.project) || Promise.reject(fail(400, "project gerekli"));
+// An out-of-scope project answers like a missing one: 404, so its existence does not leak.
+async function needProject(req) {
+  const project = str(req.query.project);
+  if (!project) throw fail(400, "project gerekli");
+  if (!cwdAllowed(req.user, project)) throw fail(404, "Proje bulunamadı");
+  return project;
+}
+/** Keeps the rows whose project the user may see; one git lookup per distinct project. */
+function inScope(user, rows, projectOf) {
+  const memo = new Map();
+  const ok = (p) => {
+    if (!memo.has(p)) memo.set(p, cwdAllowed(user, p));
+    return memo.get(p);
+  };
+  return rows.filter((r) => ok(projectOf(r)));
+}
 
 router.get(
   "/",
   wrap(async (req, res) => {
-    const project = str(req.query.project);
+    const project = str(req.query.project) && (await needProject(req));
     const limit = Math.min(5000, Math.max(1, parseInt(req.query.limit, 10) || 200));
-    const decisions = await listDecisions(db, {
-      project,
-      status: str(req.query.status),
-      q: str(req.query.q),
-      limit,
-    });
-    const pending = (await listDecisions(db, { project, status: "pending", limit: 10000 })).length;
+    // shortcut: scoped after limit, so a restricted user may get fewer rows than asked.
+    const decisions = inScope(
+      req.user,
+      await listDecisions(db, {
+        project,
+        status: str(req.query.status),
+        q: str(req.query.q),
+        limit,
+      }),
+      (d) => d.project
+    );
+    const pending = inScope(
+      req.user,
+      await listDecisions(db, { project, status: "pending", limit: 10000 }),
+      (d) => d.project
+    ).length;
     res.json({ decisions, pending });
   })
 );
 
 router.get(
   "/projects",
-  wrap(async (req, res) => res.json({ projects: await listProjects(db) }))
+  wrap(async (req, res) =>
+    res.json({ projects: inScope(req.user, await listProjects(db), (p) => p.root) })
+  )
 );
 
 router.get(

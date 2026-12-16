@@ -7,7 +7,7 @@ const fs = require("fs");
 const path = require("path");
 const { Router } = require("express");
 const { db } = require("../db");
-const { scopeFor, scopeSql, sessionIdScopeSql } = require("../lib/scope");
+const { scopeSql, sessionIdScopeSql, cwdAllowed } = require("../lib/scope");
 const plan = require("../lib/plan");
 const community = require("../lib/community");
 
@@ -57,23 +57,26 @@ function loadWork(user) {
   for (const s of sessions) if (byId.has(s.id)) s.text += `\n${byId.get(s.id)}`;
   // Prompts sent to subagents / Cursor / Codex name the task ("Task 17a: ..."): they date the task's start.
   // Zero length on purpose: the orchestrating session spans many tasks, so its time is not this task's.
-  // Dispatches are scoped in Task 9: restricted users get none.
-  const sent = (
-    scopeFor(user) ? { items: [] } : require("../lib/dispatches").list({ limit: 500 })
-  ).items.map((d) => ({
-    text: d.prompt,
-    started_at: d.at,
-    ended_at: d.at,
-    live: false,
-    label: d.target,
-    cwd: d.cwd,
-  }));
+  const sent = require("../lib/dispatches")
+    .list({ limit: 500, scope: scopeSql(user) })
+    .items.map((d) => ({
+      text: d.prompt,
+      started_at: d.at,
+      ended_at: d.at,
+      live: false,
+      label: d.target,
+      cwd: d.cwd,
+    }));
   return [...sessions, ...agents, ...sent];
 }
 
+/** Configured plans whose file lies in a project the user may see. */
+const visiblePlans = (state, user) =>
+  state.plans.filter((p) => cwdAllowed(user, path.dirname(p.file)));
+
 /** Configured plans plus the ones found in repos agents work in: both accept status and order edits. */
 function knownPlan(state, planId, user) {
-  if (state.plans.some((p) => p.id === planId)) return true;
+  if (visiblePlans(state, user).some((p) => p.id === planId)) return true;
   return plan.discoverPlans(loadWork(user), state.plans).plans.some((p) => p.id === planId);
 }
 
@@ -125,7 +128,9 @@ router.get("/", (req, res) => {
   // Plans of other projects agents work in are found on their own; the page asks for the rest.
   const found = plan.discoverPlans(work, state.plans);
   res.json({
-    plans: [...state.plans, ...found.plans].map((p) => withCosts(plan.buildPlan(p, state, work))),
+    plans: [...visiblePlans(state, req.user), ...found.plans].map((p) =>
+      withCosts(plan.buildPlan(p, state, work))
+    ),
     unplanned: found.unplanned,
   });
 });

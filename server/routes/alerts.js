@@ -7,7 +7,8 @@
 
 const { Router } = require("express");
 const { v4: uuidv4 } = require("uuid");
-const { stmts } = require("../db");
+const { db, stmts } = require("../db");
+const { scopeFor, sessionIdScopeSql } = require("../lib/scope");
 const { broadcast } = require("../websocket");
 const { RULE_TYPES, validateRuleConfig, invalidateRuleCache } = require("../lib/alerts");
 
@@ -121,6 +122,29 @@ router.get("/", (req, res) => {
   const offset = Math.max(0, parseInt(req.query.offset, 10) || 0);
   const unackedOnly = req.query.unacked === "true";
 
+  if (scopeFor(req.user)) {
+    // Restricted: only alerts of visible sessions (an alert without a session is not shown).
+    const sc = sessionIdScopeSql(req.user, "session_id");
+    const count = (extra) =>
+      db
+        .prepare(`SELECT COUNT(*) AS count FROM alert_events WHERE ${sc.sql}${extra}`)
+        .get(...sc.params).count;
+    const unackedSql = " AND acknowledged_at IS NULL";
+    const alerts = db
+      .prepare(
+        `SELECT * FROM alert_events WHERE ${sc.sql}${unackedOnly ? unackedSql : ""}
+         ORDER BY triggered_at DESC, id DESC LIMIT ? OFFSET ?`
+      )
+      .all(...sc.params, limit, offset);
+    return res.json({
+      alerts,
+      total: count(unackedOnly ? unackedSql : ""),
+      unacked: count(unackedSql),
+      limit,
+      offset,
+    });
+  }
+
   const alerts = unackedOnly
     ? stmts.listUnackedAlertEvents.all(limit, offset)
     : stmts.listAlertEvents.all(limit, offset);
@@ -135,7 +159,11 @@ router.get("/", (req, res) => {
 // POST /api/alerts/:id/ack - Acknowledge one alert
 router.post("/:id(\\d+)/ack", (req, res) => {
   const alert = stmts.getAlertEvent.get(req.params.id);
-  if (!alert) {
+  const sc = sessionIdScopeSql(req.user, "session_id");
+  const visible =
+    alert &&
+    db.prepare(`SELECT 1 FROM alert_events WHERE id = ? AND ${sc.sql}`).get(alert.id, ...sc.params);
+  if (!visible) {
     return res.status(404).json({ error: { code: "NOT_FOUND", message: "Alert not found" } });
   }
   stmts.ackAlertEvent.run(req.params.id);
@@ -145,8 +173,16 @@ router.post("/:id(\\d+)/ack", (req, res) => {
 });
 
 // POST /api/alerts/ack-all - Acknowledge every unacked alert
-router.post("/ack-all", (_req, res) => {
-  const info = stmts.ackAllAlertEvents.run();
+router.post("/ack-all", (req, res) => {
+  const sc = sessionIdScopeSql(req.user, "session_id");
+  const info = scopeFor(req.user)
+    ? db
+        .prepare(
+          `UPDATE alert_events SET acknowledged_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
+           WHERE acknowledged_at IS NULL AND ${sc.sql}`
+        )
+        .run(...sc.params)
+    : stmts.ackAllAlertEvents.run();
   if (info.changes > 0) broadcast("alert_updated", { acked_all: true });
   res.json({ ok: true, acknowledged: info.changes });
 });

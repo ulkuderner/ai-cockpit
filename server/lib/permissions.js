@@ -62,6 +62,10 @@ const ROUTE_TABLE = [
   row("*", "(?:headroom|prices)", "ayar:yaz"),
 ];
 
+/** Approval rule: admin/lead (onay:ver) approve anything; others only a run they own. */
+const canApprove = (user, ownerUserId) =>
+  can(user, "onay:ver") || (!!ownerUserId && ownerUserId === user?.id);
+
 function matchRoute(method, path) {
   const m = method === "HEAD" ? "GET" : method;
   // Express routes case-insensitively, so match lowercased (all patterns are lowercase).
@@ -113,6 +117,7 @@ module.exports = {
   ROLE_PERMISSIONS,
   ROUTE_TABLE,
   can,
+  canApprove,
   requirePermission,
   listAppRoutes,
 };

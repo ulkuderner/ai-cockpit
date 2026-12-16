@@ -194,7 +194,8 @@ function toDispatch(ev) {
   return null;
 }
 
-function list({ session, limit = 100 } = {}) {
+/** scope: an SQL predicate on s.project_key (scope.scopeSql); default unrestricted. */
+function list({ session, limit = 100, scope = { sql: "1=1", params: [] } } = {}) {
   const lim = Math.min(Math.max(Number(limit) || 100, 1), 500);
   const rows = db
     .prepare(
@@ -205,9 +206,10 @@ function list({ session, limit = 100 } = {}) {
               OR (e.tool_name = 'Bash' AND (e.data LIKE '%cursor-agent%' OR e.data LIKE '%codex %'
                   OR e.data LIKE '%gemini %' OR e.data LIKE '%claude %')))
          ${session ? "AND e.session_id = ?" : ""}
+         AND ${scope.sql}
        ORDER BY e.id DESC LIMIT ?`
     )
-    .all(...(session ? [session, lim * 3] : [lim * 3]));
+    .all(...(session ? [session] : []), ...scope.params, lim * 3);
   const out = [];
   for (const r of rows) {
     const d = toDispatch(r);

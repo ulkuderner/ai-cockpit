@@ -64,7 +64,9 @@ function readStats(db, days) {
   return new Map(rows.map((r) => [r.file, { reads: r.reads, last: r.last }]));
 }
 
-function scan(db, { days = 30, maxFiles = MAX_FILES } = {}) {
+/** scope: an SQL predicate on sessions.project_key; a restricted scope drops the global file and unmatched memory dirs. */
+function scan(db, { days = 30, maxFiles = MAX_FILES, scope = { sql: "1=1", params: [] } } = {}) {
+  const restricted = scope.sql !== "1=1";
   const d = Math.min(Math.max(Number(days) || 30, 1), 365);
   const home = os.homedir();
   const realHome = realOrNull(home);
@@ -73,17 +75,19 @@ function scan(db, { days = 30, maxFiles = MAX_FILES } = {}) {
 
   const cwds = realHome
     ? db
-        .prepare(`SELECT DISTINCT cwd FROM sessions WHERE cwd IS NOT NULL LIMIT ${MAX_CWDS}`)
-        .all()
+        .prepare(
+          `SELECT DISTINCT cwd FROM sessions WHERE cwd IS NOT NULL AND ${scope.sql} LIMIT ${MAX_CWDS}`
+        )
+        .all(...scope.params)
         .map((r) => r.cwd)
         .filter((c) => typeof c === "string" && path.isAbsolute(c))
     : [];
   // ~/.claude/projects/<dir> names are the cwd with "/" and "." turned into "-".
   const label = new Map(cwds.map((c) => [c.replace(/[/.]/g, "-"), path.basename(c)]));
 
-  const candidates = [
-    { p: path.join(claude, "CLAUDE.md"), source: "global", project: "~/.claude" },
-  ];
+  const candidates = restricted
+    ? []
+    : [{ p: path.join(claude, "CLAUDE.md"), source: "global", project: "~/.claude" }];
   for (const c of cwds)
     for (const f of PROJECT_FILES)
       candidates.push({ p: path.join(c, f), source: "project", project: path.basename(c) });
@@ -94,6 +98,7 @@ function scan(db, { days = 30, maxFiles = MAX_FILES } = {}) {
     // no projects dir
   }
   for (const dir of projectDirs) {
+    if (restricted && !label.has(dir)) continue;
     let names;
     try {
       names = fs.readdirSync(path.join(claude, "projects", dir, "memory"));

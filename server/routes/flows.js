@@ -8,6 +8,8 @@ const path = require("node:path");
 const { db } = require("../db");
 const store = require("../lib/flows/store");
 const { stampRun, ownerOfReq } = require("../lib/users");
+const { assertCwdAllowed, canSeeProject, originUrl } = require("../lib/scope");
+const { canApprove } = require("../lib/permissions");
 const { parseFlow } = require("../lib/flows/parse");
 const { createRunner, headroomRunEnd } = require("../lib/flows/runner");
 const { answerGate, APPROVAL_STEP, APPROVAL_NOTE } = require("../lib/flows/gates");
@@ -37,7 +39,7 @@ const str = (v) => (typeof v === "string" && v ? v : undefined);
 
 function needRun(req) {
   const run = store.getRun(db, req.params.id);
-  if (!run) throw fail(404, "Koşu bulunamadı");
+  if (!run || !canSeeProject(req.user, run.project_key)) throw fail(404, "Koşu bulunamadı");
   return run;
 }
 
@@ -74,11 +76,13 @@ router.get(
   wrap((req, res) => {
     const n = Number.parseInt(req.query.task, 10);
     res.json({
-      runs: store.listRuns(db, {
-        // runs store workRepo(cwd); a worktree or alternate spelling of the repo must match too
-        repo: str(req.query.repo) && (workRepo(str(req.query.repo)) || str(req.query.repo)),
-        task: Number.isInteger(n) && n > 0 ? `#${n}` : undefined,
-      }),
+      runs: store
+        .listRuns(db, {
+          // runs store workRepo(cwd); a worktree or alternate spelling of the repo must match too
+          repo: str(req.query.repo) && (workRepo(str(req.query.repo)) || str(req.query.repo)),
+          task: Number.isInteger(n) && n > 0 ? `#${n}` : undefined,
+        })
+        .filter((r) => canSeeProject(req.user, r.project_key)),
     });
   })
 );
@@ -108,6 +112,7 @@ router.post(
     let cwd = str(req.body?.cwd);
     if (!cwd && req.body?.repo === true) cwd = community.readConfig()?.localPath;
     if (!cwd || !checkoutRoot(cwd)) throw fail(400, "cwd bir git dizini olmalı");
+    assertCwdAllowed(req.user, cwd);
     const copied = [];
     const skipped = [];
     for (const dir of ["akislar", "roller"]) {
@@ -150,6 +155,7 @@ router.post(
       task = `#${num}`;
     }
     if (!cwd || !checkoutRoot(cwd)) throw fail(400, "cwd bir git dizini olmalı");
+    assertCwdAllowed(req.user, cwd);
     const { flow, hash } = loadFlow(cwd, req.body.flow);
     if (store.activeRunForCwd(db, cwd)) throw fail(409, "Bu dizinde zaten etkin bir koşu var");
     const repo = workRepo(cwd);
@@ -162,7 +168,7 @@ router.post(
       flowHash: hash,
       status: approved ? "running" : "gate",
     });
-    stampRun("flow_runs", run.id, { ownerUserId: ownerOfReq(req), cwd });
+    stampRun("flow_runs", run.id, { ownerUserId: ownerOfReq(req), cwd, remoteUrl: originUrl(cwd) });
     store.setRun(db, run.id, { current_step: flow.adimlar[0].id });
     if (approved) runner.start(run.id);
     else
@@ -175,7 +181,12 @@ router.post(
 
 router.post(
   "/:id/gate",
-  wrap((req, res) => res.json({ run: answerGate(db, runner, req.params.id, req.body) }))
+  wrap((req, res) => {
+    const run = needRun(req);
+    if (!canApprove(req.user, run.owner_user_id))
+      throw fail(403, "Yalnız kendi koşunuzdaki kapıyı yanıtlayabilirsiniz");
+    res.json({ run: answerGate(db, runner, req.params.id, req.body) });
+  })
 );
 
 router.post(

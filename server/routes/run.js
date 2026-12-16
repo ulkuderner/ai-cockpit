@@ -24,6 +24,8 @@ const fs = require("node:fs");
 const path = require("node:path");
 const claudeRuns = require("../lib/run-spawner");
 const { stampRun, ownerOfReq } = require("../lib/users");
+const { assertCwdAllowed, cwdAllowed, canSeeRow, originUrl } = require("../lib/scope");
+const { canApprove } = require("../lib/permissions");
 const codexRuns = require("../lib/codex-run-spawner");
 const cursorRuns = require("../lib/cursor-run-spawner");
 const { startCodexAppServer } = require("../lib/codex-app-server");
@@ -122,9 +124,14 @@ function totalLiveCount() {
   return claudeRuns.liveCount() + codexRuns.liveCount() + cursorRuns.liveCount();
 }
 
-router.get("/", (_req, res) => {
+const notFound = (res) =>
+  res.status(404).json({ error: { code: "ENOTFOUND", message: "run not found" } });
+const projectError = (res, err) =>
+  res.status(err.status).json({ error: { code: err.code, message: err.message } });
+
+router.get("/", (req, res) => {
   res.json({
-    items: allLiveRuns(),
+    items: allLiveRuns().filter((r) => canSeeRow(req.user, "dashboard_runs", r.id)),
     maxConcurrent: claudeRuns.getMaxConcurrent(),
     activeCount: totalLiveCount(),
   });
@@ -146,7 +153,10 @@ router.get("/history", (req, res) => {
     return res.json({ items: [] });
   }
   const limit = Number.parseInt(String(req.query.limit || "50"), 10);
-  const items = dr.listRuns({ limit: Number.isFinite(limit) ? limit : 50 });
+  // shortcut: scoped after LIMIT, so a restricted user may get fewer rows; move into SQL if it matters.
+  const items = dr
+    .listRuns({ limit: Number.isFinite(limit) ? limit : 50 })
+    .filter((it) => canSeeRow(req.user, "dashboard_runs", it.id));
   // Cross-reference with live handles so the UI can mark which history
   // entries are still attached / running.
   const liveIds = new Set();
@@ -169,7 +179,7 @@ router.get("/history", (req, res) => {
  *
  * Optional ?q=<substring> filter applied client-side as well.
  */
-router.get("/cwds", (_req, res) => {
+router.get("/cwds", (req, res) => {
   const out = [];
   const seen = new Set();
   const push = (kind, p, label) => {
@@ -177,6 +187,7 @@ router.get("/cwds", (_req, res) => {
     const abs = path.resolve(p);
     if (seen.has(abs)) return;
     if (!isExistingDir(abs)) return;
+    if (!cwdAllowed(req.user, abs)) return;
     seen.add(abs);
     out.push({ kind, path: abs, label: label || path.basename(abs) || abs });
   };
@@ -217,6 +228,12 @@ router.get("/files", (req, res) => {
     cwd = sanitiseCwd(req.query.cwd);
   } catch (err) {
     return res.status(400).json({ error: { code: err.code, message: err.message } });
+  }
+  // cwd is a real path here, so ".." and symlinks were already resolved; symlinked dirs are not walked.
+  try {
+    assertCwdAllowed(req.user, cwd);
+  } catch (err) {
+    return projectError(res, err);
   }
   const q = typeof req.query.q === "string" ? req.query.q.toLowerCase() : "";
   const SKIP_DIRS = new Set([
@@ -389,11 +406,13 @@ router.post("/preview", (req, res) => {
   }
   try {
     const cwd = sanitiseCwd(body.cwd);
+    assertCwdAllowed(req.user, cwd);
     const model = typeof body.model === "string" && body.model ? body.model : null;
     return res.json(
       cursorRuns.previewCommand({ prompt: body.prompt, model, cwd, trust: body.trust === true })
     );
   } catch (err) {
+    if (err.status === 403) return projectError(res, err);
     return res.status(400).json({ error: { code: err.code || "EBAD", message: err.message } });
   }
 });
@@ -440,6 +459,11 @@ router.post("/", async (req, res) => {
   } catch (err) {
     return res.status(400).json({ error: { code: err.code, message: err.message } });
   }
+  try {
+    assertCwdAllowed(req.user, cwd);
+  } catch (err) {
+    return projectError(res, err);
+  }
   let local = null;
   try {
     if (provider === "claude") local = await localClaude.resolveLocalModel(model);
@@ -469,7 +493,11 @@ router.post("/", async (req, res) => {
       trust: body.trust === true,
       local,
     });
-    stampRun("dashboard_runs", handle.id, { ownerUserId: ownerOfReq(req), cwd });
+    stampRun("dashboard_runs", handle.id, {
+      ownerUserId: ownerOfReq(req),
+      cwd,
+      remoteUrl: originUrl(cwd),
+    });
     return res.status(201).json(spawnerFor(provider).getRun(handle.id));
   } catch (err) {
     if (err.code === "ECONCURRENCY") {
@@ -494,6 +522,7 @@ router.post("/:id/message", async (req, res) => {
   if (!text) {
     return res.status(400).json({ error: { code: "EBADINPUT", message: "text is required" } });
   }
+  if (!canSeeRow(req.user, "dashboard_runs", req.params.id)) return notFound(res);
   try {
     const provider = providerOf(body.provider);
     const result = await spawnerFor(provider).sendInput(req.params.id, text);
@@ -508,6 +537,7 @@ router.get("/:id", (req, res) => {
   // ?envelopes=1 includes the in-memory envelope history so the UI can
   // re-attach to an active run started elsewhere and see what it missed.
   const includeEnvelopes = req.query.envelopes === "1";
+  if (!canSeeRow(req.user, "dashboard_runs", req.params.id)) return notFound(res);
   const handle =
     claudeRuns.getRun(req.params.id, { includeEnvelopes }) ||
     codexRuns.getRun(req.params.id, { includeEnvelopes }) ||
@@ -518,11 +548,21 @@ router.get("/:id", (req, res) => {
   return res.json(handle);
 });
 
-router.get("/:id/questions", (req, res) =>
-  res.json({ questions: runQuestions.forRun(req.params.id) })
-);
+router.get("/:id/questions", (req, res) => {
+  if (!canSeeRow(req.user, "dashboard_runs", req.params.id)) return notFound(res);
+  res.json({ questions: runQuestions.forRun(req.params.id) });
+});
 
 router.post("/:id/questions/:qid/answer", (req, res) => {
+  if (!canSeeRow(req.user, "dashboard_runs", req.params.id)) return notFound(res);
+  const run = require("../lib/dashboard-runs").getRun(req.params.id);
+  if (!canApprove(req.user, run?.owner_user_id))
+    return res.status(403).json({
+      error: {
+        code: "EFORBIDDEN",
+        message: "Yalnız kendi koşunuzdaki soruyu yanıtlayabilirsiniz",
+      },
+    });
   const body = req.body || {};
   try {
     const e = runQuestions.answer(req.params.id, req.params.qid, {
@@ -537,6 +577,7 @@ router.post("/:id/questions/:qid/answer", (req, res) => {
 });
 
 router.delete("/:id", (req, res) => {
+  if (!canSeeRow(req.user, "dashboard_runs", req.params.id)) return notFound(res);
   const ok =
     claudeRuns.killRun(req.params.id) ||
     codexRuns.killRun(req.params.id) ||

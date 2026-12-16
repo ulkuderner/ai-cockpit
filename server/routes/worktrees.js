@@ -6,6 +6,7 @@ const { Router } = require("express");
 const { db } = require("../db");
 const worktrees = require("../lib/worktrees");
 const { __sameOriginGuard } = require("./run");
+const { assertCwdAllowed, cwdAllowed } = require("../lib/scope");
 
 const router = Router();
 
@@ -24,13 +25,18 @@ const wrap = (fn) => async (req, res) => {
 
 router.get(
   "/",
-  wrap(async (req, res) => res.json({ repos: await worktrees.listAll(db) }))
+  wrap(async (req, res) =>
+    res.json({ repos: (await worktrees.listAll(db)).filter((r) => cwdAllowed(req.user, r.repo)) })
+  )
 );
 
 router.post(
   "/remove",
   __sameOriginGuard,
-  wrap(async (req, res) => res.json(await worktrees.remove(db, req.body?.path)))
+  wrap(async (req, res) => {
+    assertCwdAllowed(req.user, req.body?.path);
+    res.json(await worktrees.remove(db, req.body?.path));
+  })
 );
 
 module.exports = router;

@@ -29,14 +29,13 @@ async function needProject(req) {
   if (!cwdAllowed(req.user, project)) throw fail(404, "Proje bulunamadı");
   return project;
 }
-/** Keeps the rows whose project the user may see; one git lookup per distinct project. */
-function inScope(user, rows, projectOf) {
+/** Project filter for the user; one git lookup per distinct project. */
+function keeper(user) {
   const memo = new Map();
-  const ok = (p) => {
+  return (p) => {
     if (!memo.has(p)) memo.set(p, cwdAllowed(user, p));
     return memo.get(p);
   };
-  return rows.filter((r) => ok(projectOf(r)));
 }
 
 router.get(
@@ -44,31 +43,26 @@ router.get(
   wrap(async (req, res) => {
     const project = str(req.query.project) && (await needProject(req));
     const limit = Math.min(5000, Math.max(1, parseInt(req.query.limit, 10) || 200));
-    // shortcut: scoped after limit, so a restricted user may get fewer rows than asked.
-    const decisions = inScope(
-      req.user,
-      await listDecisions(db, {
-        project,
-        status: str(req.query.status),
-        q: str(req.query.q),
-        limit,
-      }),
-      (d) => d.project
-    );
-    const pending = inScope(
-      req.user,
-      await listDecisions(db, { project, status: "pending", limit: 10000 }),
-      (d) => d.project
-    ).length;
+    const keep = keeper(req.user);
+    const decisions = await listDecisions(db, {
+      project,
+      status: str(req.query.status),
+      q: str(req.query.q),
+      limit,
+      keep,
+    });
+    const pending = (await listDecisions(db, { project, status: "pending", limit: 10000, keep }))
+      .length;
     res.json({ decisions, pending });
   })
 );
 
 router.get(
   "/projects",
-  wrap(async (req, res) =>
-    res.json({ projects: inScope(req.user, await listProjects(db), (p) => p.root) })
-  )
+  wrap(async (req, res) => {
+    const keep = keeper(req.user);
+    res.json({ projects: (await listProjects(db)).filter((p) => keep(p.root)) });
+  })
 );
 
 router.get(

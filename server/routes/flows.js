@@ -8,7 +8,7 @@ const path = require("node:path");
 const { db } = require("../db");
 const store = require("../lib/flows/store");
 const { stampRun, ownerOfReq } = require("../lib/users");
-const { assertCwdAllowed, canSeeProject, originUrl } = require("../lib/scope");
+const { assertCwdAllowed, canSeeProject } = require("../lib/scope");
 const { canApprove } = require("../lib/permissions");
 const { parseFlow } = require("../lib/flows/parse");
 const { createRunner, headroomRunEnd } = require("../lib/flows/runner");
@@ -40,6 +40,14 @@ const str = (v) => (typeof v === "string" && v ? v : undefined);
 function needRun(req) {
   const run = store.getRun(db, req.params.id);
   if (!run || !canSeeProject(req.user, run.project_key)) throw fail(404, "Koşu bulunamadı");
+  return run;
+}
+
+// Changing a run (gate, retry, restart, stop) needs ownership, or onay:ver (admin, lead).
+function needOwnRun(req) {
+  const run = needRun(req);
+  if (!canApprove(req.user, run.owner_user_id))
+    throw fail(403, "Yalnız kendi koşunuzda işlem yapabilirsiniz");
   return run;
 }
 
@@ -168,7 +176,7 @@ router.post(
       flowHash: hash,
       status: approved ? "running" : "gate",
     });
-    stampRun("flow_runs", run.id, { ownerUserId: ownerOfReq(req), cwd, remoteUrl: originUrl(cwd) });
+    stampRun("flow_runs", run.id, { ownerUserId: ownerOfReq(req), cwd });
     store.setRun(db, run.id, { current_step: flow.adimlar[0].id });
     if (approved) runner.start(run.id);
     else
@@ -182,9 +190,7 @@ router.post(
 router.post(
   "/:id/gate",
   wrap((req, res) => {
-    const run = needRun(req);
-    if (!canApprove(req.user, run.owner_user_id))
-      throw fail(403, "Yalnız kendi koşunuzdaki kapıyı yanıtlayabilirsiniz");
+    needOwnRun(req);
     res.json({ run: answerGate(db, runner, req.params.id, req.body) });
   })
 );
@@ -192,7 +198,7 @@ router.post(
 router.post(
   "/:id/retry",
   wrap((req, res) => {
-    const run = needRun(req);
+    const run = needOwnRun(req);
     const bad = [...run.steps].reverse().find((s) => ["failed", "interrupted"].includes(s.status));
     if (!bad) throw fail(409, "Yeniden denenecek adım yok");
     res.status(202).json({ run: resumeAt(run, bad.step) });
@@ -202,7 +208,7 @@ router.post(
 router.post(
   "/:id/restart",
   wrap((req, res) => {
-    const run = needRun(req);
+    const run = needOwnRun(req);
     const step = req.body?.step;
     if (!run.flow.adimlar.some((s) => s.id === step)) throw fail(400, "Bilinmeyen adım");
     res.status(202).json({ run: resumeAt(run, step) });
@@ -212,7 +218,7 @@ router.post(
 router.post(
   "/:id/stop",
   wrap((req, res) => {
-    needRun(req);
+    needOwnRun(req);
     runner.stop(req.params.id);
     res.json({ run: store.getRun(db, req.params.id) });
   })

@@ -209,7 +209,8 @@ function nearestRepo(writes, t) {
   return best && best.repo;
 }
 
-async function listDecisions(db, { project, status, q, limit = 200 } = {}) {
+/** keep(project): optional scope filter, applied before limit. */
+async function listDecisions(db, { project, status, q, limit = 200, keep } = {}) {
   const rows = db
     .prepare(
       `SELECT s.id, s.cwd, s.transcript_path, s.status FROM sessions s
@@ -250,6 +251,7 @@ async function listDecisions(db, { project, status, q, limit = 200 } = {}) {
   const liveIds = new Set(live.map((d) => d.id));
   all = all.filter((d) => !liveIds.has(d.id));
   all.push(...live, ...flowDecisions(db, { project }), ...agUiDecisions(db, { project }));
+  if (keep) all = all.filter((d) => keep(d.project));
   if (status) all = all.filter((d) => d.status === status);
   if (needle) {
     all = all.filter((d) =>

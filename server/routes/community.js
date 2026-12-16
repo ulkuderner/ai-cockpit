@@ -6,6 +6,7 @@
 const { Router } = require("express");
 const community = require("../lib/community");
 const { assertCwdAllowed, canSeeBoard } = require("../lib/scope");
+const { canApprove } = require("../lib/permissions");
 
 const router = Router();
 
@@ -193,6 +194,11 @@ router.post(
   "/tasks/:number/review/decision",
   wrap((req) => {
     const { decision } = req.body || {};
+    // A review record has no owner: like an unowned run, only admin and lead decide.
+    if (!canApprove(req.user, null))
+      throw Object.assign(new Error("Bu kararı yalnız yönetici ya da ekip lideri verebilir"), {
+        status: 403,
+      });
     if (!["approve", "reject"].includes(decision)) throw bad("Karar approve ya da reject olmalı");
     return community.decideReview(config(), issueNumber(req), decision);
   })

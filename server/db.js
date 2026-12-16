@@ -2814,7 +2814,39 @@ if (!db.prepare("SELECT 1 FROM schema_flags WHERE name = 'project_key_backfill'"
   db.prepare("INSERT INTO schema_flags (name) VALUES ('project_key_backfill')").run();
 }
 
+/**
+ * Upgrade this machine's `yerel:` keys to the remote-based key when the row's cwd still exists
+ * and has an origin remote. Rows whose cwd is gone or has no remote stay as they are.
+ */
+function backfillRemoteKeys() {
+  const os = require("os");
+  const { normalizeRemote, originUrl } = require("./lib/project-key");
+  const fs = require("fs");
+  const local = `yerel:${os.hostname()}:%`;
+  const keyOf = new Map(); // one git lookup per distinct cwd
+  const remoteKey = (cwd) => {
+    if (!keyOf.has(cwd))
+      keyOf.set(cwd, cwd && fs.existsSync(cwd) ? normalizeRemote(originUrl(cwd)) : null);
+    return keyOf.get(cwd);
+  };
+  for (const t of ["sessions", "dashboard_runs", "flow_runs"]) {
+    const upd = db.prepare(`UPDATE ${t} SET project_key = ? WHERE id = ?`);
+    const rows = db.prepare(`SELECT id, cwd FROM ${t} WHERE project_key LIKE ?`).all(local);
+    db.transaction(() => {
+      for (const r of rows) {
+        const k = remoteKey(r.cwd);
+        if (k) upd.run(k, r.id);
+      }
+    })();
+  }
+}
+if (!db.prepare("SELECT 1 FROM schema_flags WHERE name = 'project_key_remote_backfill'").get()) {
+  backfillRemoteKeys();
+  db.prepare("INSERT INTO schema_flags (name) VALUES ('project_key_remote_backfill')").run();
+}
+
 module.exports = {
+  backfillRemoteKeys,
   backfillProjectKeys,
   optimizeQueryPlanner,
   readCountQuery,

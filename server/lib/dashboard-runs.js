@@ -41,14 +41,15 @@ const updateStmt = db.prepare(`
   WHERE id = @id
 `);
 
-const listStmt = db.prepare(`
+// scope: an SQL predicate on project_key (scope.scopeSql), applied before LIMIT.
+const listSql = (scope) => `
   SELECT id, session_id, provider, mode, cwd, model, permission_mode, sandbox, effort,
          resume_session_id, prompt_preview, status, exit_code,
          started_at, ended_at, project_key, owner_user_id
   FROM dashboard_runs
+  WHERE ${scope.sql}
   ORDER BY started_at DESC
-  LIMIT @limit
-`);
+  LIMIT ?`;
 
 const getStmt = db.prepare(`
   SELECT id, session_id, provider, mode, cwd, model, permission_mode, sandbox, effort,
@@ -106,10 +107,10 @@ function patchRun({ id, sessionId, status, exitCode, endedAt }) {
   }
 }
 
-function listRuns({ limit = 50 } = {}) {
+function listRuns({ limit = 50, scope = { sql: "1=1", params: [] } } = {}) {
   try {
     const safeLimit = Math.max(1, Math.min(500, Math.floor(Number(limit) || 50)));
-    return listStmt.all({ limit: safeLimit });
+    return db.prepare(listSql(scope)).all(...scope.params, safeLimit);
   } catch {
     return [];
   }

@@ -8,6 +8,7 @@
  */
 
 const fs = require("fs");
+const { scopeFor, scopeSql, sessionIdScopeSql, cwdAllowed } = require("./scope");
 const os = require("os");
 const path = require("path");
 
@@ -50,7 +51,7 @@ function frontmatter(file) {
 }
 
 /** Read counts and last read time per file path from PreToolUse Read events, grouped in SQL. */
-function readStats(db, days) {
+function readStats(db, days, scope) {
   const rows = db
     .prepare(
       `SELECT file, COUNT(*) AS reads, MAX(created_at) AS last FROM (
@@ -58,15 +59,20 @@ function readStats(db, days) {
          WHERE event_type = 'PreToolUse' AND tool_name = 'Read' AND data LIKE '%.md%'
            AND json_valid(data)
            AND created_at > strftime('%Y-%m-%dT%H:%M:%fZ', 'now', ?)
+           AND ${scope.sql}
        ) WHERE typeof(file) = 'text' GROUP BY file`
     )
-    .all(`-${days} days`);
+    .all(`-${days} days`, ...scope.params);
   return new Map(rows.map((r) => [r.file, { reads: r.reads, last: r.last }]));
 }
 
-/** scope: an SQL predicate on sessions.project_key; a restricted scope drops the global file and unmatched memory dirs. */
-function scan(db, { days = 30, maxFiles = MAX_FILES, scope = { sql: "1=1", params: [] } } = {}) {
-  const restricted = scope.sql !== "1=1";
+/**
+ * A restricted user sees only cwds of visible sessions that also pass the on-disk project check,
+ * memory dirs of those cwds, no global file, and read counts of visible sessions only.
+ */
+function scan(db, { days = 30, maxFiles = MAX_FILES, user } = {}) {
+  const restricted = !!scopeFor(user);
+  const scope = scopeSql(user, "project_key");
   const d = Math.min(Math.max(Number(days) || 30, 1), 365);
   const home = os.homedir();
   const realHome = realOrNull(home);
@@ -81,6 +87,7 @@ function scan(db, { days = 30, maxFiles = MAX_FILES, scope = { sql: "1=1", param
         .all(...scope.params)
         .map((r) => r.cwd)
         .filter((c) => typeof c === "string" && path.isAbsolute(c))
+        .filter((c) => !restricted || cwdAllowed(user, c))
     : [];
   // ~/.claude/projects/<dir> names are the cwd with "/" and "." turned into "-".
   const label = new Map(cwds.map((c) => [c.replace(/[/.]/g, "-"), path.basename(c)]));
@@ -115,7 +122,7 @@ function scan(db, { days = 30, maxFiles = MAX_FILES, scope = { sql: "1=1", param
     if (candidates.length > maxFiles * 4) break;
   }
 
-  const stats = readStats(db, d);
+  const stats = readStats(db, d, sessionIdScopeSql(user, "session_id"));
   const files = [];
   const seen = new Set();
   let truncated = false;

@@ -5,7 +5,7 @@
 
 const crypto = require("node:crypto");
 const { db } = require("../db");
-const { projectKey } = require("./project-key");
+const { projectKey, originUrl } = require("./project-key");
 
 const hashSecret = (s) => crypto.createHash("sha256").update(String(s)).digest("hex");
 const newSecret = () => crypto.randomBytes(32).toString("base64url");
@@ -174,9 +174,11 @@ const stampSession = (sessionId, opts = {}) => {
   stampRow("sessions", sessionId, opts);
   if (opts.ownerUserId === undefined) adoptRunOwner(sessionId);
 };
+// Runs start in a local checkout: its origin remote gives the shared key when the caller has none.
 const stampRun = (table, id, opts = {}) => {
   if (!["dashboard_runs", "flow_runs"].includes(table)) throw new Error(`bad table ${table}`);
-  stampRow(table, id, opts);
+  const remoteUrl = opts.remoteUrl === undefined ? originUrl(opts.cwd) : opts.remoteUrl;
+  stampRow(table, id, { ...opts, remoteUrl });
 };
 
 /** Owner id for rows made by a logged-in caller; undefined (-> local owner) for system/anonymous. */

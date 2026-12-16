@@ -369,3 +369,98 @@ test("suggestions drop board tasks and findings when the board is out of scope",
   assert.deepEqual(seen[0], { tasks: [], findings: [] });
   assert.deepEqual(seen[1], {});
 });
+
+test("fix round 1: stampRun takes the origin remote itself; backfill upgrades yerel keys", () => {
+  db.prepare(
+    "INSERT INTO dashboard_runs (id, mode, cwd, status) VALUES ('stamp-run', 'headless', ?, 'completed')"
+  ).run(p1dir);
+  users.stampRun("dashboard_runs", "stamp-run", { ownerUserId: f.member.id, cwd: p1dir });
+  const key = (t, id) =>
+    db.prepare(`SELECT project_key FROM ${t} WHERE id = ?`).get(id).project_key;
+  assert.equal(key("dashboard_runs", "stamp-run"), "github.com/acme/p1");
+
+  const local = `yerel:${os.hostname()}:${p1dir}`;
+  db.prepare(
+    "INSERT INTO dashboard_runs (id, mode, cwd, status, project_key) VALUES ('old-run', 'headless', ?, 'completed', ?)"
+  ).run(p1dir, local);
+  db.prepare(
+    "INSERT INTO flow_runs (id, repo, cwd, flow, flow_json, status, project_key) VALUES ('old-flow', ?, ?, 'demo', '{}', 'done', ?)"
+  ).run(p1dir, p1dir, local);
+  db.prepare(
+    "INSERT INTO sessions (id, name, status, cwd, project_key) VALUES ('old-gone', 'x', 'completed', '/nope/gone', ?)"
+  ).run(`yerel:${os.hostname()}:/nope/gone`);
+  db.prepare(
+    "INSERT INTO sessions (id, name, status, cwd, project_key) VALUES ('old-other-host', 'x', 'completed', ?, ?)"
+  ).run(p1dir, `yerel:other-host:${p1dir}`);
+  require("../db").backfillRemoteKeys();
+  assert.equal(key("dashboard_runs", "old-run"), "github.com/acme/p1");
+  assert.equal(key("flow_runs", "old-flow"), "github.com/acme/p1");
+  assert.equal(key("sessions", "old-gone"), `yerel:${os.hostname()}:/nope/gone`);
+  assert.equal(key("sessions", "old-other-host"), `yerel:other-host:${p1dir}`);
+});
+
+test("fix round 1: review decisions are admin/lead only", async () => {
+  const decide = (u) =>
+    send("POST", "/community/tasks/1/review/decision", u, { decision: "approve" });
+  assert.equal((await decide(f.member)).status, 403);
+  assert.notEqual((await decide(f.admin)).status, 403);
+});
+
+test("fix round 1: run history and decisions apply scope before the limit", async () => {
+  for (let i = 0; i < 3; i++)
+    db.prepare(
+      `INSERT INTO dashboard_runs (id, mode, cwd, status, project_key, started_at)
+       VALUES (?, 'headless', ?, 'completed', 'github.com/acme/p2', '2999-01-01T00:00:0${i}Z')`
+    ).run(`p2-new-${i}`, p2dir);
+  const hist = (await getJson("/run/history?limit=2", f.member)).items;
+  assert.equal(hist.length, 2);
+  assert.ok(hist.every((r) => r.project_key === "github.com/acme/p1"));
+
+  const ask = (runId, cwd, n) =>
+    runQuestions.register(runId, {
+      toolUseId: `lim-${runId}-${n}`,
+      questions: [{ question: `Limit ${n}?`, options: [{ label: "a" }] }],
+      cwd,
+    });
+  ask(f.p1Run, p1dir, 0);
+  for (let n = 1; n <= 3; n++) ask(f.p2Run, p2dir, n);
+  const d = (await getJson("/decisions?limit=1", f.member)).decisions;
+  assert.equal(d.length, 1);
+  assert.equal(d[0].project, workRepo(p1dir));
+});
+
+test("fix round 1: resume, message, stop and flow controls need scope and ownership", async () => {
+  const start = (sid) =>
+    send("POST", "/run", f.member, { prompt: "hi", cwd: p1dir, resumeSessionId: sid });
+  assert.equal((await start(f.p2Session)).status, 404);
+  assert.equal((await start("no-such-session")).status, 404);
+
+  const msg = await send("POST", `/run/${f.p1RunOther}/message`, f.member, { text: "x" });
+  assert.equal(msg.status, 403);
+  assert.equal((await send("DELETE", `/run/${f.p1RunOther}`, f.member)).status, 403);
+  // own run passes ownership; no live handle, so the spawner answers 404
+  assert.equal((await send("DELETE", `/run/${f.p1Run}`, f.member)).status, 404);
+
+  for (const op of ["retry", "restart", "stop"]) {
+    const r = await send("POST", `/flows/${f.p1FlowOther}/${op}`, f.member, { step: "a" });
+    assert.equal(r.status, 403, op);
+  }
+  assert.equal((await send("POST", `/flows/${f.p1Flow}/stop`, f.member, {})).status, 200);
+  assert.equal(typeof (await getJson("/run", f.member)).activeCount, "number");
+});
+
+test("fix round 1: memory map checks cwds on disk and scopes read counts", async () => {
+  // A session keyed P1 whose cwd points into P2 must not expose P2 files.
+  db.prepare(
+    "INSERT INTO sessions (id, name, status, cwd, project_key) VALUES ('p1-key-p2-cwd', 'x', 'completed', ?, 'github.com/acme/p1')"
+  ).run(p2dir);
+  const p1File = path.join(p1dir, "CLAUDE.md");
+  db.prepare(
+    "INSERT INTO events (session_id, event_type, tool_name, data, created_at) VALUES (?, 'PreToolUse', 'Read', ?, strftime('%Y-%m-%dT%H:%M:%fZ','now'))"
+  ).run(f.p2Session, JSON.stringify({ tool_input: { file_path: p1File } }));
+  const mm = await getJson("/memory-map", f.member);
+  assert.ok(!mm.files.some((x) => x.path.startsWith(p2dir)));
+  assert.equal(mm.files.find((x) => x.path === p1File).reads, 0);
+  const am = await getJson("/memory-map", f.admin);
+  assert.equal(am.files.find((x) => x.path === p1File).reads, 1);
+});

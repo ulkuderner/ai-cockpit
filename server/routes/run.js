@@ -24,7 +24,14 @@ const fs = require("node:fs");
 const path = require("node:path");
 const claudeRuns = require("../lib/run-spawner");
 const { stampRun, ownerOfReq } = require("../lib/users");
-const { assertCwdAllowed, cwdAllowed, canSeeRow, originUrl } = require("../lib/scope");
+const {
+  assertCwdAllowed,
+  cwdAllowed,
+  canSeeRow,
+  canSeeProject,
+  scopeFor,
+  scopeSql,
+} = require("../lib/scope");
 const { canApprove } = require("../lib/permissions");
 const codexRuns = require("../lib/codex-run-spawner");
 const cursorRuns = require("../lib/cursor-run-spawner");
@@ -126,14 +133,26 @@ function totalLiveCount() {
 
 const notFound = (res) =>
   res.status(404).json({ error: { code: "ENOTFOUND", message: "run not found" } });
+// Acting on a run (answer, message, stop) needs ownership, or onay:ver (admin, lead).
+function denyUnlessOwner(req, res) {
+  const run = require("../lib/dashboard-runs").getRun(req.params.id);
+  if (canApprove(req.user, run?.owner_user_id)) return false;
+  res.status(403).json({
+    error: { code: "EFORBIDDEN", message: "Yalnız kendi koşunuzda işlem yapabilirsiniz" },
+  });
+  return true;
+}
 const projectError = (res, err) =>
   res.status(err.status).json({ error: { code: err.code, message: err.message } });
 
 router.get("/", (req, res) => {
+  const items = allLiveRuns().filter((r) => canSeeRow(req.user, "dashboard_runs", r.id));
   res.json({
-    items: allLiveRuns().filter((r) => canSeeRow(req.user, "dashboard_runs", r.id)),
+    items,
     maxConcurrent: claudeRuns.getMaxConcurrent(),
-    activeCount: totalLiveCount(),
+    activeCount: scopeFor(req.user)
+      ? items.filter((r) => r.status === "running" || r.status === "spawning").length
+      : totalLiveCount(),
   });
 });
 
@@ -153,10 +172,10 @@ router.get("/history", (req, res) => {
     return res.json({ items: [] });
   }
   const limit = Number.parseInt(String(req.query.limit || "50"), 10);
-  // shortcut: scoped after LIMIT, so a restricted user may get fewer rows; move into SQL if it matters.
-  const items = dr
-    .listRuns({ limit: Number.isFinite(limit) ? limit : 50 })
-    .filter((it) => canSeeRow(req.user, "dashboard_runs", it.id));
+  const items = dr.listRuns({
+    limit: Number.isFinite(limit) ? limit : 50,
+    scope: scopeSql(req.user, "project_key"),
+  });
   // Cross-reference with live handles so the UI can mark which history
   // entries are still attached / running.
   const liveIds = new Set();
@@ -450,6 +469,13 @@ router.post("/", async (req, res) => {
   // Resuming a conversation can spawn with an empty prompt — claude waits
   // on stdin until the user types a follow-up. Headless and fresh
   // conversation runs still need a prompt to do anything.
+  // Resuming continues another session's transcript: it must be one the caller may see.
+  if (resumeSessionId && scopeFor(req.user)) {
+    const { db } = require("../db");
+    const s = db.prepare("SELECT project_key FROM sessions WHERE id = ?").get(resumeSessionId);
+    if (!s || !canSeeProject(req.user, s.project_key))
+      return res.status(404).json({ error: { code: "ENOTFOUND", message: "session not found" } });
+  }
   if (!prompt.trim() && !(mode === "conversation" && resumeSessionId)) {
     return res.status(400).json({ error: { code: "EBADPROMPT", message: "prompt is required" } });
   }
@@ -493,11 +519,7 @@ router.post("/", async (req, res) => {
       trust: body.trust === true,
       local,
     });
-    stampRun("dashboard_runs", handle.id, {
-      ownerUserId: ownerOfReq(req),
-      cwd,
-      remoteUrl: originUrl(cwd),
-    });
+    stampRun("dashboard_runs", handle.id, { ownerUserId: ownerOfReq(req), cwd });
     return res.status(201).json(spawnerFor(provider).getRun(handle.id));
   } catch (err) {
     if (err.code === "ECONCURRENCY") {
@@ -523,6 +545,7 @@ router.post("/:id/message", async (req, res) => {
     return res.status(400).json({ error: { code: "EBADINPUT", message: "text is required" } });
   }
   if (!canSeeRow(req.user, "dashboard_runs", req.params.id)) return notFound(res);
+  if (denyUnlessOwner(req, res)) return;
   try {
     const provider = providerOf(body.provider);
     const result = await spawnerFor(provider).sendInput(req.params.id, text);
@@ -555,14 +578,7 @@ router.get("/:id/questions", (req, res) => {
 
 router.post("/:id/questions/:qid/answer", (req, res) => {
   if (!canSeeRow(req.user, "dashboard_runs", req.params.id)) return notFound(res);
-  const run = require("../lib/dashboard-runs").getRun(req.params.id);
-  if (!canApprove(req.user, run?.owner_user_id))
-    return res.status(403).json({
-      error: {
-        code: "EFORBIDDEN",
-        message: "Yalnız kendi koşunuzdaki soruyu yanıtlayabilirsiniz",
-      },
-    });
+  if (denyUnlessOwner(req, res)) return;
   const body = req.body || {};
   try {
     const e = runQuestions.answer(req.params.id, req.params.qid, {
@@ -578,6 +594,7 @@ router.post("/:id/questions/:qid/answer", (req, res) => {
 
 router.delete("/:id", (req, res) => {
   if (!canSeeRow(req.user, "dashboard_runs", req.params.id)) return notFound(res);
+  if (denyUnlessOwner(req, res)) return;
   const ok =
     claudeRuns.killRun(req.params.id) ||
     codexRuns.killRun(req.params.id) ||

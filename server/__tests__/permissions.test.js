@@ -113,7 +113,11 @@ test("multi-user: role enforcement", async () => {
   assert.equal((await call(member, "GET", "/community/config")).status, 403);
   assert.equal((await call(viewer, "GET", "/community/dirs")).status, 403);
   assert.equal((await call(viewer, "POST", "/community/tasks/1/review/decision")).status, 403);
-  assert.notEqual((await call(member, "POST", "/community/tasks/1/review/decision")).status, 403);
+  // The route maps to onay:kendi, but a review has no owner: the handler lets only admin/lead decide.
+  const review = await call(member, "POST", "/community/tasks/1/review/decision");
+  assert.equal(review.status, 403);
+  assert.equal(typeof (await review.json()).error, "string"); // handler message, not EFORBIDDEN
+  assert.notEqual((await call(lead, "POST", "/community/tasks/1/review/decision")).status, 403);
   assert.equal((await call(member, "GET", "/headroom/config")).status, 403);
   assert.notEqual((await call(member, "GET", "/headroom/savings")).status, 403);
   assert.equal((await call(member, "PUT", "/community/CONFIG")).status, 403);

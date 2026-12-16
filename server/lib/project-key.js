@@ -4,7 +4,9 @@
  */
 
 const os = require("os");
+const { execFileSync } = require("child_process");
 const { repoKey } = require("./repo-label");
+const { gitSafeEnv } = require("./git-env");
 
 /** "host/path" without credentials, port, trailing slash or .git; null when not a remote. */
 function normalizeRemote(url) {
@@ -41,4 +43,22 @@ function projectKey({ remoteUrl, cwd, machine } = {}) {
   }
 }
 
-module.exports = { projectKey, normalizeRemote };
+/** The git origin remote of a directory, or null. */
+function originUrl(cwd) {
+  if (typeof cwd !== "string" || !cwd) return null;
+  try {
+    return (
+      execFileSync("git", ["config", "--get", "remote.origin.url"], {
+        cwd,
+        env: gitSafeEnv(),
+        encoding: "utf8",
+        stdio: ["ignore", "pipe", "ignore"],
+        timeout: 5000,
+      }).trim() || null
+    );
+  } catch {
+    return null; // not a git repo, no origin, or a missing directory
+  }
+}
+
+module.exports = { projectKey, normalizeRemote, originUrl };

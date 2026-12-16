@@ -5,12 +5,10 @@
  */
 
 const fs = require("fs");
-const { execFileSync } = require("child_process");
 const { db } = require("../db");
 const { can } = require("./permissions");
 const { getProjectAccess, hasUsers } = require("./users");
-const { projectKey, normalizeRemote } = require("./project-key");
-const { gitSafeEnv } = require("./git-env");
+const { projectKey, normalizeRemote, originUrl } = require("./project-key");
 
 /** null = unrestricted, otherwise the Set of project keys the user may see. */
 function scopeFor(user) {
@@ -66,23 +64,6 @@ function cwdKeys(cwd) {
     return [];
   }
   return [projectKey({ remoteUrl: originUrl(real) }), projectKey({ cwd: real })].filter(Boolean);
-}
-
-/** The git origin remote of a directory, or null. */
-function originUrl(cwd) {
-  try {
-    return (
-      execFileSync("git", ["config", "--get", "remote.origin.url"], {
-        cwd,
-        env: gitSafeEnv(),
-        encoding: "utf8",
-        stdio: ["ignore", "pipe", "ignore"],
-        timeout: 5000,
-      }).trim() || null
-    );
-  } catch {
-    return null; // not a git repo, no origin, or a missing directory
-  }
 }
 
 function cwdAllowed(user, cwd) {

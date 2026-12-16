@@ -63,8 +63,11 @@ const ROUTE_TABLE = [
 ];
 
 /** Approval rule: admin/lead (onay:ver) approve anything; others only a run they own. */
+// No user at all only happens outside the auth pipeline; with no users (single-user mode) it passes.
 const canApprove = (user, ownerUserId) =>
-  can(user, "onay:ver") || (!!ownerUserId && ownerUserId === user?.id);
+  (!user && !require("./users").hasUsers()) ||
+  can(user, "onay:ver") ||
+  (!!ownerUserId && ownerUserId === user?.id);
 
 function matchRoute(method, path) {
   const m = method === "HEAD" ? "GET" : method;

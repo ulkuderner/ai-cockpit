@@ -179,3 +179,41 @@ test("pitfalls: last 3 distinct loop details, excludes same root, quoted, <=500 
   assert.ok(R.pitfalls({ projectKey: "pp", link: "ollama:q" }).length <= 500);
   assert.equal(R.pitfalls({ projectKey: "none", link: "ollama:q" }), "");
 });
+
+test("pitfalls never cuts a quoted line", () => {
+  db.exec("DELETE FROM routing_outcomes");
+  for (const [i, ch] of ["x", "y", "z"].entries())
+    R.recordOutcome({
+      link: "ollama:q",
+      outcome: "loop",
+      project_key: "pf",
+      loop_detail: ch.repeat(200),
+      root_run_id: `r${i}`,
+    });
+  const out = R.pitfalls({ projectKey: "pf", link: "ollama:q" });
+  assert.ok(out.length <= 500);
+  for (const l of out.split("\n").slice(1)) assert.doesNotThrow(() => JSON.parse(l.slice(2)));
+});
+
+test("setConfig: integer thresholds, normalized project, unique rule ids", () => {
+  const bad = (o) =>
+    assert.throws(
+      () => R.setConfig(o),
+      (e) => e.status === 400
+    );
+  bad({ loop: { repeat_count: 1.5 } });
+  bad({ max_handoffs: 1.5 });
+  const ch = ["claude:sonnet"];
+  bad({
+    rules: [
+      { id: "a", chain: ch },
+      { id: "a", chain: ch },
+    ],
+  });
+  const out = R.setConfig({ rules: [{ id: "a", project: sub, chain: ch }] });
+  assert.equal(out.rules[0].project, proj);
+  assert.equal(
+    R.setConfig({ rules: [{ id: "b", project: "/no/such/dir", chain: ch }] }).rules[0].project,
+    "/no/such/dir"
+  );
+});

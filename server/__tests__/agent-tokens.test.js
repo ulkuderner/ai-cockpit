@@ -190,6 +190,31 @@ test("codex transcript-only update for another user's session -> 403, nothing wr
   assert.equal(row(id).owner_user_id, admin.id);
 });
 
+test("codex: ingest state naming a foreign session -> 403, nothing written", async () => {
+  const id = "019a0000-0000-7000-8000-0000000000c2";
+  db.prepare(
+    "INSERT INTO sessions (id, name, status, cwd, owner_user_id) VALUES (?, 'c', 'active', ?, ?)"
+  ).run(id, root, admin.id);
+  // no id in the file name, and the file does not exist (no session_meta to read)
+  const p = path.join(root, "rollout-state-only.jsonl");
+  db.prepare("INSERT INTO codex_ingest_state (transcript_path, session_id) VALUES (?, ?)").run(
+    p,
+    id
+  );
+  const events = () => db.prepare("SELECT COUNT(*) n FROM events WHERE session_id = ?").get(id).n;
+  const before = events();
+  const { token } = await mintToken(member);
+  const r = await fetch(`${base}/hooks/codex`, {
+    method: "POST",
+    headers: json({ ...REMOTE_IP, "x-ccam-hook-token": token }),
+    body: JSON.stringify({ hook_type: "Stop", data: { transcript_path: p } }),
+  });
+  assert.equal(r.status, 403);
+  await new Promise((res) => setTimeout(res, 50));
+  assert.equal(events(), before);
+  assert.equal(row(id).owner_user_id, admin.id);
+});
+
 test("agent session without a git remote gets a machine-named local key", async () => {
   const { token } = await mintToken(member, "laptop");
   const cwd = "/agent-only/path/repo";

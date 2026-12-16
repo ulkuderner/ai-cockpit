@@ -87,11 +87,12 @@ function sessionIdFromPath(transcriptPath) {
 }
 
 /**
- * Every session id ingestCodexTranscript could resolve this rollout to: its ingest state, the
+ * Every session id ingestCodexTranscript could resolve this rollout to: its ingest states, the
  * session_meta line (first record of a rollout) and the file name. Used for ownership checks.
  */
 function codexTranscriptSessionIds(transcriptPath) {
   const ids = [
+    stmts.getCodexIngestState.get(transcriptPath)?.session_id,
     stmts.getCodexToolIngestState.get(transcriptPath)?.session_id,
     sessionIdFromPath(transcriptPath),
   ];

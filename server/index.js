@@ -111,6 +111,7 @@ function createApp() {
   app.use("/api/models", require("./routes/models"));
   app.use("/api/headroom", require("./routes/headroom"));
   app.use("/api/ccr", require("./routes/models").ccr);
+  app.use("/api/routing", require("./routes/routing"));
   app.use("/api/plan", require("./routes/plan"));
   app.use("/api/decisions", require("./routes/decisions"));
   app.use("/api/flows", require("./routes/flows"));

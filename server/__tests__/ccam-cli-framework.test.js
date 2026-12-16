@@ -457,6 +457,7 @@ describe("ccam framework — alert rules & webhooks", () => {
     assert.deepEqual(Object.keys(JSON.parse(out).rule_types).sort(), [
       "event_pattern",
       "inactivity",
+      "loop",
       "status_duration",
       "token_threshold",
     ]);

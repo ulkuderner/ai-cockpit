@@ -20,6 +20,7 @@ The complete guide to `ccam`, the Claude Code Agent Monitor command-line interfa
   - [Insights](#insights)
   - [Alerts & Webhooks](#alerts--webhooks)
   - [Pricing](#pricing)
+  - [Routing](#routing)
   - [Import](#import)
   - [Remote Sources](#remote-sources)
   - [Administration](#administration)
@@ -55,7 +56,7 @@ Contributor notes — module layout, the error model, and a step-by-step guide t
 | `cli/lib/http.js` | URL resolution, bearer token, JSON/raw requests, health probe |
 | `cli/lib/offline.js` | Read-only SQLite fallback, liveness correction, server-down guidance |
 | `cli/lib/runtime.js` | Global state (output mode, target, token) and the error model |
-| `cli/commands/*.js` | One module per area: `server`, `monitor`, `data`, `insights`, `alerts`, `pricing`, `sources`, `admin`, `meta` |
+| `cli/commands/*.js` | One module per area: `server`, `monitor`, `data`, `insights`, `alerts`, `pricing`, `routing`, `sources`, `admin`, `meta` |
 | `cli/repl.js` | The interactive shell |
 
 ```mermaid
@@ -241,7 +242,7 @@ When the server is down, **read-only commands fall back to reading `data/dashboa
 | `ccam alerts [list] [--unacked] [--limit n]` · `alerts ack <id>` · `alerts ack-all` | Fired-alert feed and acknowledgement |
 | `ccam rules` · `ccam alert-rules [list]` · `ccam alerts rules` | Alert rules with enabled state, type, and cooldown |
 | `ccam alert-rules types` | Every rule type with its config fields and an example |
-| `ccam alert-rules create --name N --type T [field flags \| --config JSON] [--cooldown s] [--disabled]` | Create a rule. Field flags: `--event-type`, `--tool`, `--contains`, `--count`, `--window` (event_pattern), `--minutes` (inactivity / status_duration), `--agent-status` (status_duration), `--tokens` (token_threshold) |
+| `ccam alert-rules create --name N --type T [field flags \| --config JSON] [--cooldown s] [--disabled]` | Create a rule. Field flags: `--event-type`, `--tool`, `--contains`, `--count`, `--window` (event_pattern), `--minutes` (inactivity / status_duration), `--agent-status` (status_duration), `--tokens` (token_threshold); `loop` takes `--config '{"criteria":["repeat","error","idle"]}'` |
 | `ccam alert-rules update <id> [--name] [field flags \| --config JSON] [--enabled bool] [--cooldown s]` | Partial update; field flags **merge onto the rule's current config**, `--config` replaces it |
 | `ccam alert-rules enable\|disable\|delete <id>` | Toggle or delete |
 | `ccam webhooks [list]` · `webhooks get <id>` | Targets with provider, redacted URL, last delivery; detail with headers/config |
@@ -263,6 +264,15 @@ All rule and webhook writes are [confirmed](#safety-model).
 | `ccam pricing gpt [list]` · `pricing gpt set <pattern> [--input] [--cached-input] [--cache-write] [--output] [--long-*] [--fast-*] [--data JSON]` · `pricing gpt delete <pattern>` | OpenAI/Codex rate card. `set` **merges flags onto the existing row**, so a partial edit never zeroes other rates |
 | `ccam pricing cursor [list]` · `pricing cursor set <pattern> [--input] [--output] [--cache-read] [--cache-write]` · `pricing cursor delete <pattern>` | Cursor rate card (same merge semantics) |
 | `ccam gpt-pricing [set\|delete]` | Legacy raw-JSON GPT entry point (`set` takes `--data`/`--file` and `--yes`) |
+
+### Routing
+
+| Command | Description |
+| ------- | ----------- |
+| `ccam routing [list]` | Model-routing config (default chain, max handoffs, loop thresholds, rules) and whether the local Ollama model is available. Needs the `ayar:yaz` permission |
+| `ccam routing outcomes` | Per-link run count, completion rate, loop rate and average duration, limited to the projects you can see |
+
+Server-only: both commands read live server state, with no offline fallback.
 
 ### Import
 

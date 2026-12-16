@@ -496,7 +496,8 @@ module.exports = {
           "`rule_type`: `event_pattern` uses event_type / tool_name / " +
           "summary_contains plus optional count + window_minutes; `inactivity` " +
           "uses `minutes`; `status_duration` uses `status` + `minutes`; " +
-          "`token_threshold` uses `total_tokens`.",
+          "`token_threshold` uses `total_tokens`; `loop` uses `criteria` (array of " +
+          "`repeat` | `error` | `idle`).",
         responses: {
           200: {
             description: "All alert rules with parsed config objects",
@@ -524,6 +525,8 @@ module.exports = {
           "holds a status too long.\n" +
           "- `token_threshold`: `{ total_tokens }` — fires when usage crosses a " +
           "ceiling.\n" +
+          "- `loop`: `{ criteria }` — `criteria` is an array of `repeat` | `error` | " +
+          "`idle`; fires when the terminal loop detector trips on a session.\n" +
           "`enabled` defaults to true and `cooldown_seconds` defaults to 300 " +
           "(must be a non-negative integer). A bad name, unknown `rule_type`, " +
           "invalid `config`, or negative cooldown returns 400 `INVALID_INPUT`.",
@@ -538,13 +541,19 @@ module.exports = {
                   name: { type: "string" },
                   rule_type: {
                     type: "string",
-                    enum: ["event_pattern", "inactivity", "status_duration", "token_threshold"],
+                    enum: [
+                      "event_pattern",
+                      "inactivity",
+                      "status_duration",
+                      "token_threshold",
+                      "loop",
+                    ],
                   },
                   config: {
                     type: "object",
                     additionalProperties: true,
                     description:
-                      "Type-specific config. event_pattern: event_type/tool_name/summary_contains + optional count/window_minutes. inactivity: minutes. status_duration: status + minutes. token_threshold: total_tokens.",
+                      "Type-specific config. event_pattern: event_type/tool_name/summary_contains + optional count/window_minutes. inactivity: minutes. status_duration: status + minutes. token_threshold: total_tokens. loop: criteria (array of repeat | error | idle).",
                   },
                   enabled: { type: "boolean", default: true },
                   cooldown_seconds: { type: "integer", default: 300 },

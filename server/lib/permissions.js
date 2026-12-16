@@ -33,7 +33,7 @@ const row = (method, re, perm) => ({ method, pattern: new RegExp(`^/api/${re}(?:
 const AYAR =
   "settings|pricing|models|ccr|alerts|webhooks|cc-config|codex-config|remote-sources|import|updates|metrics";
 const READ =
-  "sessions|agents|events|stats|analytics|workflows|push|limits|headroom|plan|decisions|flows|worktrees|telemetry|community|suggestions|prices|dispatches|rereads|memory-map|run";
+  "sessions|agents|events|stats|analytics|workflows|push|limits|headroom|plan|decisions|flows|worktrees|telemetry|community|suggestions|prices|dispatches|rereads|memory-map|run|routing";
 const START = "run|flows|dispatches|community|plan|worktrees|sessions|agents|suggestions";
 const ROUTE_TABLE = [
   row("*", "hooks", null),

@@ -65,6 +65,8 @@ tags:
     description: 'Local Headroom token-compression proxy on 127.0.0.1:6767: lifecycle, routing of cockpit runs and (opt-in) interactive sessions, savings, learnings and addons. Writes that touch files outside the cockpit or install software need `confirm: true` and answer 428 with what they would change otherwise.'
   - name: Worktrees
     description: Git worktrees of repos the cockpit already knows (flow runs, Run Agent runs, the community clone).
+  - name: Routing
+    description: 'Automatic model routing: link chains, loop thresholds and per-link outcomes.'
   - name: Memory map
     description: Instruction and memory files agents load, with size and Read counts. Read only.
 components:
@@ -8118,7 +8120,7 @@ paths:
         - Alerts
       summary: List alert rules
       operationId: listAlertRules
-      description: 'Returns all alert rules as `{ rules: [ ... ] }`. Each rule''s `config` is returned as a PARSED object (the column is stored as JSON text), and `enabled` is coerced to a boolean. The `config` shape depends on `rule_type`: `event_pattern` uses event_type / tool_name / summary_contains plus optional count + window_minutes; `inactivity` uses `minutes`; `status_duration` uses `status` + `minutes`; `token_threshold` uses `total_tokens`.'
+      description: 'Returns all alert rules as `{ rules: [ ... ] }`. Each rule''s `config` is returned as a PARSED object (the column is stored as JSON text), and `enabled` is coerced to a boolean. The `config` shape depends on `rule_type`: `event_pattern` uses event_type / tool_name / summary_contains plus optional count + window_minutes; `inactivity` uses `minutes`; `status_duration` uses `status` + `minutes`; `token_threshold` uses `total_tokens`; `loop` uses `criteria` (array of `repeat` | `error` | `idle`).'
       responses:
         '200':
           description: All alert rules with parsed config objects
@@ -8158,6 +8160,7 @@ paths:
         - `inactivity`: `{ minutes }` — fires when a session goes idle.
         - `status_duration`: `{ status, minutes }` — fires when a session holds a status too long.
         - `token_threshold`: `{ total_tokens }` — fires when usage crosses a ceiling.
+        - `loop`: `{ criteria }` — `criteria` is an array of `repeat` | `error` | `idle`; fires when the terminal loop detector trips on a session.
         `enabled` defaults to true and `cooldown_seconds` defaults to 300 (must be a non-negative integer). A bad name, unknown `rule_type`, invalid `config`, or negative cooldown returns 400 `INVALID_INPUT`.
       requestBody:
         required: true
@@ -8179,10 +8182,11 @@ paths:
                     - inactivity
                     - status_duration
                     - token_threshold
+                    - loop
                 config:
                   type: object
                   additionalProperties: true
-                  description: 'Type-specific config. event_pattern: event_type/tool_name/summary_contains + optional count/window_minutes. inactivity: minutes. status_duration: status + minutes. token_threshold: total_tokens.'
+                  description: 'Type-specific config. event_pattern: event_type/tool_name/summary_contains + optional count/window_minutes. inactivity: minutes. status_duration: status + minutes. token_threshold: total_tokens. loop: criteria (array of repeat | error | idle).'
                 enabled:
                   type: boolean
                   default: true
@@ -10566,7 +10570,7 @@ paths:
       tags:
         - Push
       summary: Register a Web Push subscription
-      description: 'Stores a browser PushSubscription so future `/api/push/send` broadcasts reach this endpoint. Persisted with `INSERT OR REPLACE INTO push_subscriptions (endpoint, p256dh, auth)`, keyed on `endpoint` — so the operation is idempotent: re-subscribing the same endpoint overwrites its keys instead of creating a duplicate. No authentication (local-first). Requires `endpoint`, `keys.p256dh`, and `keys.auth`; any missing field returns 400.'
+      description: 'Stores a browser PushSubscription so future `/api/push/send` broadcasts reach this endpoint. Persisted with `INSERT OR REPLACE INTO push_subscriptions (endpoint, p256dh, auth, user_id)` (the signed-in owner; sends are filtered by that owner''s project access), keyed on `endpoint` — so the operation is idempotent: re-subscribing the same endpoint overwrites its keys instead of creating a duplicate. No authentication (local-first). Requires `endpoint`, `keys.p256dh`, and `keys.auth`; any missing field returns 400.'
       operationId: pushSubscribe
       requestBody:
         required: true
@@ -10634,7 +10638,7 @@ paths:
       tags:
         - Push
       summary: Broadcast a notification to all surfaces
-      description: 'Dispatches a notification to every reachable surface at once: it fires a native OS notification via Electron''s main-process Notification API when the server is hosted inside the desktop app, AND sends an encrypted Web Push delivery to every stored subscription. Both legs run unconditionally so whichever surface the user is on receives the alert — under `npm start` the native leg is a no-op, and under the desktop app the Web Push leg is typically a no-op (Electron has no FCM credentials, so `push_subscriptions` is empty). Subscriptions rejected with HTTP 410 (Gone) are pruned from `push_subscriptions` during the request. The response reports `{ native, pushed, failed }` so the caller can tell a real delivery from a silent no-op. No authentication (local-first). A missing `title` or `body` returns 400; an unexpected dispatch error returns 500.'
+      description: 'Dispatches a notification to every reachable surface at once: it fires a native OS notification via Electron''s main-process Notification API when the server is hosted inside the desktop app, AND sends an encrypted Web Push delivery to every stored subscription. Both legs run unconditionally so whichever surface the user is on receives the alert — under `npm start` the native leg is a no-op, and under the desktop app the Web Push leg is typically a no-op (Electron has no FCM credentials, so `push_subscriptions` is empty). Subscriptions rejected with HTTP 410 (Gone) are pruned from `push_subscriptions` during the request. The response reports `{ native, pushed, failed }` so the caller can tell a real delivery from a silent no-op. In multi-user mode the Web Push leg reaches only the caller''s own subscriptions (permission veri:oku); the system token still reaches every active user. A missing `title` or `body` returns 400; an unexpected dispatch error returns 500.'
       operationId: pushSend
       requestBody:
         required: true
@@ -11200,6 +11204,71 @@ paths:
                 additionalProperties: true
         '409':
           description: Dirty, unmerged, locked or busy; or git refused
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+  /api/models/routing:
+    get:
+      tags:
+        - Routing
+      operationId: getRoutingConfig
+      summary: Routing config and local model status
+      description: Returns `{ config, local }`. `config` is the stored routing config merged over the defaults (local_model, default_chain, rules, loop thresholds, max_handoffs). `local` is `{ local_model, available }`; `available` is true only when Ollama runs and the model is pulled. Requires `ayar:yaz`.
+      responses:
+        '200':
+          description: '{ config, local }'
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+    put:
+      tags:
+        - Routing
+      operationId: putRoutingConfig
+      summary: Replace the routing config
+      description: 'Validates and stores the full routing config and returns it. Chain links look like `ollama:@local` or `claude:sonnet`; `max_handoffs` is 1-10; loop thresholds are positive integers. Same-origin guarded. Requires `ayar:yaz`. Errors are `{ error: { code, message } }`.'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+      responses:
+        '200':
+          description: The stored config
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+        '400':
+          description: Invalid config
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+        '403':
+          description: Cross-origin request or missing permission
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+  /api/routing/outcomes:
+    get:
+      tags:
+        - Routing
+      operationId: listRoutingOutcomes
+      summary: Per-link routing outcomes
+      description: 'Returns `{ items: [{ link, runs, completed_rate, loop_rate, avg_ms }] }`, `unavailable` links excluded, limited to the caller''s visible projects. Requires `veri:oku`.'
+      responses:
+        '200':
+          description: '{ items }'
           content:
             application/json:
               schema:

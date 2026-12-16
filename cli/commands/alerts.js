@@ -71,6 +71,11 @@ const RULE_TYPES = {
     fields: { total_tokens: "token count" },
     example: '{"total_tokens":2000000}',
   },
+  loop: {
+    summary: "Fire when the terminal loop detector trips on a session",
+    fields: { criteria: 'array of "repeat" | "error" | "idle"' },
+    example: '{"criteria":["repeat","error","idle"]}',
+  },
 };
 
 // ── Fired alerts ────────────────────────────────────────────────────────────

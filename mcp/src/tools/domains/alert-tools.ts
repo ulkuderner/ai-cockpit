@@ -68,6 +68,7 @@ const AlertRuleTypeSchema = z.enum([
   "event_pattern",
   "inactivity",
   "status_duration",
+  "loop",
 ]);
 
 /**

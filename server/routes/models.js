@@ -10,6 +10,8 @@ const registry = require("../lib/model-registry");
 const repoLabel = require("../lib/repo-label");
 const { __sameOriginGuard } = require("./run");
 
+const routing = require("../lib/routing");
+
 const router = Router();
 
 const wrap = (fn) => (req, res) => {
@@ -41,6 +43,19 @@ router.delete(
   "/accounts/:id",
   __sameOriginGuard,
   wrap((req) => registry.removeAccount(req.params.id))
+);
+
+router.get("/routing", async (_req, res) => {
+  try {
+    res.json({ config: routing.getConfig(), local: await routing.localStatus() });
+  } catch (err) {
+    res.status(500).json({ error: { code: "EINTERNAL", message: err.message } });
+  }
+});
+router.put(
+  "/routing",
+  __sameOriginGuard,
+  wrap((req) => routing.setConfig(req.body))
 );
 
 router.get("/local", async (_req, res) => {

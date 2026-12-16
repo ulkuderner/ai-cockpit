@@ -3363,13 +3363,19 @@ function createOpenApiSpec() {
                     name: { type: "string" },
                     rule_type: {
                       type: "string",
-                      enum: ["event_pattern", "inactivity", "status_duration", "token_threshold"],
+                      enum: [
+                        "event_pattern",
+                        "inactivity",
+                        "status_duration",
+                        "token_threshold",
+                        "loop",
+                      ],
                     },
                     config: {
                       type: "object",
                       additionalProperties: true,
                       description:
-                        "Type-specific config. event_pattern: event_type/tool_name/summary_contains + optional count/window_minutes. inactivity: minutes. status_duration: status + minutes. token_threshold: total_tokens.",
+                        "Type-specific config. event_pattern: event_type/tool_name/summary_contains + optional count/window_minutes. inactivity: minutes. status_duration: status + minutes. token_threshold: total_tokens. loop: criteria (array of repeat | error | idle).",
                     },
                     enabled: { type: "boolean", default: true },
                     cooldown_seconds: { type: "integer", default: 300 },

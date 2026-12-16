@@ -208,16 +208,17 @@ function mineBoard(board, boundNumbers, gitUsername) {
   const me = String(gitUsername || "")
     .trim()
     .toLowerCase();
-  const tasks = board.tasks.filter(
-    (t) =>
-      boundNumbers.has(t.number) ||
-      (me && (t.assignees || []).some((a) => String(a).trim().toLowerCase() === me))
-  );
-  const done = board.progress?.done ?? 0;
+  const isMine = (n, who) =>
+    boundNumbers.has(n) || (me && (who || []).some((a) => String(a).trim().toLowerCase() === me));
+  const tasks = board.tasks.filter((t) => isMine(t.number, t.assignees));
+  // Finished list: same rule (done entries carry `by` logins), so counts match what is shown.
+  const doneList = (board.done || []).filter((d) => isMine(d.number, d.by));
+  const done = doneList.length;
   const total = done + tasks.length;
   return {
     ...board,
     tasks,
+    done: doneList,
     totals: totalsOf(tasks),
     progress: { done, total, ratio: total ? done / total : null },
   };

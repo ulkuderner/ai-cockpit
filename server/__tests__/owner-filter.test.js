@@ -97,9 +97,25 @@ test("board: mineBoard keeps bound or assigned tasks and recomputes totals", () 
   assert.equal(out.totals.taken, 1);
   assert.equal(out.totals.mine, 1);
   assert.equal(out.totals.open, 0);
-  assert.equal(out.progress.total, 4);
+  assert.equal(out.progress.total, 2);
   // no username, nothing bound: nothing is mine
   assert.deepEqual(mineBoard(board, new Set(), null).tasks, []);
+  // finished list and progress.done follow the same rule
+  const withDone = {
+    ...board,
+    done: [
+      { number: 10, by: ["ayse-dev"] },
+      { number: 3, by: [] },
+      { number: 11, by: ["other"] },
+    ],
+  };
+  const o2 = mineBoard(withDone, new Set([3]), "ayse-dev");
+  assert.deepEqual(
+    o2.done.map((d) => d.number),
+    [10, 3]
+  );
+  assert.equal(o2.progress.done, 2);
+  assert.equal(o2.progress.total, 4);
 });
 
 test("401 bodies carry machine-readable codes", async () => {

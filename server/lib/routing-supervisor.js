@@ -535,8 +535,7 @@ function watchOnly(ctx0, deps = {}) {
     rootRunId: null,
   };
   const provider = providerOf(ctx0.link);
-  const readOnly =
-    ctx0.sandbox === "read-only" || linkPermissions(ctx, "claude").permissionMode === "plan";
+  const readOnly = ctx0.sandbox === "read-only" || ctx0.permissionMode === "plan";
   const ls = {
     link: ctx0.link,
     linkIndex: 0,

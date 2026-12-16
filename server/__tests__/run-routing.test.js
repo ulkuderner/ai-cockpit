@@ -213,3 +213,41 @@ test("GET /api/run/models?provider=claude first item is auto; codex list untouch
   assert.equal(r.body.items[0].id, "auto");
   assert.equal(r.body.items.filter((i) => i.id === "auto").length, 1);
 });
+
+test("auto with resumeSessionId -> 400 EBADMODEL, also with empty prompt", async () => {
+  spawned = [];
+  for (const prompt of ["hi", ""]) {
+    const r = await post({
+      provider: "claude",
+      model: "auto",
+      prompt,
+      mode: "conversation",
+      cwd: repo,
+      resumeSessionId: "sess-1",
+    });
+    assert.equal(r.status, 400);
+    assert.equal(r.body.error.code, "EBADMODEL");
+  }
+  assert.equal(spawned.length, 0);
+});
+
+test("auto at the concurrency limit -> 429 with running list like the manual path", async () => {
+  spawned = [];
+  const prev = runs.getMaxConcurrent;
+  runs.getMaxConcurrent = () => 0;
+  try {
+    const r = await post({
+      provider: "claude",
+      model: "auto",
+      prompt: "hi",
+      mode: "headless",
+      cwd: repo,
+    });
+    assert.equal(r.status, 429);
+    assert.equal(r.body.error.code, "ECONCURRENCY");
+    assert.ok(Array.isArray(r.body.running));
+  } finally {
+    runs.getMaxConcurrent = prev;
+  }
+  assert.equal(spawned.length, 0);
+});

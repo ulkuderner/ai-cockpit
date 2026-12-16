@@ -512,6 +512,10 @@ router.post("/", async (req, res) => {
     return res
       .status(400)
       .json({ error: { code: "EBADMODEL", message: "auto is available for claude only" } });
+  if (auto && resumeSessionId)
+    return res.status(400).json({
+      error: { code: "EBADMODEL", message: "auto cannot resume a session; each link starts fresh" },
+    });
   if (auto) {
     try {
       const handle = await supervisor.startChain({
@@ -529,9 +533,10 @@ router.post("/", async (req, res) => {
       return res.status(201).json(withChain(claudeRuns.getRun(handle.id)));
     } catch (err) {
       if (err.code === "ECONCURRENCY")
-        return res
-          .status(429)
-          .json({ error: { code: err.code, message: err.message }, running: [] });
+        return res.status(429).json({
+          error: { code: err.code, message: err.message },
+          running: allLiveRuns().filter((r) => r.status === "running" || r.status === "spawning"),
+        });
       if (err.code === "ELABEL" || err.code === "ENOLINK")
         return res.status(err.status).json({ error: { code: err.code, message: err.message } });
       return res.status(500).json({ error: { code: "EINTERNAL", message: err.message } });

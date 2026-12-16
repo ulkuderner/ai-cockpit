@@ -113,7 +113,11 @@ const preview = (i) => {
   }
 };
 
-const sumTokens = (u) => (u ? (Number(u.input_tokens) || 0) + (Number(u.output_tokens) || 0) : 0);
+const tokenEvent = (u) => {
+  const inputTokens = Number(u?.input_tokens) || 0;
+  const outputTokens = Number(u?.output_tokens) || 0;
+  return { tokens: inputTokens + outputTokens, inputTokens, outputTokens };
+};
 
 /** Claude stream-json envelope -> ToolEvent[]; pass one `state` object per run. Tokens come from assistant usage only. Unknown or malformed input yields []. */
 function toolEventsFromClaudeEnvelope(env, state = {}) {
@@ -132,12 +136,17 @@ function toolEventsFromClaudeEnvelope(env, state = {}) {
           out.push({ tool: b.name, inputKey: inputKey(b.input), inputPreview: preview(b.input) });
         }
       }
-      const n = sumTokens(env.message.usage);
-      if (n > 0) out.push({ tokens: n });
+      // Split assistant envelopes repeat one message's usage: count each message.id once.
+      const id = env.message.id;
+      if (!id || id !== state.lastMsgId) {
+        if (id) state.lastMsgId = id;
+        const t = tokenEvent(env.message.usage);
+        if (t.tokens > 0) out.push(t);
+      }
     } else if (env.type === "user" && Array.isArray(content)) {
       for (const b of content) {
         if (!b || b.type !== "tool_result") continue;
-        if (b.is_error) out.push({ error: textOf(b.content).slice(0, 200) });
+        if (b.is_error) out.push({ error: textOf(b.content).slice(0, 200) || "tool error" });
         else if (FILE_TOOLS.has(toolNames.get(b.tool_use_id))) out.push({ fileChanged: true });
       }
     }
@@ -148,4 +157,10 @@ function toolEventsFromClaudeEnvelope(env, state = {}) {
   return out;
 }
 
-module.exports = { createDetector, toolEventsFromClaudeEnvelope, inputKey, DEFAULT_THRESHOLDS };
+module.exports = {
+  createDetector,
+  toolEventsFromClaudeEnvelope,
+  inputKey,
+  preview,
+  DEFAULT_THRESHOLDS,
+};

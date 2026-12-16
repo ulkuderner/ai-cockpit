@@ -310,8 +310,26 @@ const SWEEP_INTERVAL_MS = 60_000;
 const sweepTimer = setInterval(sweepTimeRules, SWEEP_INTERVAL_MS);
 if (sweepTimer.unref) sweepTimer.unref();
 
+/**
+ * Fire a routing loop alert through every enabled `loop` rule (rule type validated
+ * separately). No matching rule means nothing fires. Never throws.
+ */
+function fireLoop(details) {
+  try {
+    const message = `Loop (${details?.reason || "?"}) on ${details?.link || "?"}`;
+    return loadEnabledRules()
+      .filter((r) => r.rule_type === "loop")
+      .map((rule) => fireAlert(rule, { message, details }))
+      .filter(Boolean);
+  } catch (err) {
+    console.warn("[ALERTS] loop alert failed:", err?.message || err);
+    return [];
+  }
+}
+
 module.exports = {
   RULE_TYPES,
+  fireLoop,
   validateRuleConfig,
   evaluateEvent,
   sweepTimeRules,

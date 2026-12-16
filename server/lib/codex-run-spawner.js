@@ -55,6 +55,14 @@ function scheduleReap(id) {
   timer.unref?.();
   reapers.set(id, timer);
 }
+// Optional supervisor callbacks from spawnRun args; a failing callback never affects the run.
+function tap(handle, name, value) {
+  try {
+    handle.taps?.[name]?.(value);
+  } catch (e) {
+    console.warn("run tap:", e?.message || e);
+  }
+}
 function pushEnvelope(handle, envelope) {
   handle.envelopeCount += 1;
   handle.envelopes.push(envelope);
@@ -62,6 +70,7 @@ function pushEnvelope(handle, envelope) {
     handle.envelopes.splice(0, handle.envelopes.length - MAX_ENVELOPES_PER_HANDLE);
   }
   broadcast("run_stream", { id: handle.id, envelope });
+  tap(handle, "onEnvelope", envelope);
 }
 function setStatus(handle, status, extra = {}) {
   if (!handle || handle.status === "killed") return;
@@ -86,6 +95,7 @@ function setStatus(handle, status, extra = {}) {
     exitCode: handle.exitCode,
     endedAt: handle.endedAt,
   });
+  tap(handle, "onStatus", status);
   if (!isLive(handle)) scheduleReap(handle.id);
 }
 function sandboxPolicy(sandbox) {
@@ -207,6 +217,7 @@ function spawnRun(args = {}) {
     stdoutBuffer: "",
     stderrBuffer: "",
     server,
+    taps: { onEnvelope: args.onEnvelope, onStatus: args.onStatus },
   };
   handles.set(id, handle);
   recordRun(handle);
@@ -222,6 +233,7 @@ function spawnRun(args = {}) {
     });
   });
   broadcast("run_status", { id, provider: "codex", status: "spawning", at: handle.startedAt });
+  tap(handle, "onStatus", "spawning");
   void boot(handle);
   return handle;
 }
@@ -253,6 +265,7 @@ function killRun(id) {
   handle.endedAt = Date.now();
   broadcast("run_status", { id, provider: "codex", status: "killed", at: handle.endedAt });
   patchRun({ id, status: "killed", sessionId: handle.sessionId, endedAt: handle.endedAt });
+  tap(handle, "onStatus", "killed");
   handle.server.close();
   scheduleReap(id);
   return true;

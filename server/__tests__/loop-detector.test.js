@@ -116,7 +116,29 @@ test("toolEventsFromClaudeEnvelope: tool_use, tool_result error, result usage", 
     type: "assistant",
     message: { content: [], usage: { input_tokens: 10, output_tokens: 5 } },
   };
-  assert.deepEqual(toolEventsFromClaudeEnvelope(withUsage), [{ tokens: 15 }]);
+  assert.deepEqual(toolEventsFromClaudeEnvelope(withUsage), [
+    { tokens: 15, inputTokens: 10, outputTokens: 5 },
+  ]);
+});
+
+test("tokens are counted once per message.id across split assistant envelopes", () => {
+  const st = {};
+  const part = (id) => ({
+    type: "assistant",
+    message: { id, content: [], usage: { input_tokens: 10, output_tokens: 5 } },
+  });
+  assert.equal(toolEventsFromClaudeEnvelope(part("m1"), st).length, 1);
+  assert.deepEqual(toolEventsFromClaudeEnvelope(part("m1"), st), []);
+  assert.equal(toolEventsFromClaudeEnvelope(part("m2"), st).length, 1);
+});
+
+test("is_error tool_result with empty content yields 'tool error'", () => {
+  const env = (content) => ({
+    type: "user",
+    message: { content: [{ type: "tool_result", tool_use_id: "x", is_error: true, content }] },
+  });
+  assert.deepEqual(toolEventsFromClaudeEnvelope(env("")), [{ error: "tool error" }]);
+  assert.deepEqual(toolEventsFromClaudeEnvelope(env(undefined)), [{ error: "tool error" }]);
 });
 
 test("toolEventsFromClaudeEnvelope never throws on malformed input", () => {

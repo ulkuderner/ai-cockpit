@@ -207,6 +207,15 @@ function cleanSpawnEnv() {
   return env;
 }
 
+// Optional supervisor callbacks from spawnRun args; a failing callback never affects the run.
+function tap(handle, name, value) {
+  try {
+    handle.taps?.[name]?.(value);
+  } catch (e) {
+    console.warn("run tap:", e?.message || e);
+  }
+}
+
 function attachStreamHandlers(handle) {
   const parser = createLineParser(
     (envelope) => {
@@ -215,6 +224,7 @@ function attachStreamHandlers(handle) {
         handle.status = "running";
         broadcast("run_status", { id: handle.id, status: "running", at: Date.now() });
         patchRun({ id: handle.id, status: "running" });
+        tap(handle, "onStatus", "running");
       }
       // Capture session_id off the system/init envelope — once we have it the
       // dashboard can deep-link to /sessions/<id> on completion.
@@ -237,6 +247,7 @@ function attachStreamHandlers(handle) {
         handle.envelopes.splice(0, handle.envelopes.length - MAX_ENVELOPES_PER_HANDLE);
       }
       broadcast("run_stream", { id: handle.id, envelope });
+      tap(handle, "onEnvelope", envelope);
     },
     (err, raw) => {
       handle.stderrBuffer += `[parse-error] ${err.message}: ${raw}\n`;
@@ -262,6 +273,7 @@ function attachStreamHandlers(handle) {
       at: handle.endedAt,
     });
     patchRun({ id: handle.id, status: "error", endedAt: handle.endedAt });
+    tap(handle, "onStatus", "error");
     scheduleReap(handle.id);
   });
   handle.child.on("exit", (code, signal) => {
@@ -287,6 +299,7 @@ function attachStreamHandlers(handle) {
         sessionId: handle.sessionId || null,
         endedAt: handle.endedAt,
       });
+      tap(handle, "onStatus", handle.status);
     }
     scheduleReap(handle.id);
   });
@@ -395,6 +408,7 @@ function spawnRun(args) {
     stdoutBuffer: "",
     stderrBuffer: "",
     child,
+    taps: { onEnvelope: args.onEnvelope, onStatus: args.onStatus },
   };
   handles.set(id, handle);
   recordRun(handle);
@@ -433,6 +447,7 @@ function spawnRun(args) {
   // follow-up via POST /:id/message.
 
   broadcast("run_status", { id, status: "spawning", at: handle.startedAt });
+  tap(handle, "onStatus", "spawning");
   return handle;
 }
 
@@ -488,6 +503,7 @@ function killRun(id) {
   handle.endedAt = Date.now();
   broadcast("run_status", { id, status: "killed", at: handle.endedAt });
   patchRun({ id, status: "killed", endedAt: handle.endedAt });
+  tap(handle, "onStatus", "killed");
   scheduleReap(id);
   return true;
 }

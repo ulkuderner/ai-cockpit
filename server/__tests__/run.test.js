@@ -485,6 +485,25 @@ describe("run-spawner extras", () => {
     assert.equal(runs.getRun(handle.id).status, "completed");
   });
 
+  it("onEnvelope/onStatus taps see each envelope and status; a throwing tap is ignored", async () => {
+    const fake = makeFakeChild();
+    const handle = runs.__injectChildForTest({ child: fake, mode: "conversation" });
+    const seen = [];
+    handle.taps = {
+      onEnvelope: (e) => {
+        seen.push(e.type);
+        throw new Error("tap boom");
+      },
+      onStatus: (s) => seen.push(s),
+    };
+    fake.stdout.write(`{"type":"system","subtype":"init"}\n`);
+    await new Promise((r) => setImmediate(r));
+    runs.killRun(handle.id);
+    assert.deepEqual(seen, ["running", "system", "killed"]);
+    assert.equal(runs.getRun(handle.id).envelopeCount, 1);
+    assert.equal(runs.getRun(handle.id).taps, undefined);
+  });
+
   it("killRun returns false for an unknown id", () => {
     assert.equal(runs.killRun("does-not-exist"), false);
   });

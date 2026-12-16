@@ -83,11 +83,21 @@ function scheduleReap(id) {
   reapers.set(id, t);
 }
 
+// Optional supervisor callbacks from spawnRun args; a failing callback never affects the run.
+function tap(handle, name, value) {
+  try {
+    handle.taps?.[name]?.(value);
+  } catch (e) {
+    console.warn("run tap:", e?.message || e);
+  }
+}
+
 function finish(handle, status, extra = {}) {
   handle.endedAt = Date.now();
   handle.status = status;
   broadcast("run_status", { id: handle.id, status, at: handle.endedAt, ...extra });
   dashboardRuns?.patchRun({ id: handle.id, status, endedAt: handle.endedAt, ...extra });
+  tap(handle, "onStatus", status);
   scheduleReap(handle.id);
 }
 
@@ -98,6 +108,7 @@ function attach(handle) {
         handle.status = "running";
         broadcast("run_status", { id: handle.id, status: "running", at: Date.now() });
         dashboardRuns?.patchRun({ id: handle.id, status: "running" });
+        tap(handle, "onStatus", "running");
       }
       if (
         envelope?.type === "system" &&
@@ -113,6 +124,7 @@ function attach(handle) {
       if (handle.envelopes.length > MAX_ENVELOPES)
         handle.envelopes.splice(0, handle.envelopes.length - MAX_ENVELOPES);
       broadcast("run_stream", { id: handle.id, envelope });
+      tap(handle, "onEnvelope", envelope);
     },
     (err, raw) => {
       handle.stderrBuffer += `[parse-error] ${err.message}: ${raw}\n`;
@@ -145,7 +157,7 @@ function attach(handle) {
   });
 }
 
-function spawnRun({ prompt, cwd, model, trust } = {}) {
+function spawnRun({ prompt, cwd, model, trust, onEnvelope, onStatus } = {}) {
   validate({ prompt, model });
   const id = randomUUID();
   const argv = buildArgv({ prompt, model, trust });
@@ -180,11 +192,13 @@ function spawnRun({ prompt, cwd, model, trust } = {}) {
     stdoutBuffer: "",
     stderrBuffer: "",
     child,
+    taps: { onEnvelope, onStatus },
   };
   handles.set(id, handle);
   dashboardRuns?.recordRun(handle);
   attach(handle);
   broadcast("run_status", { id, status: "spawning", at: handle.startedAt });
+  tap(handle, "onStatus", "spawning");
   return handle;
 }
 
@@ -218,7 +232,7 @@ function killRun(id) {
 
 function publicHandle(h, opts = {}) {
   if (!h) return null;
-  const { child, envelopes, stdoutBuffer, stderrBuffer, ...rest } = h;
+  const { child, envelopes, stdoutBuffer, stderrBuffer, taps, ...rest } = h;
   const out = { ...rest, stdoutTail: stdoutBuffer, stderrTail: stderrBuffer };
   if (opts.includeEnvelopes) out.envelopes = envelopes.slice();
   return out;

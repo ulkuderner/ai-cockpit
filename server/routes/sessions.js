@@ -13,6 +13,7 @@ const path = require("path");
 const { setImmediate: yieldToEventLoop } = require("node:timers/promises");
 const { stmts, db, readRowsQuery, TASK_EVENTS_SQL } = require("../db");
 const { broadcast } = require("../websocket");
+const { stampSession, ownerOfReq } = require("../lib/users");
 const { calculateProviderCost, attachAgentCosts } = require("./pricing");
 const { parseSources, sourceColumnClause } = require("../lib/source-filter");
 const { parseProviders, providerColumnClause } = require("../lib/provider-filter");
@@ -642,6 +643,7 @@ router.post("/", (req, res) => {
     model || null,
     metadata ? JSON.stringify(metadata) : null
   );
+  stampSession(id, { ownerUserId: ownerOfReq(req), cwd });
   const session = stmts.getSession.get(id);
   broadcast("session_created", session);
   res.status(201).json({ session, created: true });

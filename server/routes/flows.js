@@ -7,6 +7,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const { db } = require("../db");
 const store = require("../lib/flows/store");
+const { stampRun, ownerOfReq } = require("../lib/users");
 const { parseFlow } = require("../lib/flows/parse");
 const { createRunner, headroomRunEnd } = require("../lib/flows/runner");
 const { answerGate, APPROVAL_STEP, APPROVAL_NOTE } = require("../lib/flows/gates");
@@ -161,6 +162,7 @@ router.post(
       flowHash: hash,
       status: approved ? "running" : "gate",
     });
+    stampRun("flow_runs", run.id, { ownerUserId: ownerOfReq(req), cwd });
     store.setRun(db, run.id, { current_step: flow.adimlar[0].id });
     if (approved) runner.start(run.id);
     else

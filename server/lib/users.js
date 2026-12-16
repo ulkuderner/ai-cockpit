@@ -5,6 +5,7 @@
 
 const crypto = require("node:crypto");
 const { db } = require("../db");
+const { projectKey } = require("./project-key");
 
 const hashSecret = (s) => crypto.createHash("sha256").update(String(s)).digest("hex");
 const newSecret = () => crypto.randomBytes(32).toString("base64url");
@@ -79,7 +80,101 @@ const listProjectKeys = () =>
     .all()
     .map((r) => r.project_key);
 
+function createAgentToken(userId, label = null) {
+  const token = newSecret();
+  const id = crypto.randomUUID();
+  db.prepare("INSERT INTO agent_tokens (id, user_id, label, token_hash) VALUES (?, ?, ?, ?)").run(
+    id,
+    userId,
+    label,
+    hashSecret(token)
+  );
+  return { id, token };
+}
+
+const listAgentTokens = (userId) =>
+  db
+    .prepare(
+      "SELECT id, label, created_at, last_used_at, revoked_at FROM agent_tokens WHERE user_id = ? ORDER BY created_at"
+    )
+    .all(userId);
+
+/** True when a live token of this user was revoked now. */
+const revokeAgentToken = (userId, id) =>
+  db
+    .prepare(
+      "UPDATE agent_tokens SET revoked_at = strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id = ? AND user_id = ? AND revoked_at IS NULL"
+    )
+    .run(id, userId).changes > 0;
+
+/** The active user owning a live agent token (touches last_used_at), else null. */
+function userForAgentToken(token) {
+  if (typeof token !== "string" || !token) return null;
+  const row = db
+    .prepare("SELECT id, user_id FROM agent_tokens WHERE token_hash = ? AND revoked_at IS NULL")
+    .get(hashSecret(token));
+  const user = row && getUser(row.user_id);
+  if (!user || !user.active) return null;
+  db.prepare(
+    "UPDATE agent_tokens SET last_used_at = strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id = ?"
+  ).run(row.id);
+  return user;
+}
+
+/** Owner for unauthenticated local data: the localOwnerEmail user, or null. */
+function localOwnerId() {
+  try {
+    const email = require("./auth-config").loadAuthConfig().localOwnerEmail;
+    return (email && findUserByEmail(email)?.id) || null;
+  } catch {
+    return null;
+  }
+}
+
+// Resolve who owns a row and which project it belongs to. sourceId (an SSH source) wins:
+// owner = remote_sources.user_id and machine = its label, so local-only keys are not host-named.
+function resolveStamp({ ownerUserId, sourceId, machine, ...rest }) {
+  if (sourceId) {
+    const src = db.prepare("SELECT user_id, label FROM remote_sources WHERE id = ?").get(sourceId);
+    if (src) {
+      ownerUserId = src.user_id || null;
+      machine = src.label;
+    }
+  }
+  return {
+    owner: ownerUserId === undefined ? localOwnerId() : ownerUserId,
+    key: projectKey({ ...rest, machine }),
+  };
+}
+
+// Owner is set once and never changes. A machine-local key may be upgraded to a remote one
+// when the repo remote shows up later.
+function stampRow(table, id, opts) {
+  const { owner, key } = resolveStamp(opts);
+  db.prepare(
+    `UPDATE ${table} SET owner_user_id = COALESCE(owner_user_id, ?),
+       project_key = CASE WHEN ? IS NOT NULL AND (project_key IS NULL OR project_key LIKE 'yerel:%')
+                          THEN ? ELSE project_key END WHERE id = ?`
+  ).run(owner, key, key, id);
+}
+const stampSession = (sessionId, opts = {}) => stampRow("sessions", sessionId, opts);
+const stampRun = (table, id, opts = {}) => {
+  if (!["dashboard_runs", "flow_runs"].includes(table)) throw new Error(`bad table ${table}`);
+  stampRow(table, id, opts);
+};
+
+/** Owner id for rows made by a logged-in caller; undefined (-> local owner) for system/anonymous. */
+const ownerOfReq = (req) => (req?.user && !req.user.system ? req.user.id : undefined);
+
 module.exports = {
+  ownerOfReq,
+  createAgentToken,
+  listAgentTokens,
+  revokeAgentToken,
+  userForAgentToken,
+  localOwnerId,
+  stampSession,
+  stampRun,
   hashSecret,
   newSecret,
   createUser,

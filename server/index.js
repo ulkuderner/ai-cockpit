@@ -90,6 +90,8 @@ function createApp() {
   app.use("/api/hooks/run-questions", require("./routes/run-questions"));
 
   app.use("/api/auth", require("./routes/auth"));
+  app.use("/api/users", require("./routes/users").usersRouter);
+  app.use("/api/me", require("./routes/users").meRouter);
   app.use("/api/sessions", sessionsRouter);
   app.use("/api/agents", agentsRouter);
   app.use("/api/events", eventsRouter);

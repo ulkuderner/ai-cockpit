@@ -55,6 +55,8 @@ function hostnameOf(hostHeader) {
   return h.split(":")[0].toLowerCase();
 }
 
+const isLoopbackIp = (ip) => /^(127\.|::1$|::ffff:127\.)/.test(String(ip || ""));
+
 function isHostAllowed(hostHeader) {
   const name = hostnameOf(hostHeader);
   return isLoopbackHostname(name) || allowedHostnames().includes(name);
@@ -181,6 +183,9 @@ function extractHookToken(req) {
  */
 function remotePushGuard(req, res, next) {
   const expected = getRemotePushToken();
+  const provided = extractHeaderOnlyToken(req);
+  if (expected && tokensMatch(provided, expected)) return next();
+  if (agentTokenUser(req, provided)) return next();
   if (!expected) {
     return res.status(503).json({
       error: {
@@ -189,10 +194,18 @@ function remotePushGuard(req, res, next) {
       },
     });
   }
-  if (tokensMatch(extractHeaderOnlyToken(req), expected)) return next();
   return res.status(401).json({
     error: { code: "EUNAUTHORIZED", message: "missing or invalid remote-push token" },
   });
+}
+
+/** Multi-user mode only: a live per-user agent token sets req.agentUser. */
+function agentTokenUser(req, token) {
+  const users = require("./users");
+  if (!users.hasUsers()) return null;
+  const user = users.userForAgentToken(token);
+  if (user) req.agentUser = user;
+  return user;
 }
 
 // API subpaths exempt from the token gate even when a token is set:
@@ -226,6 +239,18 @@ function tokenGuard(req, res, next) {
  */
 function hookGuard(req, res, next) {
   const expected = getHookToken();
+  if (require("./users").hasUsers()) {
+    // Multi-user: shared hook token, remote-push token or a live agent token; loopback needs none.
+    const provided = extractHookToken(req);
+    if (expected && tokensMatch(provided, expected)) return next();
+    const push = getRemotePushToken();
+    if (push && tokensMatch(extractHeaderOnlyToken(req), push)) return next();
+    if (agentTokenUser(req, provided)) return next();
+    if (isLoopbackIp(req.ip)) return next();
+    return res
+      .status(401)
+      .json({ error: { code: "EUNAUTHORIZED", message: "missing or invalid hook token" } });
+  }
   if (!expected) return next();
   if (tokensMatch(extractHookToken(req), expected)) return next();
   return res

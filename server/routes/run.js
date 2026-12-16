@@ -23,6 +23,7 @@ const { Router } = require("express");
 const fs = require("node:fs");
 const path = require("node:path");
 const claudeRuns = require("../lib/run-spawner");
+const { stampRun, ownerOfReq } = require("../lib/users");
 const codexRuns = require("../lib/codex-run-spawner");
 const cursorRuns = require("../lib/cursor-run-spawner");
 const { startCodexAppServer } = require("../lib/codex-app-server");
@@ -468,6 +469,7 @@ router.post("/", async (req, res) => {
       trust: body.trust === true,
       local,
     });
+    stampRun("dashboard_runs", handle.id, { ownerUserId: ownerOfReq(req), cwd });
     return res.status(201).json(spawnerFor(provider).getRun(handle.id));
   } catch (err) {
     if (err.code === "ECONCURRENCY") {

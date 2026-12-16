@@ -19,6 +19,7 @@ const {
   readCursorChatMetadata,
 } = require("./cursor-home");
 const { writeSnapshot } = require("./snapshot-store");
+const { stampSession } = require("./users");
 const { getSnapshotPolicy } = require("./snapshot-retention");
 const { createCursorTitleLookup } = require("./cursor-state-db");
 
@@ -469,6 +470,7 @@ function enrichCursorSession(dbModule, transcriptPath, options = {}) {
       has_conversation: meta?.hasConversation === true,
     });
     stmts.insertSession.run(sessionId, name, recent ? "active" : "completed", cwd, model, metadata);
+    stampSession(sessionId, { cwd });
     db.prepare(
       `UPDATE sessions
        SET provider = 'cursor', transcript_path = ?, started_at = ?, updated_at = ?, ended_at = ?

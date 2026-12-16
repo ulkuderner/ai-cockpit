@@ -73,7 +73,7 @@ function spawnLogged(cmd, args, opts, logPath, timeoutMs) {
   return { promise, kill: () => killGroup(child) };
 }
 
-function runClaude({ prompt, cwd, model, timeoutMs, headroomProject }) {
+function runClaude({ prompt, cwd, model, timeoutMs, headroomProject, ownerUserId = null }) {
   const spawner = require("../run-spawner");
   let handle;
   let timer;
@@ -93,6 +93,7 @@ function runClaude({ prompt, cwd, model, timeoutMs, headroomProject }) {
     } catch (err) {
       return reject(err);
     }
+    require("../users").stampRun("dashboard_runs", handle.id, { ownerUserId, cwd });
     const finish = (exitCode) => {
       clearInterval(poll);
       clearTimeout(timer);
@@ -246,8 +247,19 @@ function runCodex({ model, prompt, cwd, repo, logPath, timeoutMs, headroomProjec
   };
 }
 
-function runAgent({ ajan, model, prompt, cwd, repo, logPath, timeoutMs, headroomProject }) {
-  if (ajan === "claude") return runClaude({ prompt, cwd, model, timeoutMs, headroomProject });
+function runAgent({
+  ajan,
+  model,
+  prompt,
+  cwd,
+  repo,
+  logPath,
+  timeoutMs,
+  headroomProject,
+  ownerUserId,
+}) {
+  if (ajan === "claude")
+    return runClaude({ prompt, cwd, model, timeoutMs, headroomProject, ownerUserId });
   if (ajan === "codex")
     return runCodex({ model, prompt, cwd, repo, logPath, timeoutMs, headroomProject });
   if (ajan !== "opencode") throw new Error(`Desteklenmeyen ajan: ${ajan}`);

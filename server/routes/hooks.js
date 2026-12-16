@@ -24,6 +24,7 @@ const { ingestWorkflowsForSession } = require("../lib/workflow-ingest");
 // `liveness.probeLiveCwds` and the watchdog picks the stub up at call time.
 const liveness = require("../lib/session-liveness");
 const { getRemotePushToken, extractHeaderOnlyToken, tokensMatch } = require("../lib/security");
+const { stampSession } = require("../lib/users");
 const { REMOTE_PROVIDERS, assertProvider } = require("../lib/remote-sync");
 const { normalizeSpeed, normalizeGeo, normalizeTier } = require("../lib/token-usage");
 const { isCursorTranscriptPath } = require("../lib/cursor-home");
@@ -292,6 +293,11 @@ function ensureSession(sessionId, data, origin = null) {
       console.error(`[HOOKS] Failed to create session ${sessionId} — insert returned no row`);
       return null;
     }
+    stampSession(sessionId, {
+      ownerUserId: origin?.ownerUserId,
+      remoteUrl: repoRemoteUrl,
+      cwd: data.cwd,
+    });
     // Persist collector identity before publishing the newly created row. A
     // live subscriber must receive the same session shape a subsequent REST
     // read gets, rather than a partial pre-enrichment snapshot.
@@ -340,6 +346,7 @@ function ensureSession(sessionId, data, origin = null) {
   // clients own URL canonicalization and matching policy.
   if (repoRemoteUrl && session.repo_remote_url !== repoRemoteUrl) {
     stmts.setSessionRepoRemoteUrl.run(repoRemoteUrl, sessionId);
+    stampSession(sessionId, { ownerUserId: null, remoteUrl: repoRemoteUrl, cwd: session.cwd });
   }
   return session;
 }
@@ -1420,10 +1427,11 @@ router.post("/codex", (req, res) => {
       .json({ ok: true, queued: false, reason: "No transcript path or session id supplied" });
   }
   res.status(202).json({ ok: true, queued: true });
+  const ownerUserId = req.agentUser?.id;
   setImmediate(() => {
     try {
       const { ingestCodexHook } = require("../lib/codex-ingest");
-      const result = ingestCodexHook(transcriptPath, hookType, data);
+      const result = ingestCodexHook(transcriptPath, hookType, data, ownerUserId);
       if (!result?.changed || !result.session) return;
       broadcast(result.created ? "session_created" : "session_updated", result.session);
       if (result.agent) broadcast(result.created ? "agent_created" : "agent_updated", result.agent);
@@ -1451,7 +1459,12 @@ router.post("/event", (req, res) => {
   const expectedRemoteToken = getRemotePushToken();
   const remotePush =
     !!expectedRemoteToken && tokensMatch(extractHeaderOnlyToken(req), expectedRemoteToken);
-  const result = processEvent(hook_type, data, remotePush ? { remotePush: true } : null);
+  const ownerUserId = req.agentUser?.id;
+  const result = processEvent(
+    hook_type,
+    data,
+    remotePush || ownerUserId ? { remotePush, ownerUserId } : null
+  );
   if (!result) {
     return res.status(400).json({
       error: { code: "MISSING_SESSION", message: "session_id is required in data" },
@@ -2208,7 +2221,7 @@ router.post("/ingest-batch", (req, res) => {
   // the local hook opted into. An unconfigured REMOTE_PUSH_TOKEN must refuse
   // outright rather than silently accept unauthenticated writes.
   const expectedToken = getRemotePushToken();
-  if (!expectedToken) {
+  if (!expectedToken && !req.agentUser) {
     return res.status(503).json({
       error: {
         code: "REMOTE_PUSH_NOT_CONFIGURED",
@@ -2219,7 +2232,7 @@ router.post("/ingest-batch", (req, res) => {
   // Header-only extraction (never req.query.token) -- this route is public-
   // internet-reachable, and a query-string credential ends up in server/proxy
   // access logs (CodeRabbit review).
-  if (!tokensMatch(extractHeaderOnlyToken(req), expectedToken)) {
+  if (!req.agentUser && !tokensMatch(extractHeaderOnlyToken(req), expectedToken)) {
     return res.status(401).json({
       error: { code: "EUNAUTHORIZED", message: "missing or invalid remote-push token" },
     });
@@ -2702,7 +2715,7 @@ function syncRemoteTranscript(sessionId, mainAbs, meta) {
 
 router.post("/ingest-transcript", (req, res) => {
   const expectedToken = getRemotePushToken();
-  if (!expectedToken) {
+  if (!expectedToken && !req.agentUser) {
     return res.status(503).json({
       error: {
         code: "REMOTE_PUSH_NOT_CONFIGURED",
@@ -2710,7 +2723,7 @@ router.post("/ingest-transcript", (req, res) => {
       },
     });
   }
-  if (!tokensMatch(extractHeaderOnlyToken(req), expectedToken)) {
+  if (!req.agentUser && !tokensMatch(extractHeaderOnlyToken(req), expectedToken)) {
     return res.status(401).json({
       error: { code: "EUNAUTHORIZED", message: "missing or invalid remote-push token" },
     });

@@ -13,6 +13,7 @@ const fs = require("fs");
 const path = require("path");
 const { constants: bufferConstants } = require("buffer");
 const { db, stmts } = require("../db");
+const { stampSession } = require("./users");
 const {
   getCodexSessionsDir,
   getCodexStateDbPath,
@@ -671,6 +672,10 @@ function refreshCodexSessionTitles() {
   return changed;
 }
 
+// shortcut: set only for the duration of one synchronous ingestCodexHook call so hook-created
+// sessions get the agent-token owner; replace with an explicit option if ingest ever goes async.
+let hookOwnerUserId;
+
 function createCodexSession(meta, transcriptPath, options = {}) {
   const sessionId = meta?.id || sessionIdFromPath(transcriptPath);
   if (!sessionId) return null;
@@ -700,6 +705,12 @@ function createCodexSession(meta, transcriptPath, options = {}) {
     startedAt,
     metadata
   );
+  stampSession(sessionId, {
+    ownerUserId: options.ownerUserId ?? hookOwnerUserId,
+    sourceId: originSource?.id,
+    cwd,
+    remoteUrl: meta?.git?.repository_url,
+  });
   // Keep the canonical transcript pointer on the session row too. The session
   // detail/transcript APIs, retention tools, and live-status checks all read
   // this column rather than provider-specific metadata.
@@ -1742,7 +1753,16 @@ function reconcileCodexSessionLiveness({
  * Codex flushes its final event, but the dashboard should still stop showing a
  * stale active session immediately.
  */
-function ingestCodexHook(transcriptPath, hookType, hookData) {
+function ingestCodexHook(transcriptPath, hookType, hookData, ownerUserId) {
+  hookOwnerUserId = ownerUserId;
+  try {
+    return ingestCodexHookInner(transcriptPath, hookType, hookData);
+  } finally {
+    hookOwnerUserId = undefined;
+  }
+}
+
+function ingestCodexHookInner(transcriptPath, hookType, hookData) {
   const result = transcriptPath
     ? ingestCodexTranscript(transcriptPath)
     : { changed: false, events: [] };

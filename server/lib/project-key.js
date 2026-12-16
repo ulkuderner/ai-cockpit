@@ -11,7 +11,8 @@ function normalizeRemote(url) {
   if (typeof url !== "string") return null;
   const s = url.trim();
   let host, p;
-  const scp = s.match(/^[^@\s/:]+@([^:/\s]+):(?!\/\/)(.+)$/);
+  // user@ is optional: stored remotes have it stripped (git@github.com:a/b -> github.com:a/b)
+  const scp = s.match(/^(?:[^@\s/:]+@)?([^:/\s]*\.[^:/\s]*|(?<=@)[^:/\s]+):(?!\/\/)(.+)$/);
   if (scp) [, host, p] = scp;
   else {
     try {

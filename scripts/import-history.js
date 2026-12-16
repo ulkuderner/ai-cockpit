@@ -16,6 +16,7 @@ const fs = require("fs");
 const path = require("path");
 const readline = require("readline");
 const { isLocalHistoryOwner } = require("../server/lib/session-origin");
+const { stampSession } = require("../server/lib/users");
 const {
   bucketKey,
   emptyBucket,
@@ -1598,6 +1599,7 @@ function importSession(dbModule, session, importOptions = {}) {
     metadata
   );
   if (originSource) stmts.setSessionSource.run(originSource.id, session.sessionId);
+  stampSession(session.sessionId, { sourceId: originSource?.id, cwd: session.cwd });
 
   db.prepare("UPDATE sessions SET started_at = ?, ended_at = ? WHERE id = ?").run(
     session.startedAt,

@@ -13,6 +13,7 @@
 const fs = require("fs");
 const os = require("os");
 const path = require("path");
+const { stampSession } = require("./users");
 
 const RECENT_MS = 2 * 60 * 1000;
 const fingerprints = new Map();
@@ -106,6 +107,7 @@ function importGeminiFile(dbModule, file) {
   let created = false;
   if (!existing) {
     stmts.insertSession.run(id, name, recent ? "active" : "completed", null, model, metadata);
+    stampSession(id, {});
     stmts.insertAgent.run(
       mainId,
       id,

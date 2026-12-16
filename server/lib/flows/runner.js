@@ -130,6 +130,7 @@ function createRunner({
           logPath,
           timeoutMs: step.zaman_asimi_dk * 60000,
           headroomProject: require("../headroom/savings").runTag(run.id),
+          ownerUserId: run.owner_user_id ?? null,
         })
       );
     } catch (err) {

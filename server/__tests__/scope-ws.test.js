@@ -269,15 +269,43 @@ test("push/send relays only to the caller's own subscriptions", async () => {
   const real = webpush.sendNotification;
   const sent = [];
   webpush.sendNotification = async (sub) => sent.push(sub.endpoint);
+  const pushLib = require("../lib/push");
+  const realNative = pushLib.showNativeNotificationIfElectron;
+  const native = [];
+  pushLib.showNativeNotificationIfElectron = (t) => native.push(t) > 0;
   try {
     const m = await relay(f.member);
     assert.equal(m.status, 200);
     assert.deepEqual(sent, ["https://push.test/member"]);
+    assert.deepEqual(native, []); // no ayar:yaz: nothing on the server host's screen
     sent.length = 0;
     const a = await relay(f.admin);
     assert.equal(a.status, 200);
     assert.deepEqual(sent, ["https://push.test/admin"]);
+    assert.deepEqual(native, ["P2 oturumu"]);
   } finally {
     webpush.sendNotification = real;
+    pushLib.showNativeNotificationIfElectron = realNative;
   }
+});
+
+test("DELETE push/subscribe removes only the caller's own subscription", async () => {
+  const del = (u, endpoint) =>
+    fetch(`${ORIGIN()}/api/push/subscribe`, {
+      method: "DELETE",
+      headers: {
+        "content-type": "application/json",
+        cookie: `cockpit_session=${cookieFor(u)}`,
+        origin: ORIGIN(),
+      },
+      body: JSON.stringify({ endpoint }),
+    });
+  const exists = (e) => !!db.prepare("SELECT 1 FROM push_subscriptions WHERE endpoint = ?").get(e);
+  assert.equal((await del(f.member, "https://push.test/admin")).status, 404);
+  assert.ok(exists("https://push.test/admin"));
+  assert.equal((await del(f.admin, "https://push.test/member")).status, 404);
+  assert.ok(exists("https://push.test/member"));
+  assert.equal((await del(f.member, "https://push.test/member")).status, 200);
+  assert.ok(!exists("https://push.test/member"));
+  assert.equal((await del(f.member, "https://push.test/nope")).status, 404);
 });

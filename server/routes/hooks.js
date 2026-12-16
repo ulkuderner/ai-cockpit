@@ -261,10 +261,12 @@ function recoverInterruptedSession(sessionId, fullSess, mainAgentId, reasonSuffi
  * @param {Record<string, unknown>} data Sanitized hook payload.
  * @returns {object|null} Current session row, or null after a failed insert.
  */
-// Multi-user: an agent token may write only to a new, ownerless or its own session.
+// Multi-user: an agent token may write only to a new session or one it owns. Ownerless rows
+// are local or single-user-period data and are never adopted by a remote token.
 function foreignSession(req, sessionId) {
-  const owner = req.agentUser && sessionId && stmts.getSession.get(sessionId)?.owner_user_id;
-  return !!owner && owner !== req.agentUser.id;
+  if (!req.agentUser || typeof sessionId !== "string" || !sessionId) return false;
+  const row = stmts.getSession.get(sessionId);
+  return !!row && row.owner_user_id !== req.agentUser.id;
 }
 const FOREIGN_SESSION = {
   error: { code: "FORBIDDEN", message: "Bu oturum başka bir kullanıcıya ait" },
@@ -1439,7 +1441,13 @@ router.post("/codex", (req, res) => {
       .status(202)
       .json({ ok: true, queued: false, reason: "No transcript path or session id supplied" });
   }
-  if (foreignSession(req, codexHookSessionId(data))) return res.status(403).json(FOREIGN_SESSION);
+  // Check every id the ingest may write to: the payload's and the ones the rollout resolves to.
+  if (req.agentUser) {
+    const ids = [codexHookSessionId(data)];
+    if (transcriptPath)
+      ids.push(...require("../lib/codex-ingest").codexTranscriptSessionIds(transcriptPath));
+    if (ids.some((id) => foreignSession(req, id))) return res.status(403).json(FOREIGN_SESSION);
+  }
   res.status(202).json({ ok: true, queued: true });
   const ownerUserId = req.agentUser?.id;
   setImmediate(() => {
@@ -1473,6 +1481,12 @@ router.post("/event", (req, res) => {
   const expectedRemoteToken = getRemotePushToken();
   const remotePush =
     !!expectedRemoteToken && tokensMatch(extractHeaderOnlyToken(req), expectedRemoteToken);
+  // A non-string id would make the SQLite lookups throw (500); reject it as missing.
+  if (typeof data.session_id !== "string" || !data.session_id) {
+    return res.status(400).json({
+      error: { code: "MISSING_SESSION", message: "session_id is required in data" },
+    });
+  }
   const ownerUserId = req.agentUser?.id;
   if (foreignSession(req, data.session_id)) return res.status(403).json(FOREIGN_SESSION);
   const machine = agentMachine(req.agentUser);

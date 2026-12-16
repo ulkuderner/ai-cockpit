@@ -86,6 +86,31 @@ function sessionIdFromPath(transcriptPath) {
   return match ? match[1] : null;
 }
 
+/**
+ * Every session id ingestCodexTranscript could resolve this rollout to: its ingest state, the
+ * session_meta line (first record of a rollout) and the file name. Used for ownership checks.
+ */
+function codexTranscriptSessionIds(transcriptPath) {
+  const ids = [
+    stmts.getCodexToolIngestState.get(transcriptPath)?.session_id,
+    sessionIdFromPath(transcriptPath),
+  ];
+  try {
+    const fd = fs.openSync(transcriptPath, "r");
+    try {
+      const buf = Buffer.alloc(64 * 1024);
+      const n = fs.readSync(fd, buf, 0, buf.length, 0);
+      const first = JSON.parse(buf.subarray(0, n).toString("utf8").split("\n")[0]);
+      if (first?.type === "session_meta") ids.push(first.payload?.id);
+    } finally {
+      fs.closeSync(fd);
+    }
+  } catch {
+    // missing or unreadable rollout: the ingest cannot read it either
+  }
+  return ids.filter((id) => typeof id === "string" && id);
+}
+
 function rememberTranscriptPath(transcriptPath) {
   const sessionId = sessionIdFromPath(transcriptPath);
   if (sessionId) transcriptPathBySessionId.set(sessionId, transcriptPath);
@@ -1826,6 +1851,7 @@ module.exports = {
   ingestCodexTranscript,
   ingestCodexHook,
   codexHookSessionId,
+  codexTranscriptSessionIds,
   applyCodexHookLifecycle,
   applyCodexTranscriptLifecycle,
   reconcileCodexSessionLiveness,

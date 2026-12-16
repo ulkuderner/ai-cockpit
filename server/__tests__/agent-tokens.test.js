@@ -119,6 +119,77 @@ test("agent token cannot write to another user's session (403, nothing written)"
   assert.equal((await hook("tok-1", {}, own)).status, 200);
 });
 
+test("agent token cannot adopt an existing ownerless session (403, nothing written)", async () => {
+  db.prepare("INSERT INTO sessions (id, name, status, cwd) VALUES ('orphan-1','o','active',?)").run(
+    root
+  );
+  const { token } = await mintToken(member);
+  const r = await hook("orphan-1", {}, { ...REMOTE_IP, "x-ccam-hook-token": token });
+  assert.equal(r.status, 403);
+  assert.equal(row("orphan-1").owner_user_id, null);
+  assert.equal(
+    db.prepare("SELECT COUNT(*) n FROM events WHERE session_id = 'orphan-1'").get().n,
+    0
+  );
+  // a new id is still created and stamped to the token owner
+  assert.equal(
+    (await hook("orphan-new", {}, { ...REMOTE_IP, "x-ccam-hook-token": token })).status,
+    200
+  );
+  assert.equal(row("orphan-new").owner_user_id, member.id);
+});
+
+test("non-string session_id on /event -> 400, not 500", async () => {
+  const { token } = await mintToken(member);
+  for (const headers of [{ ...REMOTE_IP, "x-ccam-hook-token": token }, {}]) {
+    const r = await fetch(`${base}/hooks/event`, {
+      method: "POST",
+      headers: json(headers),
+      body: JSON.stringify({ hook_type: "Stop", data: { session_id: { x: 1 } } }),
+    });
+    assert.equal(r.status, 400);
+  }
+});
+
+test("codex transcript-only update for another user's session -> 403, nothing written", async () => {
+  const id = "019a0000-0000-7000-8000-0000000000b1";
+  db.prepare(
+    "INSERT INTO sessions (id, name, status, cwd, owner_user_id) VALUES (?, 'b', 'active', ?, ?)"
+  ).run(id, root, admin.id);
+  const events = () => db.prepare("SELECT COUNT(*) n FROM events WHERE session_id = ?").get(id).n;
+  const before = events();
+  const { token } = await mintToken(member);
+  const codex = (transcript_path) =>
+    fetch(`${base}/hooks/codex`, {
+      method: "POST",
+      headers: json({ ...REMOTE_IP, "x-ccam-hook-token": token }),
+      body: JSON.stringify({ hook_type: "Stop", data: { transcript_path } }),
+    });
+  // id taken from the rollout's file name
+  const byName = path.join(root, `rollout-2026-12-16T10-00-00-${id}.jsonl`);
+  assert.equal((await codex(byName)).status, 403);
+  // id taken from the rollout's session_meta line (file name carries none)
+  const byMeta = path.join(root, "rollout-renamed.jsonl");
+  fs.writeFileSync(
+    byMeta,
+    JSON.stringify({ type: "session_meta", payload: { id, cwd: root } }) + "\n"
+  );
+  assert.equal((await codex(byMeta)).status, 403);
+  // a payload id naming the caller's own session does not cover a foreign rollout
+  const mixed = await fetch(`${base}/hooks/codex`, {
+    method: "POST",
+    headers: json({ ...REMOTE_IP, "x-ccam-hook-token": token }),
+    body: JSON.stringify({
+      hook_type: "Stop",
+      data: { thread_id: "tok-1", transcript_path: byName },
+    }),
+  });
+  assert.equal(mixed.status, 403);
+  await new Promise((r) => setTimeout(r, 50));
+  assert.equal(events(), before);
+  assert.equal(row(id).owner_user_id, admin.id);
+});
+
 test("agent session without a git remote gets a machine-named local key", async () => {
   const { token } = await mintToken(member, "laptop");
   const cwd = "/agent-only/path/repo";

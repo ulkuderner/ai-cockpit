@@ -6,6 +6,7 @@
 const { Router } = require("express");
 const { getPublicKey, sendPushToAll } = require("../lib/push");
 const { db } = require("../db");
+const { can } = require("../lib/permissions");
 
 const router = Router();
 
@@ -29,7 +30,13 @@ router.delete("/subscribe", (req, res) => {
   if (!endpoint) {
     return res.status(400).json({ error: { message: "Missing endpoint" } });
   }
-  db.prepare("DELETE FROM push_subscriptions WHERE endpoint = ?").run(endpoint);
+  // Multi-user: only the caller's own subscription; anything else looks like it does not exist.
+  if (req.user && !req.user.system) {
+    const r = db
+      .prepare("DELETE FROM push_subscriptions WHERE endpoint = ? AND user_id = ?")
+      .run(endpoint, req.user.id);
+    if (r.changes === 0) return res.status(404).json({ error: { message: "Abonelik bulunamadı" } });
+  } else db.prepare("DELETE FROM push_subscriptions WHERE endpoint = ?").run(endpoint);
   res.json({ ok: true });
 });
 
@@ -45,9 +52,10 @@ router.post("/send", async (req, res) => {
     // success on the client side.
     // Browser relay of the caller's own WS events: the body can carry session text, so in
     // multi-user mode it goes only to the caller's own subscriptions (system token: everyone).
+    // The host OS notification shows on the server machine: settings writers only.
     const opts =
       req.user && !req.user.system
-        ? { canSee: (owner) => owner.id === req.user.id }
+        ? { canSee: (owner) => owner.id === req.user.id, native: can(req.user, "ayar:yaz") }
         : { everyone: true };
     const result = await sendPushToAll(db, title, body, opts);
     res.json({ ok: true, ...result });

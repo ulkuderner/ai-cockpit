@@ -87,15 +87,17 @@ function showNativeNotificationIfElectron(title, body) {
  *
  * Default closed in multi-user mode: only subscriptions with an active owner, and only owners who
  * pass `canSee(owner)` or, without it, see `projectKey` (null/omitted = unrestricted users only).
- * `everyone: true` opts into a notice for every active owner.
+ * `everyone: true` opts into a notice for every active owner. `native: false` skips the
+ * server host's OS notification.
  */
 async function sendPushToAll(
   db,
   title,
   body,
-  { projectKey = null, canSee, everyone = false } = {}
+  { projectKey = null, canSee, everyone = false, native: allowNative = true } = {}
 ) {
-  const native = showNativeNotificationIfElectron(title, body);
+  // Through module.exports so tests can observe the native leg.
+  const native = allowNative && module.exports.showNativeNotificationIfElectron(title, body);
 
   let subscriptions = db.prepare("SELECT * FROM push_subscriptions").all();
   if (hasUsers()) {

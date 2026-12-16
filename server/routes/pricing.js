@@ -7,6 +7,7 @@
 
 const { Router } = require("express");
 const { stmts, db, readCostQuery, GPT_FAST_LONG_FIELDS } = require("../db");
+const { scopeSql, canSeeProject } = require("../lib/scope");
 const { parseSources, sourceColumnClause } = require("../lib/source-filter");
 const { parseProviders, providerColumnClause } = require("../lib/provider-filter");
 const {
@@ -711,8 +712,9 @@ router.get("/cost", async (req, res, next) => {
     const tzModifier = Number.isFinite(rawOffset) ? `${-rawOffset} minutes` : "+0 minutes";
     const sourceScope = sourceColumnClause(parseSources(req), "s.source");
     const providerScope = providerColumnClause(parseProviders(req), "s.provider");
-    const clauses = [sourceScope.clause, providerScope.clause].filter(Boolean);
-    const params = [...sourceScope.params, ...providerScope.params];
+    const projectScope = scopeSql(req.user, "s.project_key");
+    const clauses = [sourceScope.clause, providerScope.clause, projectScope.sql].filter(Boolean);
+    const params = [...sourceScope.params, ...providerScope.params, ...projectScope.params];
     const whereClause = clauses.length > 0 ? `WHERE ${clauses.join(" AND ")}` : "";
 
     const { dailyTokens, rules, gptRules, cursorRules } = await readCostQuery(
@@ -757,7 +759,9 @@ router.get("/cost/:sessionId", (req, res) => {
   const tzModifier = Number.isFinite(rawOffset) ? `${-rawOffset} minutes` : "+0 minutes";
 
   const session = db
-    .prepare("SELECT provider, source, DATE(started_at, ?) as date FROM sessions WHERE id = ?")
+    .prepare(
+      "SELECT provider, source, project_key, DATE(started_at, ?) as date FROM sessions WHERE id = ?"
+    )
     .get(tzModifier, req.params.sessionId);
   if (!session) {
     return res.status(404).json({ error: { code: "NOT_FOUND", message: "Session not found" } });
@@ -765,6 +769,7 @@ router.get("/cost/:sessionId", (req, res) => {
   const providers = parseProviders(req);
   const sources = parseSources(req);
   if (
+    !canSeeProject(req.user, session.project_key) ||
     (providers && !providers.includes(session.provider || "claude")) ||
     (sources && !sources.includes(session.source || "local"))
   ) {

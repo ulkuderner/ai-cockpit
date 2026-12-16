@@ -2695,33 +2695,33 @@ function readCostQuery(sql, params = []) {
   return queryReader.read({ op: "cost", sql, params }, databaseGeneration(db));
 }
 
-function readDashboardStats(sources, providers, todayStart) {
+function readDashboardStats(sources, providers, todayStart, projects = null) {
   if (!queryReader) {
     const scoped = require("./lib/scoped-stats");
-    const isScoped = !!sources || !!providers;
+    const isScoped = !!sources || !!providers || !!projects;
     return Promise.resolve({
       ...(isScoped
-        ? scoped.statsOverview(db, sources, providers)
+        ? scoped.statsOverview(db, sources, providers, projects)
         : db.prepare(scoped.globalStatsSql(db)).get()),
       events_today: (isScoped
-        ? scoped.countEventsToday(db, sources, providers, todayStart)
+        ? scoped.countEventsToday(db, sources, providers, todayStart, projects)
         : stmts.countEventsSince.get(todayStart)
       ).count,
       agents_by_status: Object.fromEntries(
         (isScoped
-          ? scoped.agentStatusCounts(db, sources, providers)
+          ? scoped.agentStatusCounts(db, sources, providers, projects)
           : stmts.agentStatusCounts.all()
         ).map((row) => [row.status, row.count])
       ),
       sessions_by_status: Object.fromEntries(
         (isScoped
-          ? scoped.sessionStatusCounts(db, sources, providers)
+          ? scoped.sessionStatusCounts(db, sources, providers, projects)
           : stmts.sessionStatusCounts.all()
         ).map((row) => [row.status, row.count])
       ),
     });
   }
-  const query = { op: "stats", sources, providers, todayStart };
+  const query = { op: "stats", sources, providers, todayStart, ...(projects ? { projects } : {}) };
   const cacheKey =
     typeof todayStart === "string" && Number.isFinite(Date.parse(todayStart))
       ? JSON.stringify(query)

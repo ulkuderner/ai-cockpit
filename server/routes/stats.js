@@ -8,6 +8,7 @@ const { readDashboardStats } = require("../db");
 const { getConnectionCount } = require("../websocket");
 const { parseSources } = require("../lib/source-filter");
 const { parseProviders } = require("../lib/provider-filter");
+const { projectKeys } = require("../lib/scope");
 
 const router = Router();
 
@@ -32,7 +33,12 @@ router.get("/", async (req, res, next) => {
     // every count against that subset; otherwise use the cached prepared stmts.
     const sources = parseSources(req);
     const providers = parseProviders(req);
-    const overview = await readDashboardStats(sources, providers, todayStart);
+    const overview = await readDashboardStats(
+      sources,
+      providers,
+      todayStart,
+      projectKeys(req.user)
+    );
 
     res.json({
       ...overview,

@@ -10,7 +10,8 @@ function placeholders(values) {
   return values.map(() => "?").join(",");
 }
 
-function sessionScope(sources, providers, alias = "") {
+// projects: null = every project, else the allowed project keys (empty matches nothing).
+function sessionScope(sources, providers, alias = "", projects = null) {
   const prefix = alias ? `${alias}.` : "";
   const clauses = [];
   const params = [];
@@ -22,11 +23,18 @@ function sessionScope(sources, providers, alias = "") {
     clauses.push(`${prefix}provider IN (${placeholders(providers)})`);
     params.push(...providers);
   }
+  if (projects) {
+    if (projects.length === 0) clauses.push("0=1");
+    else {
+      clauses.push(`${prefix}project_key IN (${placeholders(projects)})`);
+      params.push(...projects);
+    }
+  }
   return { where: clauses.length ? `WHERE ${clauses.join(" AND ")}` : "", params };
 }
 
-function sessionSubquery(sources, providers) {
-  const scope = sessionScope(sources, providers);
+function sessionSubquery(sources, providers, projects = null) {
+  const scope = sessionScope(sources, providers, "", projects);
   return { sql: `SELECT id FROM sessions ${scope.where}`, params: scope.params };
 }
 
@@ -46,10 +54,10 @@ function globalStatsSql(db) {
       );
 }
 
-function statsOverview(db, sources, providers) {
-  const scope = sessionScope(sources, providers);
+function statsOverview(db, sources, providers, projects = null) {
+  const scope = sessionScope(sources, providers, "", projects);
   const sessions = `SELECT id FROM sessions ${scope.where}`;
-  const active = sessionScope(sources, providers);
+  const active = sessionScope(sources, providers, "", projects);
   const activeWhere = active.where
     ? `${active.where} AND status = 'active'`
     : "WHERE status = 'active'";
@@ -69,8 +77,8 @@ function statsOverview(db, sources, providers) {
     .get(...scope.params, ...active.params, ...scope.params, ...scope.params, ...scope.params);
 }
 
-function agentStatusCounts(db, sources, providers) {
-  const scope = sessionSubquery(sources, providers);
+function agentStatusCounts(db, sources, providers, projects = null) {
+  const scope = sessionSubquery(sources, providers, projects);
   return db
     .prepare(
       `SELECT status, COUNT(*) as count FROM agents WHERE session_id IN (${scope.sql}) GROUP BY status`
@@ -78,15 +86,15 @@ function agentStatusCounts(db, sources, providers) {
     .all(...scope.params);
 }
 
-function sessionStatusCounts(db, sources, providers) {
-  const scope = sessionScope(sources, providers);
+function sessionStatusCounts(db, sources, providers, projects = null) {
+  const scope = sessionScope(sources, providers, "", projects);
   return db
     .prepare(`SELECT status, COUNT(*) as count FROM sessions ${scope.where} GROUP BY status`)
     .all(...scope.params);
 }
 
-function countEventsToday(db, sources, providers, todayStart) {
-  const scope = sessionSubquery(sources, providers);
+function countEventsToday(db, sources, providers, todayStart, projects = null) {
+  const scope = sessionSubquery(sources, providers, projects);
   return db
     .prepare(
       `SELECT COUNT(*) as count FROM events
@@ -96,8 +104,8 @@ function countEventsToday(db, sources, providers, todayStart) {
     .get(todayStart, ...scope.params);
 }
 
-function tokenTotals(db, sources, providers) {
-  const scope = sessionSubquery(sources, providers);
+function tokenTotals(db, sources, providers, projects = null) {
+  const scope = sessionSubquery(sources, providers, projects);
   return db
     .prepare(
       `SELECT
@@ -114,8 +122,8 @@ function tokenTotals(db, sources, providers) {
     .get(...scope.params);
 }
 
-function toolUsageCounts(db, sources, providers) {
-  const scope = sessionSubquery(sources, providers);
+function toolUsageCounts(db, sources, providers, projects = null) {
+  const scope = sessionSubquery(sources, providers, projects);
   return db
     .prepare(
       `SELECT tool_name, COUNT(*) as count FROM events
@@ -125,8 +133,8 @@ function toolUsageCounts(db, sources, providers) {
     .all(...scope.params);
 }
 
-function dailyEventCounts(db, sources, providers, tzModifier) {
-  const scope = sessionSubquery(sources, providers);
+function dailyEventCounts(db, sources, providers, tzModifier, projects = null) {
+  const scope = sessionSubquery(sources, providers, projects);
   return db
     .prepare(
       `SELECT DATE(created_at, ?) as date, COUNT(*) as count FROM events
@@ -136,8 +144,8 @@ function dailyEventCounts(db, sources, providers, tzModifier) {
     .all(tzModifier, ...scope.params);
 }
 
-function dailySessionCounts(db, sources, providers, tzModifier) {
-  const scope = sessionScope(sources, providers);
+function dailySessionCounts(db, sources, providers, tzModifier, projects = null) {
+  const scope = sessionScope(sources, providers, "", projects);
   const where = scope.where
     ? `${scope.where} AND started_at >= DATE('now', '-365 days')`
     : "WHERE started_at >= DATE('now', '-365 days')";
@@ -149,8 +157,8 @@ function dailySessionCounts(db, sources, providers, tzModifier) {
     .all(tzModifier, ...scope.params);
 }
 
-function agentTypeDistribution(db, sources, providers) {
-  const scope = sessionSubquery(sources, providers);
+function agentTypeDistribution(db, sources, providers, projects = null) {
+  const scope = sessionSubquery(sources, providers, projects);
   return db
     .prepare(
       `SELECT subagent_type, COUNT(*) as count FROM agents
@@ -160,8 +168,8 @@ function agentTypeDistribution(db, sources, providers) {
     .all(...scope.params);
 }
 
-function totalSubagentCount(db, sources, providers) {
-  const scope = sessionSubquery(sources, providers);
+function totalSubagentCount(db, sources, providers, projects = null) {
+  const scope = sessionSubquery(sources, providers, projects);
   return db
     .prepare(
       `SELECT COUNT(*) as count FROM agents WHERE type = 'subagent' AND session_id IN (${scope.sql})`
@@ -169,8 +177,8 @@ function totalSubagentCount(db, sources, providers) {
     .get(...scope.params);
 }
 
-function eventTypeCounts(db, sources, providers) {
-  const scope = sessionSubquery(sources, providers);
+function eventTypeCounts(db, sources, providers, projects = null) {
+  const scope = sessionSubquery(sources, providers, projects);
   return db
     .prepare(
       `SELECT event_type, COUNT(*) as count FROM events
@@ -179,9 +187,9 @@ function eventTypeCounts(db, sources, providers) {
     .all(...scope.params);
 }
 
-function avgEventsPerSession(db, sources, providers) {
-  const scope = sessionSubquery(sources, providers);
-  const sessions = sessionScope(sources, providers);
+function avgEventsPerSession(db, sources, providers, projects = null) {
+  const scope = sessionSubquery(sources, providers, projects);
+  const sessions = sessionScope(sources, providers, "", projects);
   return db
     .prepare(
       `SELECT ROUND(CAST(COUNT(*) AS REAL) /
@@ -191,8 +199,8 @@ function avgEventsPerSession(db, sources, providers) {
     .get(...sessions.params, ...scope.params);
 }
 
-function scopedTokenUsageWithDate(db, sources, providers) {
-  const scope = sessionScope(sources, providers, "s");
+function scopedTokenUsageWithDate(db, sources, providers, projects = null) {
+  const scope = sessionScope(sources, providers, "s", projects);
   return db
     .prepare(
       `SELECT tu.*, s.provider, DATE(s.started_at) as date

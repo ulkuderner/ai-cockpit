@@ -14,6 +14,7 @@ const { setImmediate: yieldToEventLoop } = require("node:timers/promises");
 const { stmts, db, readRowsQuery, TASK_EVENTS_SQL } = require("../db");
 const { broadcast } = require("../websocket");
 const { stampSession, ownerOfReq } = require("../lib/users");
+const { scopeFor, scopeSql, ownerSql, canSeeProject } = require("../lib/scope");
 const { calculateProviderCost, attachAgentCosts } = require("./pricing");
 const { parseSources, sourceColumnClause } = require("../lib/source-filter");
 const { parseProviders, providerColumnClause } = require("../lib/provider-filter");
@@ -109,6 +110,7 @@ function sessionIsInScope(session, req) {
   const sources = parseSources(req);
   const providers = parseProviders(req);
   return (
+    canSeeProject(req.user, session.project_key) &&
     (!sources || sources.includes(session.source || "local")) &&
     (!providers || providers.includes(session.provider || "claude"))
   );
@@ -302,6 +304,11 @@ router.get("/", (req, res, next) => {
     params.push(...providerFilter.params);
   }
 
+  for (const f of [scopeSql(req.user), ownerSql(req)]) {
+    where.push(f.sql);
+    params.push(...f.params);
+  }
+
   const whereSql = where.length > 0 ? `WHERE ${where.join(" AND ")}` : "";
   const total = db.prepare(`SELECT COUNT(*) as c FROM sessions s ${whereSql}`).get(...params).c;
 
@@ -435,7 +442,9 @@ router.get("/", (req, res, next) => {
     (!status || status === "active") &&
     includesLocal &&
     includesCodex &&
-    offset === 0
+    offset === 0 &&
+    !scopeFor(req.user) &&
+    req.query.owner !== "me"
       ? getCodexProcessSessions(
           db
             .prepare(
@@ -475,15 +484,17 @@ router.get("/", (req, res, next) => {
 router.get("/facets", (req, res) => {
   const sourceFilter = sourceColumnClause(parseSources(req), "s.source");
   const providerFilter = providerColumnClause(parseProviders(req), "s.provider");
+  const projectFilter = scopeSql(req.user);
   const clauses = [
     "s.cwd IS NOT NULL",
     "s.cwd != ''",
     sourceFilter.clause,
     providerFilter.clause,
+    projectFilter.sql,
   ].filter(Boolean);
   const rows = db
     .prepare(`SELECT DISTINCT s.cwd FROM sessions s WHERE ${clauses.join(" AND ")} ORDER BY s.cwd`)
-    .all(...sourceFilter.params, ...providerFilter.params);
+    .all(...sourceFilter.params, ...providerFilter.params, ...projectFilter.params);
   // Distinct origins present in the data, so the UI can offer a source facet /
   // scope selector. Always includes at least 'local' (the column default).
   const sources = stmts.distinctSessionSources.all().map((r) => r.source);
@@ -632,6 +643,9 @@ router.post("/", (req, res) => {
 
   const existing = stmts.getSession.get(id);
   if (existing) {
+    if (!canSeeProject(req.user, existing.project_key)) {
+      return res.status(404).json({ error: { code: "NOT_FOUND", message: "Session not found" } });
+    }
     return res.json({ session: existing, created: false });
   }
 

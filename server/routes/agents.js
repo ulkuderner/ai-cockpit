@@ -10,6 +10,7 @@ const { attachAgentCosts } = require("./pricing");
 const { parseSources, sessionIdInSourcesClause } = require("../lib/source-filter");
 const { parseProviders, sessionIdInProvidersClause } = require("../lib/provider-filter");
 const { getCodexProcessAgents } = require("../lib/codex-process-overlay");
+const { scopeFor, sessionIdScopeSql, canSeeProject } = require("../lib/scope");
 
 const router = Router();
 
@@ -22,6 +23,16 @@ const AGENT_LAST_ACTIVITY_SQL = `COALESCE(
   a.started_at
 )`;
 
+// Out-of-scope agents answer 404 like missing ones, so their existence does not leak.
+const agentHidden = (req, agent) =>
+  !!agent &&
+  !canSeeProject(
+    req.user,
+    db.prepare("SELECT project_key FROM sessions WHERE id = ?").get(agent.session_id)?.project_key
+  );
+const notFound = (res) =>
+  res.status(404).json({ error: { code: "NOT_FOUND", message: "Agent not found" } });
+
 router.get("/", (req, res) => {
   const rawLimit = parseInt(req.query.limit);
   const limit = rawLimit > 0 ? rawLimit : 10000;
@@ -33,8 +44,11 @@ router.get("/", (req, res) => {
   const sources = parseSources(req);
   const providers = parseProviders(req);
 
+  const projectScope = sessionIdScopeSql(req.user, "a.session_id");
+  const restricted = !!scopeFor(req.user);
+
   let rows;
-  if (session_id || sources || providers) {
+  if (session_id || sources || providers || restricted) {
     // Agents carry only session_id, so source/provider scope composes via the
     // owning session. This also prevents direct session_id requests bypassing
     // a selected provider.
@@ -54,10 +68,15 @@ router.get("/", (req, res) => {
       clauses.push(providerScope.clause);
       params.push(...providerScope.params);
     }
+    if (restricted) {
+      clauses.push(projectScope.sql);
+      params.push(...projectScope.params);
+    }
     if (status) {
       clauses.push("a.status = ?");
       params.push(status);
     }
+    if (clauses.length === 0) clauses.push("1=1");
     rows = db
       .prepare(
         `SELECT a.*, ${AGENT_LAST_ACTIVITY_SQL} AS last_activity
@@ -77,6 +96,7 @@ router.get("/", (req, res) => {
     includeTransient &&
     status === "waiting" &&
     !session_id &&
+    !restricted &&
     includesLocal &&
     includesCodex &&
     offset === 0
@@ -116,6 +136,11 @@ router.get("/attention", (req, res) => {
     clauses.push(scope.clause);
     params.push(...scope.params);
   }
+  const projectScope = sessionIdScopeSql(req.user, "a.session_id");
+  if (projectScope.sql !== "1=1") {
+    clauses.push(projectScope.sql);
+    params.push(...projectScope.params);
+  }
   const scoped = clauses.length ? `AND ${clauses.join(" AND ")}` : "";
   const queue = `SELECT * FROM (
          SELECT a.id, a.session_id, s.name AS session_name, a.name, a.type,
@@ -135,9 +160,7 @@ router.get("/attention", (req, res) => {
 
 router.get("/:id", (req, res) => {
   const agent = stmts.getAgent.get(req.params.id);
-  if (!agent) {
-    return res.status(404).json({ error: { code: "NOT_FOUND", message: "Agent not found" } });
-  }
+  if (!agent || agentHidden(req, agent)) return notFound(res);
   res.json({ agent });
 });
 
@@ -152,6 +175,7 @@ router.post("/", (req, res) => {
 
   const existing = stmts.getAgent.get(id);
   if (existing) {
+    if (agentHidden(req, existing)) return notFound(res);
     return res.json({ agent: existing, created: false });
   }
 
@@ -175,9 +199,7 @@ router.post("/", (req, res) => {
 router.patch("/:id", (req, res) => {
   const { name, status, task, current_tool, ended_at, metadata } = req.body;
   const existing = stmts.getAgent.get(req.params.id);
-  if (!existing) {
-    return res.status(404).json({ error: { code: "NOT_FOUND", message: "Agent not found" } });
-  }
+  if (!existing || agentHidden(req, existing)) return notFound(res);
 
   stmts.updateAgent.run(
     name || null,

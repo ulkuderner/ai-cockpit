@@ -9,6 +9,7 @@ const { parseSources, sessionIdInSourcesClause } = require("../lib/source-filter
 const { parseProviders } = require("../lib/provider-filter");
 const scoped = require("../lib/scoped-stats");
 const { toolLatency } = require("../lib/agent-lanes");
+const { projectKeys, sessionIdScopeSql } = require("../lib/scope");
 
 const { calculateProviderCost } = require("./pricing");
 
@@ -24,37 +25,40 @@ router.get("/", (req, res) => {
   // user has chosen one; otherwise use the cached prepared statements.
   const sources = parseSources(req);
   const providers = parseProviders(req);
-  const isScoped = !!sources || !!providers;
+  const projects = projectKeys(req.user);
+  const isScoped = !!sources || !!providers || !!projects;
   const tokenTotals = isScoped
-    ? scoped.tokenTotals(db, sources, providers)
+    ? scoped.tokenTotals(db, sources, providers, projects)
     : stmts.getTokenTotals.get();
   const toolUsage = isScoped
-    ? scoped.toolUsageCounts(db, sources, providers)
+    ? scoped.toolUsageCounts(db, sources, providers, projects)
     : stmts.toolUsageCounts.all();
   const dailyEvents = isScoped
-    ? scoped.dailyEventCounts(db, sources, providers, tzModifier)
+    ? scoped.dailyEventCounts(db, sources, providers, tzModifier, projects)
     : stmts.dailyEventCounts.all(tzModifier);
   const dailySessions = isScoped
-    ? scoped.dailySessionCounts(db, sources, providers, tzModifier)
+    ? scoped.dailySessionCounts(db, sources, providers, tzModifier, projects)
     : stmts.dailySessionCounts.all(tzModifier);
   const agentTypes = isScoped
-    ? scoped.agentTypeDistribution(db, sources, providers)
+    ? scoped.agentTypeDistribution(db, sources, providers, projects)
     : stmts.agentTypeDistribution.all();
-  const overview = isScoped ? scoped.statsOverview(db, sources, providers) : stmts.stats.get();
+  const overview = isScoped
+    ? scoped.statsOverview(db, sources, providers, projects)
+    : stmts.stats.get();
   const agentsByStatus = isScoped
-    ? scoped.agentStatusCounts(db, sources, providers)
+    ? scoped.agentStatusCounts(db, sources, providers, projects)
     : stmts.agentStatusCounts.all();
   const sessionsByStatus = isScoped
-    ? scoped.sessionStatusCounts(db, sources, providers)
+    ? scoped.sessionStatusCounts(db, sources, providers, projects)
     : stmts.sessionStatusCounts.all();
   const totalSubagents = isScoped
-    ? scoped.totalSubagentCount(db, sources, providers)
+    ? scoped.totalSubagentCount(db, sources, providers, projects)
     : stmts.totalSubagentCount.get();
   const eventTypes = isScoped
-    ? scoped.eventTypeCounts(db, sources, providers)
+    ? scoped.eventTypeCounts(db, sources, providers, projects)
     : stmts.eventTypeCounts.all();
   const avgEvents = isScoped
-    ? scoped.avgEventsPerSession(db, sources, providers)
+    ? scoped.avgEventsPerSession(db, sources, providers, projects)
     : stmts.avgEventsPerSession.get();
 
   // Calculate total cost across all sessions
@@ -64,7 +68,7 @@ router.get("/", (req, res) => {
   // Join the owning session's start date so each bucket is priced at the rate
   // effective when it was used (date-effective promo rates, e.g. Sonnet 5 intro).
   const allTokenUsage = isScoped
-    ? scoped.scopedTokenUsageWithDate(db, sources, providers)
+    ? scoped.scopedTokenUsageWithDate(db, sources, providers, projects)
     : db
         .prepare(
           "SELECT tu.*, s.provider, DATE(s.started_at) as date FROM token_usage tu JOIN sessions s ON s.id = tu.session_id"
@@ -108,16 +112,17 @@ router.get("/tool-latency", (req, res) => {
   const hours = Number.isFinite(raw) && raw > 0 ? Math.min(raw, 168) : 24;
   const since = new Date(Date.now() - hours * 3600e3).toISOString();
   const sf = sessionIdInSourcesClause(parseSources(req), "session_id");
+  const ps = sessionIdScopeSql(req.user, "session_id");
   const rows = db
     .prepare(
       `SELECT id, agent_id, event_type, tool_name, created_at,
               CASE WHEN json_valid(data) THEN json_extract(data, '$.tool_use_id') END AS tool_use_id
        FROM events
        WHERE created_at >= ? AND event_type IN ('PreToolUse','PostToolUse','PostToolUseFailure')
-       ${sf.clause ? `AND ${sf.clause}` : ""}
+       ${sf.clause ? `AND ${sf.clause}` : ""} AND ${ps.sql}
        ORDER BY created_at, id`
     )
-    .all(since, ...sf.params);
+    .all(since, ...sf.params, ...ps.params);
   res.json({ hours, tools: toolLatency(rows) });
 });
 

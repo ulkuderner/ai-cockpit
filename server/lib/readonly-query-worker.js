@@ -86,21 +86,21 @@ function readQuery(db, query) {
       : statement.all(...(query.params || []));
   }
   if (query.op !== "stats") throw new Error("Unsupported database read");
-  const { sources, providers, todayStart } = query;
-  const isScoped = !!sources || !!providers;
+  const { sources, providers, todayStart, projects = null } = query;
+  const isScoped = !!sources || !!providers || !!projects;
   // One read transaction keeps overview, status distributions and today's
   // count on the same snapshot even while the HTTP thread accepts new hooks.
   const overview = isScoped
-    ? scoped.statsOverview(db, sources, providers)
+    ? scoped.statsOverview(db, sources, providers, projects)
     : db.prepare(scoped.globalStatsSql(db)).get();
   const agents = isScoped
-    ? scoped.agentStatusCounts(db, sources, providers)
+    ? scoped.agentStatusCounts(db, sources, providers, projects)
     : db.prepare("SELECT status, COUNT(*) as count FROM agents GROUP BY status").all();
   const sessions = isScoped
-    ? scoped.sessionStatusCounts(db, sources, providers)
+    ? scoped.sessionStatusCounts(db, sources, providers, projects)
     : db.prepare("SELECT status, COUNT(*) as count FROM sessions GROUP BY status").all();
   const today = isScoped
-    ? scoped.countEventsToday(db, sources, providers, todayStart)
+    ? scoped.countEventsToday(db, sources, providers, todayStart, projects)
     : db.prepare("SELECT COUNT(*) as count FROM events WHERE created_at >= ?").get(todayStart);
   return {
     ...overview,

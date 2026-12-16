@@ -13,6 +13,7 @@ const { Router } = require("express");
 const { db, readEventPageQuery } = require("../db");
 const { parseSources, sourceColumnClause } = require("../lib/source-filter");
 const { parseProviders, providerColumnClause } = require("../lib/provider-filter");
+const { scopeSql } = require("../lib/scope");
 
 const router = Router();
 
@@ -77,10 +78,15 @@ function buildWhere(filters) {
   // independent source/provider memberships for every historical event.
   const scope = sourceColumnClause(filters.sources, "source");
   const providerScope = providerColumnClause(filters.providers, "provider");
-  const sessionClauses = [scope.clause, providerScope.clause].filter(Boolean);
+  const projectScope = scopeSql(filters.user, "project_key");
+  const sessionClauses = [
+    scope.clause,
+    providerScope.clause,
+    projectScope.sql === "1=1" ? "" : projectScope.sql,
+  ].filter(Boolean);
   if (sessionClauses.length > 0) {
     clauses.push(`session_id IN (SELECT id FROM sessions WHERE ${sessionClauses.join(" AND ")})`);
-    params.push(...scope.params, ...providerScope.params);
+    params.push(...scope.params, ...providerScope.params, ...projectScope.params);
   }
 
   return {
@@ -105,6 +111,7 @@ router.get("/", async (req, res, next) => {
       to: parseDate(req.query.to),
       sources: parseSources(req),
       providers: parseProviders(req),
+      user: req.user,
     };
 
     const { sql: whereSql, params: whereParams } = buildWhere(filters);
@@ -166,6 +173,7 @@ router.get("/facets", (req, res) => {
   const { sql: whereSql, params } = buildWhere({
     sources: parseSources(req),
     providers: parseProviders(req),
+    user: req.user,
   });
   const eventTypeWhere = whereSql
     ? `${whereSql} AND event_type IS NOT NULL`

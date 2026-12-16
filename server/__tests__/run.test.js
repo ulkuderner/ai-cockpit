@@ -207,7 +207,7 @@ describe("/api/run", () => {
     assert.ok(Array.isArray(body.items));
     assert.deepEqual(
       body.items.filter((item) => !item.local).map((item) => item.id),
-      ["", "opus", "fable", "sonnet", "haiku"]
+      ["auto", "", "opus", "fable", "sonnet", "haiku"]
     );
     assert.equal(body.items.find((item) => item.id === "opus")?.label, "Opus 5 (1M context)");
     assert.equal(body.items.find((item) => item.id === "")?.isDefault, true);

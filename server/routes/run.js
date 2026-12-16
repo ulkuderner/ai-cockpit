@@ -39,6 +39,8 @@ const cursorRuns = require("../lib/cursor-run-spawner");
 const { startCodexAppServer } = require("../lib/codex-app-server");
 const runQuestions = require("../lib/run-questions");
 const localClaude = require("../lib/local-claude");
+const routing = require("../lib/routing");
+const supervisor = require("../lib/routing-supervisor");
 
 const router = Router();
 
@@ -143,6 +145,13 @@ function denyUnlessOwner(req, res) {
   });
   return true;
 }
+// Adds routing chain links to a run read response; null when the run is not part of a chain.
+const withChain = (run) =>
+  run && {
+    ...run,
+    rootRunId: supervisor.rootOf(run.id),
+    handedOffTo: supervisor.successor(run.id),
+  };
 const projectError = (res, err) =>
   res.status(err.status).json({ error: { code: err.code, message: err.message } });
 
@@ -154,7 +163,7 @@ router.get("/", (req, res) => {
       (r) => !mine || require("../lib/dashboard-runs").getRun(r.id)?.owner_user_id === req.user.id
     );
   res.json({
-    items,
+    items: items.map(withChain),
     maxConcurrent: claudeRuns.getMaxConcurrent(),
     activeCount:
       scopeFor(req.user) || mine
@@ -419,7 +428,7 @@ router.get("/models", async (req, res) => {
     provider,
     dynamic: false,
     source: "claude-cli-curated-aliases",
-    items: [...CLAUDE_FALLBACK_MODELS, ...local],
+    items: [{ id: "auto" }, ...CLAUDE_FALLBACK_MODELS, ...local],
   });
 });
 
@@ -498,6 +507,36 @@ router.post("/", async (req, res) => {
   } catch (err) {
     return projectError(res, err);
   }
+  const auto = model === "auto";
+  if (auto && provider !== "claude")
+    return res
+      .status(400)
+      .json({ error: { code: "EBADMODEL", message: "auto is available for claude only" } });
+  if (auto) {
+    try {
+      const handle = await supervisor.startChain({
+        chain: routing.resolveChain({ cwd, runKind: mode }),
+        cwd,
+        runKind: mode,
+        prompt,
+        mode,
+        permissionMode,
+        effort,
+        sandbox,
+        trust: body.trust === true,
+        ownerUserId: ownerOfReq(req),
+      });
+      return res.status(201).json(withChain(claudeRuns.getRun(handle.id)));
+    } catch (err) {
+      if (err.code === "ECONCURRENCY")
+        return res
+          .status(429)
+          .json({ error: { code: err.code, message: err.message }, running: [] });
+      if (err.code === "ELABEL" || err.code === "ENOLINK")
+        return res.status(err.status).json({ error: { code: err.code, message: err.message } });
+      return res.status(500).json({ error: { code: "EINTERNAL", message: err.message } });
+    }
+  }
   let local = null;
   try {
     if (provider === "claude") local = await localClaude.resolveLocalModel(model);
@@ -515,7 +554,18 @@ router.post("/", async (req, res) => {
       );
       throw err;
     }
+    // Manual runs are never stopped; the watcher only detects, records and alerts.
+    const watch = supervisor.watchOnly({
+      link: `${provider}:${model || ""}`,
+      cwd,
+      runKind: mode,
+      ownerUserId: ownerOfReq(req),
+      permissionMode,
+      sandbox,
+    });
     const handle = spawnerFor(provider).spawnRun({
+      onEnvelope: watch.onEnvelope,
+      onStatus: watch.onStatus,
       prompt,
       mode,
       cwd,
@@ -528,7 +578,8 @@ router.post("/", async (req, res) => {
       local,
     });
     stampRun("dashboard_runs", handle.id, { ownerUserId: ownerOfReq(req), cwd });
-    return res.status(201).json(spawnerFor(provider).getRun(handle.id));
+    watch.attach(handle);
+    return res.status(201).json(withChain(spawnerFor(provider).getRun(handle.id)));
   } catch (err) {
     if (err.code === "ECONCURRENCY") {
       return res.status(429).json({
@@ -576,7 +627,7 @@ router.get("/:id", (req, res) => {
   if (!handle) {
     return res.status(404).json({ error: { code: "ENOTFOUND", message: "run not found" } });
   }
-  return res.json(handle);
+  return res.json(withChain(handle));
 });
 
 router.get("/:id/questions", (req, res) => {

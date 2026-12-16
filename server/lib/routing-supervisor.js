@@ -496,21 +496,125 @@ async function startChain(opts, deps = {}) {
   };
   const pending = [];
   let first = null;
+  let labelled = false;
   for (let i = 0; i < ctx.chain.length; i++) {
     const prep = await prepare(ctx, ctx.chain[i]);
     if (prep.unavailable) {
       first ??= prep.unavailable;
+      if (prep.unavailable === "ELABEL") labelled = true;
       pending.push({ link_index: i, link: ctx.chain[i], outcome: "unavailable" });
       continue;
     }
     return spawnLink(ctx, i, prep, withPitfalls(ctx, ctx.chain[i], ctx.prompt), pending);
   }
-  if (first === "ELABEL")
+  // Label refusal takes precedence over other unavailable reasons.
+  if (labelled)
     throw Object.assign(new Error("Bu repo yalnız yerel model etiketli"), {
       status: 403,
       code: "ELABEL",
     });
   throw Object.assign(new Error(first || "zincir boş"), { status: 503, code: "ENOLINK" });
+}
+
+/**
+ * Passive watcher for a manually chosen run: detects loops, records the outcome (manual=1) and
+ * alerts, but NEVER kills or hands off. The envelope/status taps must be passed to spawnRun, so
+ * call `const w = watchOnly(ctx); h = spawnRun({..., onEnvelope: w.onEnvelope, onStatus: w.onStatus}); w.attach(h)`.
+ * ctx: { link, cwd, runKind, ownerUserId, permissionMode, sandbox? }. Never throws.
+ * shortcut: events arriving before attach() are applied at attach, not lost.
+ */
+function watchOnly(ctx0, deps = {}) {
+  const d = withDefaults(deps);
+  const cfg = safe(() => R.getConfig(), null) || { loop: DEFAULT_THRESHOLDS, max_handoffs: 3 };
+  const ctx = {
+    ...ctx0,
+    chain: [ctx0.link],
+    d,
+    cfg,
+    projectKey: safe(() => require("./repo-label").repoKey(ctx0.cwd), ctx0.cwd),
+    rootRunId: null,
+  };
+  const provider = providerOf(ctx0.link);
+  const readOnly =
+    ctx0.sandbox === "read-only" || linkPermissions(ctx, "claude").permissionMode === "plan";
+  const ls = {
+    link: ctx0.link,
+    linkIndex: 0,
+    provider,
+    runId: null,
+    outcomeId: null,
+    startedAt: d.now(),
+    detector: safe(() => createDetector(cfg.loop, { readOnly, now: d.now })),
+    adapterState: {},
+    toolCalls: 0,
+    inTok: 0,
+    outTok: 0,
+    fileChanged: false,
+    looping: false,
+    done: false,
+  };
+  let deferred = null; // loop result or terminal status seen before attach()
+  const apply = (ev) => {
+    if (ls.done) return;
+    ls.done = true;
+    if (ev.loop) {
+      finish(ctx, ls, {
+        outcome: "loop",
+        loop_reason: ev.loop.reason,
+        loop_detail: ev.loop.detail,
+      });
+      alert(ctx, ls, ev.loop, "manual");
+    } else finish(ctx, ls, { outcome: ev.status });
+  };
+  return {
+    onEnvelope(env) {
+      try {
+        if (ls.done || ls.looping || !ls.detector) return;
+        for (const ev of (ADAPTERS[provider] || (() => []))(env, ls.adapterState)) {
+          if (ev.tool) ls.toolCalls += 1;
+          if (ev.fileChanged) ls.fileChanged = true;
+          ls.inTok += ev.inputTokens || 0;
+          ls.outTok += ev.outputTokens || 0;
+          const res = ls.detector.push(ev);
+          if (res && !ls.looping) {
+            // Alert once; the run is never stopped.
+            ls.looping = true;
+            if (ls.runId) apply({ loop: res });
+            else deferred = { loop: res };
+          }
+        }
+      } catch (e) {
+        warn(e);
+      }
+    },
+    onStatus(status) {
+      try {
+        if (!TERMINAL.has(status) || ls.done) return;
+        if (ls.runId) apply({ status });
+        else deferred ??= { status };
+      } catch (e) {
+        warn(e);
+      }
+    },
+    attach(handle) {
+      try {
+        ls.runId = ctx.rootRunId = handle.id;
+        remember(handle.id, { root: handle.id, successor: null });
+        ls.outcomeId = record(ctx, {
+          root_run_id: handle.id,
+          run_id: handle.id,
+          link_index: 0,
+          link: ctx0.link,
+          outcome: "running",
+          manual: 1,
+          started_at: iso(ctx),
+        });
+        if (deferred) apply(deferred);
+      } catch (e) {
+        warn(e);
+      }
+    },
+  };
 }
 
 function __reset() {
@@ -519,6 +623,7 @@ function __reset() {
 
 module.exports = {
   startChain,
+  watchOnly,
   successor,
   rootOf,
   toolEventsFromCodexEnvelope,

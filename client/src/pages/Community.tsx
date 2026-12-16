@@ -39,6 +39,7 @@ import {
   type TaskCostShort,
 } from "../lib/cockpit";
 import { announceAction } from "../lib/appEvents";
+import { useAuth } from "../lib/auth";
 import { FlowBadge } from "../components/flows/FlowBadge";
 import { SuggestionStrip } from "../components/SuggestionCard";
 
@@ -1192,6 +1193,7 @@ const VERDICT_STYLE: Record<string, string> = {
 /** Review panel for a task branch: all model output below is rendered as plain text only. */
 export function TaskReviewPanel({ task, onClose }: { task: CommunityTask; onClose: () => void }) {
   const { t } = useTranslation("cockpit");
+  const { can } = useAuth();
   const n = task.number;
   const [data, setData] = useState<Awaited<ReturnType<typeof cockpit.taskReview>> | null>(null);
   const [reviewer, setReviewer] = useState<ReviewerId | "">("");
@@ -1407,26 +1409,28 @@ export function TaskReviewPanel({ task, onClose }: { task: CommunityTask; onClos
                 {t("community.reviewer.statusLabel")}:{" "}
                 {t(`community.reviewer.status.${rec.status}`)}
               </p>
-              <div className="flex items-center gap-2">
-                <button
-                  disabled={busy || rec.review.verdict === "engel"}
-                  className={btn}
-                  onClick={() =>
-                    run(async () => setRecord(await cockpit.decideReview(n, "approve")))
-                  }
-                >
-                  {t("community.reviewer.approve")}
-                </button>
-                <button
-                  disabled={busy}
-                  className="rounded-lg px-4 py-2 text-sm text-red-300 ring-1 ring-red-400/30 hover:bg-red-500/10 disabled:opacity-40"
-                  onClick={() =>
-                    run(async () => setRecord(await cockpit.decideReview(n, "reject")))
-                  }
-                >
-                  {t("community.reviewer.reject")}
-                </button>
-              </div>
+              {can("onay:ver") && (
+                <div className="flex items-center gap-2">
+                  <button
+                    disabled={busy || rec.review.verdict === "engel"}
+                    className={btn}
+                    onClick={() =>
+                      run(async () => setRecord(await cockpit.decideReview(n, "approve")))
+                    }
+                  >
+                    {t("community.reviewer.approve")}
+                  </button>
+                  <button
+                    disabled={busy}
+                    className="rounded-lg px-4 py-2 text-sm text-red-300 ring-1 ring-red-400/30 hover:bg-red-500/10 disabled:opacity-40"
+                    onClick={() =>
+                      run(async () => setRecord(await cockpit.decideReview(n, "reject")))
+                    }
+                  >
+                    {t("community.reviewer.reject")}
+                  </button>
+                </div>
+              )}
               {rec.review.verdict === "engel" && (
                 <p className="text-xs text-red-300">{t("community.reviewer.blocked")}</p>
               )}

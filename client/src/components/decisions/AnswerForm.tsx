@@ -5,6 +5,7 @@
  */
 
 import { useCallback, useEffect, useId, useState, type FormEvent } from "react";
+import { useAuth } from "../../lib/auth";
 import { useTranslation } from "react-i18next";
 import { cockpit, type DecisionOption, type RunQuestionEntry } from "../../lib/cockpit";
 import { eventBus } from "../../lib/eventBus";
@@ -33,6 +34,7 @@ export function AnswerForm({
   onDone,
 }: AnswerFormProps) {
   const { t } = useTranslation("cockpit");
+  const { can } = useAuth();
   const id = useId();
   const [selected, setSelected] = useState<string[]>([]);
   const [other, setOther] = useState("");
@@ -68,6 +70,7 @@ export function AnswerForm({
     }
   };
 
+  if (!can("onay:kendi")) return null;
   return (
     <form onSubmit={submit} className="space-y-2.5">
       <fieldset className="space-y-1.5">

@@ -420,6 +420,7 @@ import { activeProvidersParam, activeSourcesParam } from "./dataScope";
  * both the built UI and `/api`.
  */
 const BASE = "/api";
+const OWNER_LISTS = new Set(["/run", "/run/history", "/flows", "/community/board"]);
 
 /**
  * Append the current global data-scope (see {@link activeSourcesParam}) as a
@@ -506,6 +507,14 @@ export function dashboardToken(): string | null {
  */
 export async function request<T>(path: string, options?: RequestInit): Promise<T> {
   const token = dashboardToken();
+  // "Benim işlerim": the list endpoints that do not go through applyScope.
+  if (
+    mineFilterActive() &&
+    (!options?.method || options.method === "GET") &&
+    OWNER_LISTS.has(path.split("?")[0] ?? "")
+  ) {
+    path += (path.includes("?") ? "&" : "?") + "owner=me";
+  }
   // Build the effective header set. Order matters: defaults first so that the
   // token and any caller headers can override, and caller headers land last.
   const headers: Record<string, string> = {
@@ -517,8 +526,9 @@ export async function request<T>(path: string, options?: RequestInit): Promise<T
   // AI Cockpit: a missing/wrong access token opens the token gate.
   if (res.status === 401) {
     // Multi-user mode: the session is gone, go to the login page instead of the token gate.
-    if (isMultiUserClient()) window.location.assign("/giris");
-    else window.dispatchEvent(new Event("cockpit:unauthorized"));
+    if (isMultiUserClient()) {
+      if (window.location.pathname !== "/giris") window.location.assign("/giris");
+    } else window.dispatchEvent(new Event("cockpit:unauthorized"));
   }
   if (!res.ok) {
     // Try to recover a structured error message from the JSON body; if the body

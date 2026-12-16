@@ -101,7 +101,8 @@ function bindSession(row, scope) {
   return null;
 }
 
-const COLUMNS = "id, provider, source, model, cwd, metadata, transcript_path, started_at, ended_at";
+const COLUMNS =
+  "id, provider, source, model, cwd, metadata, transcript_path, started_at, ended_at, owner_user_id";
 
 /** Sessions bound to one task, narrowed by SQL to this repo and its worktrees first. */
 function sessionsForTask(db, scope) {
@@ -271,7 +272,13 @@ function prCostBlock(cost) {
   return lines.join("\n");
 }
 
+/** True when a session of this user is bound to the task (the board has no owner of its own). */
+function taskTouchedBy(db, scope, userId) {
+  return sessionsForTask(db, scope).some((s) => s.owner_user_id === userId);
+}
+
 module.exports = {
+  taskTouchedBy,
   branchOfSession,
   bindSession,
   sessionsForTask,

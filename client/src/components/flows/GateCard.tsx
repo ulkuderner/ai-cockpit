@@ -8,6 +8,7 @@ import { useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { cockpit, formatDuration, type Decision } from "../../lib/cockpit";
 import { Chip } from "../decisions/Rows";
+import { useAuth } from "../../lib/auth";
 import { FilePanel, type FilePanelState } from "./FilePanel";
 
 const FOCUS = "focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent";
@@ -32,6 +33,7 @@ export function GateCard({ d, onAnswered }: { d: Decision; onAnswered: () => voi
       : d.message === COST_CAP
         ? "cost"
         : "gate";
+  const { can } = useAuth();
   const [form, setForm] = useState(false);
   const [step, setStep] = useState(sendBack[0] ?? "");
   const [note, setNote] = useState("");
@@ -136,62 +138,66 @@ export function GateCard({ d, onAnswered }: { d: Decision; onAnswered: () => voi
         </div>
       )}
 
-      <div className="flex flex-wrap gap-2">
-        <button
-          type="button"
-          disabled={busy}
-          onClick={() => void answer({ action: "approve" })}
-          className={PRIMARY}
-        >
-          {primary}
-        </button>
-        {sendBack.length > 0 && (
-          <button
-            type="button"
-            aria-expanded={form}
-            onClick={() => setForm((v) => !v)}
-            className={SECONDARY}
-          >
-            {t("flows.gate.sendBack")}
-          </button>
-        )}
-      </div>
-
-      {form && sendBack.length > 0 && (
-        <form onSubmit={submitBack} className="space-y-2 rounded-lg bg-surface-2 p-3">
-          <label className="block text-xs text-gray-400">
-            {t("flows.gate.sendBackStep")}
-            <select
-              value={step}
-              onChange={(e) => setStep(e.target.value)}
-              className={`mt-1 block w-full rounded-md bg-surface-4 px-2 py-1.5 font-mono text-sm text-gray-100 ${FOCUS}`}
+      {can("onay:kendi") && (
+        <>
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => void answer({ action: "approve" })}
+              className={PRIMARY}
             >
-              {sendBack.map((s) => (
-                <option key={s} value={s}>
-                  {s}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className="block text-xs text-gray-400">
-            {t("flows.gate.note")}
-            <textarea
-              required
-              value={note}
-              onChange={(e) => setNote(e.target.value)}
-              placeholder={t("flows.gate.notePlaceholder")}
-              className={`mt-1 block w-full rounded-md bg-surface-4 px-2 py-1.5 text-sm text-gray-100 ${FOCUS}`}
-            />
-          </label>
-          <div className="flex gap-2">
-            <button type="submit" disabled={busy || !note.trim()} className={PRIMARY}>
-              {t("flows.gate.sendBack")}
+              {primary}
             </button>
-            <button type="button" onClick={() => setForm(false)} className={SECONDARY}>
-              {t("flows.gate.cancel")}
-            </button>
+            {sendBack.length > 0 && (
+              <button
+                type="button"
+                aria-expanded={form}
+                onClick={() => setForm((v) => !v)}
+                className={SECONDARY}
+              >
+                {t("flows.gate.sendBack")}
+              </button>
+            )}
           </div>
-        </form>
+
+          {form && sendBack.length > 0 && (
+            <form onSubmit={submitBack} className="space-y-2 rounded-lg bg-surface-2 p-3">
+              <label className="block text-xs text-gray-400">
+                {t("flows.gate.sendBackStep")}
+                <select
+                  value={step}
+                  onChange={(e) => setStep(e.target.value)}
+                  className={`mt-1 block w-full rounded-md bg-surface-4 px-2 py-1.5 font-mono text-sm text-gray-100 ${FOCUS}`}
+                >
+                  {sendBack.map((s) => (
+                    <option key={s} value={s}>
+                      {s}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="block text-xs text-gray-400">
+                {t("flows.gate.note")}
+                <textarea
+                  required
+                  value={note}
+                  onChange={(e) => setNote(e.target.value)}
+                  placeholder={t("flows.gate.notePlaceholder")}
+                  className={`mt-1 block w-full rounded-md bg-surface-4 px-2 py-1.5 text-sm text-gray-100 ${FOCUS}`}
+                />
+              </label>
+              <div className="flex gap-2">
+                <button type="submit" disabled={busy || !note.trim()} className={PRIMARY}>
+                  {t("flows.gate.sendBack")}
+                </button>
+                <button type="button" onClick={() => setForm(false)} className={SECONDARY}>
+                  {t("flows.gate.cancel")}
+                </button>
+              </div>
+            </form>
+          )}
+        </>
       )}
 
       {err && (

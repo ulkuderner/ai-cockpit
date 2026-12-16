@@ -100,7 +100,7 @@ router.get(
 );
 router.get(
   "/board",
-  wrap(async () => {
+  wrap(async (req) => {
     const cfg = config();
     let liveCwds = [];
     try {
@@ -115,7 +115,17 @@ router.get(
     } catch {
       liveCwds = [];
     }
-    return community.board(cfg, liveCwds);
+    const b = await community.board(cfg, liveCwds);
+    // ?owner=me: tasks have no owner of their own; keep those a session of mine is bound to.
+    // Tasks with no bound session at all are hidden (safest reading of "my work").
+    if (req.query.owner === "me" && req.user?.id) {
+      const { taskTouchedBy } = require("../lib/task-cost");
+      const { db } = require("../db");
+      b.tasks = b.tasks.filter((t) =>
+        taskTouchedBy(db, community.taskScope(cfg, t.number), req.user.id)
+      );
+    }
+    return b;
   })
 );
 // Plan sync: GET only previews what would be created/updated; POST is the one

@@ -5,6 +5,7 @@
  */
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import type { ReactNode } from "react";
+import { dashboardToken } from "./api";
 
 export interface AuthUser {
   id: string;
@@ -24,6 +25,8 @@ export interface AuthState {
   setMineOnly: (v: boolean) => void;
 }
 
+// Must match authGuard in server/lib/auth.js.
+const SESSION_401 = "oturum açmanız gerekiyor";
 const MINE_KEY = "cockpit_mine_only";
 // Module-level mirrors so api.ts (not a component) can read them.
 let multiUserFlag = false;
@@ -66,9 +69,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     let alive = true;
-    fetch("/api/auth/me")
+    const token = dashboardToken();
+    fetch("/api/auth/me", token ? { headers: { "x-dashboard-token": token } } : undefined)
       .then(async (r) => {
-        if (r.status === 401) return { user: null, permissions: [], multiUser: true };
+        if (r.status === 401) {
+          // Only the session 401 means multi-user; a token 401 leaves the token gate to the
+          // first real request (single-user mode).
+          const body = await r.json().catch(() => ({}));
+          const multi = body?.error?.message === SESSION_401;
+          return { user: null, permissions: [], multiUser: multi };
+        }
         if (!r.ok) throw new Error(String(r.status));
         return r.json();
       })

@@ -90,7 +90,10 @@ router.get(
           repo: str(req.query.repo) && (workRepo(str(req.query.repo)) || str(req.query.repo)),
           task: Number.isInteger(n) && n > 0 ? `#${n}` : undefined,
         })
-        .filter((r) => canSeeProject(req.user, r.project_key)),
+        .filter((r) => canSeeProject(req.user, r.project_key))
+        .filter(
+          (r) => req.query.owner !== "me" || !req.user?.id || r.owner_user_id === req.user.id
+        ),
     });
   })
 );

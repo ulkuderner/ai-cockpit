@@ -31,6 +31,7 @@ const {
   canSeeProject,
   scopeFor,
   scopeSql,
+  ownerSql,
 } = require("../lib/scope");
 const { canApprove } = require("../lib/permissions");
 const codexRuns = require("../lib/codex-run-spawner");
@@ -146,13 +147,19 @@ const projectError = (res, err) =>
   res.status(err.status).json({ error: { code: err.code, message: err.message } });
 
 router.get("/", (req, res) => {
-  const items = allLiveRuns().filter((r) => canSeeRow(req.user, "dashboard_runs", r.id));
+  const mine = req.query.owner === "me" && req.user?.id;
+  const items = allLiveRuns()
+    .filter((r) => canSeeRow(req.user, "dashboard_runs", r.id))
+    .filter(
+      (r) => !mine || require("../lib/dashboard-runs").getRun(r.id)?.owner_user_id === req.user.id
+    );
   res.json({
     items,
     maxConcurrent: claudeRuns.getMaxConcurrent(),
-    activeCount: scopeFor(req.user)
-      ? items.filter((r) => r.status === "running" || r.status === "spawning").length
-      : totalLiveCount(),
+    activeCount:
+      scopeFor(req.user) || mine
+        ? items.filter((r) => r.status === "running" || r.status === "spawning").length
+        : totalLiveCount(),
   });
 });
 
@@ -164,6 +171,7 @@ router.get("/", (req, res) => {
  * Optional ?limit=<n> caps results (default 50, max 500). The most recent
  * runs are first.
  */
+const both = (a, b) => ({ sql: `(${a.sql}) AND (${b.sql})`, params: [...a.params, ...b.params] });
 router.get("/history", (req, res) => {
   let dr = null;
   try {
@@ -174,7 +182,7 @@ router.get("/history", (req, res) => {
   const limit = Number.parseInt(String(req.query.limit || "50"), 10);
   const items = dr.listRuns({
     limit: Number.isFinite(limit) ? limit : 50,
-    scope: scopeSql(req.user, "project_key"),
+    scope: both(scopeSql(req.user, "project_key"), ownerSql(req, "owner_user_id")),
   });
   // Cross-reference with live handles so the UI can mark which history
   // entries are still attached / running.

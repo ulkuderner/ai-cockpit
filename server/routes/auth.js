@@ -62,6 +62,15 @@ const fail = (req, res, code) => {
 const configured = (c) => c.clientId && c.clientSecret && c.redirectUri && c.allowedDomain;
 
 router.get("/google/start", (req, res) => {
+  if (!isMultiUser()) {
+    return res.status(409).json({
+      error: {
+        code: "ESETUP",
+        message:
+          "Önce ilk yöneticiyi komut satırından açın: ai-cockpit user add <eposta> --role admin",
+      },
+    });
+  }
   const cfg = loadAuthConfig();
   if (!configured(cfg)) {
     return res
@@ -108,10 +117,20 @@ async function exchange(cfg, code, verifier) {
 }
 
 router.get("/google/callback", async (req, res) => {
+  try {
+    await callback(req, res);
+  } catch {
+    if (!res.headersSent) fail(req, res, "takas");
+  }
+});
+
+async function callback(req, res) {
+  if (!isMultiUser()) return res.redirect(302, "/giris?hata=kurulum");
   const cfg = loadAuthConfig();
   if (!configured(cfg)) return res.redirect(302, "/giris?hata=takas");
-  const saved = unpackCookie(cfg, readNamed(req, OIDC));
+  const saved = unpackCookie(cfg, readCookie(req, OIDC));
   const { state, code } = req.query;
+  if (req.query.error) return fail(req, res, "durum");
   if (!saved || typeof state !== "string" || state !== saved.s) return fail(req, res, "durum");
   if (typeof code !== "string" || !code) return fail(req, res, "takas");
   let p;
@@ -144,14 +163,6 @@ router.get("/google/callback", async (req, res) => {
   res.clearCookie(OIDC, oidcCookieOpts(req));
   setSessionCookie(req, res, cookieValue, expiresAt);
   res.redirect(302, "/");
-});
-
-function readNamed(req, name) {
-  for (const part of String(req.headers.cookie || "").split(";")) {
-    const i = part.indexOf("=");
-    if (i > 0 && part.slice(0, i).trim() === name) return part.slice(i + 1).trim();
-  }
-  return null;
 }
 
 router.post("/logout", (req, res) => {

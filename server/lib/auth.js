@@ -37,10 +37,10 @@ function createSession(userId) {
 const destroySession = (cookieValue) =>
   db.prepare("DELETE FROM user_sessions WHERE id_hash = ?").run(hashSecret(cookieValue));
 
-function readCookie(req) {
+function readCookie(req, name = COOKIE) {
   for (const part of String(req.headers.cookie || "").split(";")) {
     const i = part.indexOf("=");
-    if (i > 0 && part.slice(0, i).trim() === COOKIE) return part.slice(i + 1).trim();
+    if (i > 0 && part.slice(0, i).trim() === name) return part.slice(i + 1).trim();
   }
   return null;
 }

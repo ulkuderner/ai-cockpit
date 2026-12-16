@@ -5,6 +5,7 @@
 const { test, before, after } = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
+const crypto = require("node:crypto");
 const http = require("node:http");
 const os = require("node:os");
 const path = require("node:path");
@@ -23,13 +24,25 @@ const { db } = require("../db");
 const users = require("../lib/users");
 
 let server, base, fake;
+let challenge = null; // code_challenge from the last start
 let payload = {}; // what the fake token endpoint returns as id_token payload
 const b64 = (o) => Buffer.from(JSON.stringify(o)).toString("base64url");
 
 before(async () => {
   fake = http.createServer((req, res) => {
-    req.resume();
+    let raw = "";
+    req.on("data", (c) => (raw += c));
     req.on("end", () => {
+      const b = new URLSearchParams(raw);
+      const ok =
+        crypto
+          .createHash("sha256")
+          .update(b.get("code_verifier") || "")
+          .digest("base64url") === challenge &&
+        b.get("client_secret") === "csecret" &&
+        b.get("redirect_uri") === process.env.COCKPIT_GOOGLE_REDIRECT_URI &&
+        b.get("grant_type") === "authorization_code";
+      if (!ok) payload = null;
       res.setHeader("content-type", "application/json");
       if (payload === null) return res.writeHead(400).end("{}");
       res.end(JSON.stringify({ id_token: `${b64({ alg: "none" })}.${b64(payload)}.sig` }));
@@ -66,6 +79,7 @@ async function login(claims, { state } = {}) {
   const s = await fetch(`${base}/auth/google/start`, { redirect: "manual" });
   const loc = new URL(s.headers.get("location"));
   const nonce = loc.searchParams.get("nonce");
+  challenge = loc.searchParams.get("code_challenge");
   payload = {
     iss: "https://accounts.google.com",
     aud: "cid",
@@ -85,6 +99,17 @@ async function login(claims, { state } = {}) {
 }
 const dest = (r) => r.headers.get("location");
 
+test("single-user mode: start -> 409, callback -> kurulum, no user created", async () => {
+  const s = await fetch(`${base}/auth/google/start`, { redirect: "manual" });
+  assert.equal(s.status, 409);
+  const r = await fetch(`${base}/auth/google/callback?code=a&state=b`, { redirect: "manual" });
+  assert.equal(dest(r), "/giris?hata=kurulum");
+  assert.equal(users.hasUsers(), false);
+  const me = await (await fetch(`${base}/auth/me`)).json();
+  assert.equal(me.multiUser, false);
+  users.createUser({ email: "admin@profelis.com.tr", role: "admin" });
+});
+
 test("start without config -> 503", async () => {
   const keep = process.env.COCKPIT_GOOGLE_CLIENT_ID;
   delete process.env.COCKPIT_GOOGLE_CLIENT_ID;
@@ -93,11 +118,6 @@ test("start without config -> 503", async () => {
   } finally {
     process.env.COCKPIT_GOOGLE_CLIENT_ID = keep;
   }
-});
-
-test("single-user /me works without login", async () => {
-  const me = await (await fetch(`${base}/auth/me`)).json();
-  assert.equal(me.multiUser, false);
 });
 
 test("start redirects with hd, scope and S256 PKCE", async () => {
@@ -123,11 +143,13 @@ test("rejections map to error codes", async () => {
     assert.equal(dest(r), `/giris?hata=${code}`, JSON.stringify(claims));
     assert.ok(!setCookies(r).some((c) => c.startsWith("cockpit_session=")));
   }
-  assert.equal(users.hasUsers(), false);
+  assert.equal(users.listUsers().length, 1);
   assert.equal(dest((await login({}, { state: "tampered" })).r), "/giris?hata=durum");
   payload = null;
   const s = await fetch(`${base}/auth/google/start`, { redirect: "manual" });
-  const st = new URL(s.headers.get("location")).searchParams.get("state");
+  const sq = new URL(s.headers.get("location")).searchParams;
+  challenge = sq.get("code_challenge");
+  const st = sq.get("state");
   const r = await fetch(`${base}/auth/google/callback?code=abc&state=${st}`, {
     redirect: "manual",
     headers: { cookie: jar(s) },
@@ -165,4 +187,37 @@ test("mixed-case email matches existing user; passive user -> pasif", async () =
   const p = await login({});
   assert.equal(dest(p.r), "/giris?hata=pasif");
   assert.ok(!setCookies(p.r).some((c) => c.startsWith("cockpit_session=")));
+});
+
+test("tampered oidc cookie -> durum; Google error param -> durum", async () => {
+  const s = await fetch(`${base}/auth/google/start`, { redirect: "manual" });
+  const st = new URL(s.headers.get("location")).searchParams.get("state");
+  const c = jar(s);
+  const bad = c.slice(0, -1) + (c.endsWith("A") ? "B" : "A");
+  const r = await fetch(`${base}/auth/google/callback?code=a&state=${st}`, {
+    redirect: "manual",
+    headers: { cookie: bad },
+  });
+  assert.equal(dest(r), "/giris?hata=durum");
+  const e = await fetch(`${base}/auth/google/callback?error=access_denied&state=${st}`, {
+    redirect: "manual",
+    headers: { cookie: c },
+  });
+  assert.equal(dest(e), "/giris?hata=durum");
+});
+
+test("non-https non-loopback tokenUrl is ignored", () => {
+  const f = path.join(process.env.AI_COCKPIT_HOME, "auth.json");
+  const keep = fs.readFileSync(f, "utf8");
+  fs.writeFileSync(
+    f,
+    JSON.stringify({ tokenUrl: "http://evil.example/t", authUrl: "http://evil.example/a" })
+  );
+  try {
+    const c = require("../lib/auth-config").loadAuthConfig();
+    assert.equal(c.tokenUrl, "https://oauth2.googleapis.com/token");
+    assert.equal(c.authUrl, "https://accounts.google.com/o/oauth2/v2/auth");
+  } finally {
+    fs.writeFileSync(f, keep);
+  }
 });

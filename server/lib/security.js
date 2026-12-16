@@ -269,6 +269,7 @@ module.exports = {
   isWebSocketAuthorized,
   // exported for tests
   tokensMatch,
+  TOKEN_EXEMPT_PREFIXES,
   extractToken,
   extractHeaderOnlyToken,
   extractHookToken,

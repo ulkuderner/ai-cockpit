@@ -29,11 +29,12 @@ const {
   isLoopbackHostname,
   corsOptions,
   hostGuard,
-  tokenGuard,
   hookGuard,
   remotePushGuard,
   getDashboardToken,
 } = require("./lib/security");
+
+const { authGuard, csrfGuard } = require("./lib/auth");
 
 const sessionsRouter = require("./routes/sessions");
 const agentsRouter = require("./routes/agents");
@@ -74,6 +75,7 @@ function createApp() {
 
   // Security hardening (GHSA-gr74-4xfh-6jw9): loopback-only CORS, a Host-header
   // allowlist (anti DNS-rebinding), and an optional bearer-token gate on /api/*.
+  app.set("trust proxy", "loopback");
   app.use(cors(corsOptions()));
   app.use(hostGuard);
   // Authenticate before buffering transcript chunks from this public-internet route. Chunks are
@@ -81,7 +83,7 @@ function createApp() {
   // skips a request it already parsed, leaving the global 1 MB limit below unchanged elsewhere.
   app.use("/api/hooks/ingest-transcript", remotePushGuard, express.json({ limit: "8mb" }));
   app.use(express.json({ limit: "1mb" }));
-  app.use("/api", tokenGuard);
+  app.use("/api", authGuard, csrfGuard);
   app.use("/api/hooks", hookGuard);
   app.use("/api/hooks/ag-ui", require("./routes/ag-ui"));
   app.use("/api/hooks/run-questions", require("./routes/run-questions"));

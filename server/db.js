@@ -2729,7 +2729,93 @@ function readDashboardStats(sources, providers, todayStart) {
   return compactRead(query, cacheKey);
 }
 
+// --- User management schema (users, sessions, tokens, project access) ---
+db.exec(`
+  CREATE TABLE IF NOT EXISTS users (
+    id TEXT PRIMARY KEY,
+    email TEXT UNIQUE NOT NULL,
+    name TEXT,
+    role TEXT NOT NULL DEFAULT 'member' CHECK(role IN ('admin','lead','member','viewer')),
+    git_username TEXT,
+    active INTEGER NOT NULL DEFAULT 1,
+    all_projects INTEGER NOT NULL DEFAULT 1,
+    created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+    last_login_at TEXT
+  );
+  CREATE TABLE IF NOT EXISTS user_sessions (
+    id_hash TEXT PRIMARY KEY,
+    user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    expires_at TEXT NOT NULL,
+    created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
+  );
+  CREATE TABLE IF NOT EXISTS agent_tokens (
+    id TEXT PRIMARY KEY,
+    user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    label TEXT,
+    token_hash TEXT UNIQUE NOT NULL,
+    created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+    last_used_at TEXT,
+    revoked_at TEXT
+  );
+  CREATE TABLE IF NOT EXISTS project_access (
+    user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    project_key TEXT NOT NULL,
+    PRIMARY KEY (user_id, project_key)
+  );
+  CREATE TABLE IF NOT EXISTS schema_flags (name TEXT PRIMARY KEY);
+`);
+function addColumnIfMissing(table, column, type) {
+  if (
+    !db
+      .prepare(`PRAGMA table_info(${table})`)
+      .all()
+      .some((c) => c.name === column)
+  ) {
+    db.prepare(`ALTER TABLE ${table} ADD COLUMN ${column} ${type}`).run();
+  }
+}
+for (const t of ["sessions", "dashboard_runs", "flow_runs"]) {
+  addColumnIfMissing(t, "owner_user_id", "TEXT");
+  addColumnIfMissing(t, "project_key", "TEXT");
+}
+addColumnIfMissing("remote_sources", "user_id", "TEXT");
+addColumnIfMissing("push_subscriptions", "user_id", "TEXT");
+db.exec(`
+  CREATE INDEX IF NOT EXISTS idx_sessions_project_key ON sessions(project_key);
+  CREATE INDEX IF NOT EXISTS idx_sessions_owner_user_id ON sessions(owner_user_id);
+`);
+
+/** Fill project_key for rows still NULL, in one transaction. Safe to re-run. */
+function backfillProjectKeys() {
+  const { projectKey } = require("./lib/project-key");
+  const upd = (t) => db.prepare(`UPDATE ${t} SET project_key = ? WHERE id = ?`);
+  const run = db.transaction(() => {
+    const us = upd("sessions");
+    for (const r of db
+      .prepare("SELECT id, cwd, repo_remote_url FROM sessions WHERE project_key IS NULL")
+      .all()) {
+      const k = projectKey({ remoteUrl: r.repo_remote_url, cwd: r.cwd });
+      if (k) us.run(k, r.id);
+    }
+    for (const t of ["dashboard_runs", "flow_runs"]) {
+      const u = upd(t);
+      for (const r of db.prepare(`SELECT id, cwd FROM ${t} WHERE project_key IS NULL`).all()) {
+        const k = projectKey({ cwd: r.cwd });
+        if (k) u.run(k, r.id);
+      }
+    }
+  });
+  run();
+}
+// Once per DB: rows that resolve to null (deleted cwd) would otherwise be rescanned every boot.
+// shortcut: later-inserted rows are not covered here; writers set project_key themselves.
+if (!db.prepare("SELECT 1 FROM schema_flags WHERE name = 'project_key_backfill'").get()) {
+  backfillProjectKeys();
+  db.prepare("INSERT INTO schema_flags (name) VALUES ('project_key_backfill')").run();
+}
+
 module.exports = {
+  backfillProjectKeys,
   optimizeQueryPlanner,
   readCountQuery,
   readRowsQuery,

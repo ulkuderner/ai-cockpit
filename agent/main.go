@@ -6,6 +6,7 @@
 // Usage:
 //
 //	ai-cockpit-agent connect <https-url> <hook-token> [<sha256-fingerprint>]
+//	      without a fingerprint the server certificate must verify against the system CAs
 //	ai-cockpit-agent install      add hooks to ~/.claude/settings.json (backup first)
 //	ai-cockpit-agent uninstall    remove them again
 //	ai-cockpit-agent status
@@ -125,6 +126,16 @@ func client(c *config, timeout time.Duration) (*http.Client, error) {
 	return &http.Client{Timeout: timeout, Transport: &http.Transport{TLSClientConfig: tc}}, nil
 }
 
+// verifyChain dials host:port with normal certificate verification (roots nil = system CAs).
+func verifyChain(host, port string, roots *x509.CertPool) error {
+	conn, err := tls.DialWithDialer(&net.Dialer{Timeout: 5 * time.Second}, "tcp", net.JoinHostPort(host, port),
+		&tls.Config{ServerName: host, RootCAs: roots, MinVersion: tls.VersionTLS12})
+	if err != nil {
+		return err
+	}
+	return conn.Close()
+}
+
 func connect(args []string) {
 	if len(args) < 2 {
 		fail("Kullanım: ai-cockpit-agent connect <https-adresi> <hook-anahtarı> [<sha256-parmak-izi>]")
@@ -140,15 +151,15 @@ func connect(args []string) {
 	}
 	c := &config{URL: strings.TrimRight(u.String(), "/"), Token: args[1]}
 
-	if strings.HasSuffix(host, ".ts.net") {
-		// Tailscale names carry a real, regularly renewed certificate: trust the system CAs.
-		fmt.Println("Tailscale adresi: sistem sertifikalarına güveniliyor.")
-	} else {
-		// Self-signed cockpit certificate: the fingerprint printed by `ai-cockpit start --remote` is required,
-		// so a first connection can never silently trust an impostor.
-		if len(args) < 3 {
-			fail("Parmak izi gerekli: kokpitin yazdığı SHA256 değerini üçüncü argüman olarak ver.")
+	if len(args) < 3 {
+		// No fingerprint: the certificate must be trusted by the system CAs (public cert, *.ts.net, ...).
+		if err := verifyChain(host, port, nil); err != nil {
+			fail("Sertifika sistem sertifikalarıyla doğrulanamadı (%v). Kendinden imzalı sertifika için kokpitin yazdığı SHA256 parmak izini üçüncü argüman olarak ver.", err)
 		}
+		fmt.Println("Sertifika sistem sertifikalarıyla doğrulandı.")
+	} else {
+		// Self-signed cockpit certificate: pin it by the fingerprint printed by `ai-cockpit start --remote`,
+		// so a first connection can never silently trust an impostor.
 		conn, err := tls.DialWithDialer(&net.Dialer{Timeout: 5 * time.Second}, "tcp", net.JoinHostPort(host, port),
 			// Verification is done right below by comparing the leaf with the user-supplied fingerprint.
 			&tls.Config{InsecureSkipVerify: true, ServerName: host}) // #nosec G402

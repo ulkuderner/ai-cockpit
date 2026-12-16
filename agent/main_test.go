@@ -1,9 +1,12 @@
 package main
 
 import (
+	"crypto/x509"
 	"encoding/json"
+	"net"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -75,5 +78,37 @@ func TestConnectPinsAndHookDelivers(t *testing.T) {
 	m := <-got
 	if m["hook_type"] != "PreToolUse" || m["data"].(map[string]any)["session_id"] != "s1" {
 		t.Fatalf("payload = %v", m)
+	}
+}
+
+func TestConnectWithoutFingerprintNeedsTrustedCert(t *testing.T) {
+	srv := httptest.NewTLSServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {}))
+	defer srv.Close()
+	u, _ := url.Parse(srv.URL)
+	host, port, _ := net.SplitHostPort(u.Host)
+
+	if err := verifyChain(host, port, nil); err == nil {
+		t.Fatal("self-signed certificate must not verify against the system CAs")
+	}
+	pool := x509.NewCertPool()
+	pool.AddCert(srv.Certificate())
+	if err := verifyChain(host, port, pool); err != nil {
+		t.Fatalf("trusted certificate must verify: %v", err)
+	}
+
+	dir := t.TempDir()
+	bin := filepath.Join(dir, "agent")
+	if out, err := exec.Command("go", "build", "-o", bin, ".").CombinedOutput(); err != nil {
+		t.Fatalf("build: %v\n%s", err, out)
+	}
+	cfg := filepath.Join(dir, "cfg.json")
+	c := exec.Command(bin, "connect", srv.URL, "tok")
+	c.Env = append(os.Environ(), "AI_COCKPIT_AGENT_CONFIG="+cfg)
+	out, err := c.CombinedOutput()
+	if err == nil || !strings.Contains(string(out), "parmak izini") {
+		t.Fatalf("expected the fingerprint hint, got err=%v out=%s", err, out)
+	}
+	if _, statErr := os.Stat(cfg); statErr == nil {
+		t.Fatal("config must not be written on failure")
 	}
 }

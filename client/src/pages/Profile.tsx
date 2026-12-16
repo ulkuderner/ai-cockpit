@@ -89,19 +89,15 @@ export function Profile() {
       await loadTokens();
     });
 
-  // Agent pins the TLS certificate (listener port + fingerprint). Behind a proxy with a public
-  // certificate the agent only trusts system CAs for *.ts.net hosts, so elsewhere show a note.
+  // With an agent TLS listener the cert is pinned by fingerprint; behind a proxy with a public
+  // certificate the agent verifies it against the system CAs, so port and fingerprint are omitted.
   const { hostname, origin } = window.location;
-  let command: string | null = null;
-  if (fresh) {
-    if (info.tlsPort) {
-      command =
-        `ai-cockpit-agent connect https://${hostname}:${info.tlsPort} ${fresh}` +
-        (info.fingerprint ? ` ${info.fingerprint}` : "");
-    } else if (hostname.endsWith(".ts.net")) {
-      command = `ai-cockpit-agent connect ${origin} ${fresh}`;
-    }
-  }
+  const command = fresh
+    ? info.tlsPort
+      ? `ai-cockpit-agent connect https://${hostname}:${info.tlsPort} ${fresh}` +
+        (info.fingerprint ? ` ${info.fingerprint}` : "")
+      : `ai-cockpit-agent connect ${origin} ${fresh}`
+    : null;
 
   return (
     <div className="space-y-6 max-w-3xl">
@@ -154,25 +150,17 @@ export function Profile() {
               <code data-testid="plain-token" className="block break-all text-xs">
                 {fresh}
               </code>
-              {command ? (
-                <>
-                  <p className="text-xs text-gray-400">{t("profile.command")}</p>
-                  <code data-testid="connect-command" className="block break-all text-xs">
-                    {command}
-                  </code>
-                  <button
-                    type="button"
-                    className="text-xs text-gray-300 underline"
-                    onClick={() => navigator.clipboard?.writeText(command)}
-                  >
-                    {t("profile.copy")}
-                  </button>
-                </>
-              ) : (
-                <p data-testid="connect-note" className="text-xs text-gray-400">
-                  {t("profile.noAgentListener")}
-                </p>
-              )}
+              <p className="text-xs text-gray-400">{t("profile.command")}</p>
+              <code data-testid="connect-command" className="block break-all text-xs">
+                {command}
+              </code>
+              <button
+                type="button"
+                className="text-xs text-gray-300 underline"
+                onClick={() => navigator.clipboard?.writeText(command ?? "")}
+              >
+                {t("profile.copy")}
+              </button>
             </div>
           )}
           {tokens.length === 0 ? (

@@ -87,12 +87,13 @@ describe("Profile connect command", () => {
     expect(cmd).not.toContain("<");
   });
 
-  it("shows a note instead of a command without an agent TLS listener", async () => {
-    serverInfo = { fingerprint: null, tlsPort: null };
+  it("uses the page origin, no port or fingerprint, without an agent TLS listener", async () => {
+    serverInfo = { fingerprint: "AB:CD", tlsPort: null };
     render(<Profile />);
     await mint();
-    expect(await screen.findByTestId("connect-note")).toBeInTheDocument();
-    expect(screen.queryByTestId("connect-command")).toBeNull();
+    expect((await screen.findByTestId("connect-command")).textContent).toBe(
+      `ai-cockpit-agent connect ${window.location.origin} SECRET-PLAIN`
+    );
   });
 });
 

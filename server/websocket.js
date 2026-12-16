@@ -4,7 +4,8 @@
  */
 
 const { WebSocketServer } = require("ws");
-const { isMultiUser, userFromRequest } = require("./lib/auth");
+const { isMultiUser, userFromRequest, sessionUser } = require("./lib/auth");
+const { canSeeProject, projectKeyForPayload } = require("./lib/scope");
 const { isHostAllowed, isWebSocketAuthorized } = require("./lib/security");
 
 let wss = null;
@@ -33,9 +34,14 @@ function initWebSocket(server) {
     if (isMultiUser()) {
       user = userFromRequest(req);
       if (!user) return reject(401, "Unauthorized");
+      // Cookie upgrades must come from an allowed page (cross-site WebSocket hijacking); token auth is exempt.
+      if (req.authVia === "cookie" && !originAllowed(req.headers.origin)) {
+        return reject(403, "Forbidden");
+      }
     } else if (!isWebSocketAuthorized(req)) return reject(401, "Unauthorized");
     wss.handleUpgrade(req, socket, head, (ws) => {
       ws.user = user;
+      ws.sessionHash = req.authVia === "cookie" ? req.sessionHash : null;
       wss.emit("connection", ws, req);
     });
   });
@@ -62,6 +68,7 @@ function initWebSocket(server) {
       return;
     }
     wss.clients.forEach((ws) => {
+      if (sessionEnded(ws)) return;
       if (!ws.isAlive) {
         ws.terminate();
         return;
@@ -79,16 +86,40 @@ function initWebSocket(server) {
   return wss;
 }
 
+function originAllowed(origin) {
+  try {
+    return isHostAllowed(new URL(origin).host);
+  } catch {
+    return false; // missing, "null" or malformed
+  }
+}
+
+/** Re-checks a cookie socket: refreshes ws.user, or closes it once logged out, expired or deactivated. */
+function sessionEnded(ws) {
+  if (!ws.sessionHash) return false;
+  const user = sessionUser(ws.sessionHash);
+  if (user) {
+    ws.user = user;
+    return false;
+  }
+  ws.close(1008, "session ended");
+  return true;
+}
+
+/** Payload is never altered; only the recipients are filtered by project scope (multi-user mode). */
 function broadcast(type, data) {
   if (!wss) return;
   const message = JSON.stringify({ type, data, timestamp: new Date().toISOString() });
+  const scoped = isMultiUser();
+  const key = scoped ? projectKeyForPayload(type, data) : undefined; // once per broadcast
   wss.clients.forEach((client) => {
-    if (client.readyState === 1) {
-      try {
-        client.send(message);
-      } catch {
-        // Client closed between readyState check and send — safe to ignore
-      }
+    if (client.readyState !== 1) return;
+    if (scoped && sessionEnded(client)) return;
+    if (scoped && key !== undefined && !canSeeProject(client.user, key)) return;
+    try {
+      client.send(message);
+    } catch {
+      // Client closed between readyState check and send — safe to ignore
     }
   });
 }

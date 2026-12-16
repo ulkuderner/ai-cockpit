@@ -84,6 +84,35 @@ function canSeeRow(user, table, id) {
   return canSeeProject(user, row?.project_key);
 }
 
+/**
+ * Project of a broadcast/push payload. undefined = system event (everyone), null = project unknown
+ * (unrestricted users only). Order: data.project_key, the session, then the run tables.
+ */
+function projectKeyForPayload(type, data) {
+  if (!data || typeof data !== "object") return undefined;
+  if ("project_key" in data) return data.project_key ?? null;
+  const t = String(type || "");
+  const sid =
+    data.session_id ??
+    data.sessionId ??
+    data.session?.id ??
+    (t.startsWith("session_") ? data.id : null);
+  if (sid) {
+    return (
+      db.prepare("SELECT project_key FROM sessions WHERE id = ?").get(sid)?.project_key ?? null
+    );
+  }
+  const rid = data.run_id ?? data.runId ?? (t.startsWith("run_") ? data.id : null);
+  if (rid) {
+    for (const table of ["dashboard_runs", "flow_runs"]) {
+      const row = db.prepare(`SELECT project_key FROM ${table} WHERE id = ?`).get(rid);
+      if (row) return row.project_key ?? null;
+    }
+    return null;
+  }
+  return undefined;
+}
+
 /** Project keys of the work board: its hosted repo and its local checkout. */
 function boardKeys(cfg) {
   const host = cfg.host || (cfg.provider === "gitlab" ? "gitlab.com" : "github.com");
@@ -110,4 +139,5 @@ module.exports = {
   cwdAllowed,
   assertCwdAllowed,
   canSeeRow,
+  projectKeyForPayload,
 };

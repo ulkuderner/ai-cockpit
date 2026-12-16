@@ -81,8 +81,18 @@ function userFromRequest(req) {
   const expiresAt = new Date(Date.now() + TTL_MS).toISOString();
   db.prepare("UPDATE user_sessions SET expires_at = ? WHERE id_hash = ?").run(expiresAt, idHash);
   req.authVia = "cookie";
+  req.sessionHash = idHash;
   req.sessionExpiresAt = expiresAt;
   return user;
+}
+
+/** The active user behind a still-valid session hash, or null (logged out, expired, deactivated). */
+function sessionUser(idHash) {
+  const row = db
+    .prepare("SELECT user_id FROM user_sessions WHERE id_hash = ? AND expires_at > ?")
+    .get(idHash, new Date().toISOString());
+  const user = row && getUser(row.user_id);
+  return user && user.active ? user : null;
 }
 
 function authGuard(req, res, next) {
@@ -131,6 +141,7 @@ module.exports = {
   createSession,
   destroySession,
   userFromRequest,
+  sessionUser,
   readCookie,
   authGuard,
   csrfGuard,

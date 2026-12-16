@@ -7,6 +7,8 @@ const webpush = require("web-push");
 const path = require("path");
 const fs = require("fs");
 const { getDataDir } = require("./claude-home");
+const { getUser, hasUsers } = require("./users");
+const { canSeeProject } = require("./scope");
 
 // Lives in the shared data dir alongside the SQLite DB (see getDataDir), so the
 // web app and the native apps reuse one set of VAPID keys.
@@ -82,11 +84,20 @@ function showNativeNotificationIfElectron(title, body) {
  *
  * Returns `{ native, pushed, failed }` so the caller can surface what actually
  * happened in its API response — silent failures stop looking like success.
+ *
+ * `projectKey` follows projectKeyForPayload: undefined = system notice for everyone, null = only
+ * unrestricted users. In multi-user mode subscriptions without an active owner are skipped.
  */
-async function sendPushToAll(db, title, body) {
+async function sendPushToAll(db, title, body, { projectKey } = {}) {
   const native = showNativeNotificationIfElectron(title, body);
 
-  const subscriptions = db.prepare("SELECT * FROM push_subscriptions").all();
+  let subscriptions = db.prepare("SELECT * FROM push_subscriptions").all();
+  if (hasUsers()) {
+    subscriptions = subscriptions.filter((sub) => {
+      const owner = sub.user_id && getUser(sub.user_id);
+      return !!owner?.active && (projectKey === undefined || canSeeProject(owner, projectKey));
+    });
+  }
   if (subscriptions.length === 0) {
     return { native, pushed: 0, failed: 0 };
   }

@@ -19,8 +19,8 @@ router.post("/subscribe", (req, res) => {
     return res.status(400).json({ error: { message: "Missing required fields" } });
   }
   db.prepare(
-    "INSERT OR REPLACE INTO push_subscriptions (endpoint, p256dh, auth) VALUES (?, ?, ?)"
-  ).run(endpoint, keys.p256dh, keys.auth);
+    "INSERT OR REPLACE INTO push_subscriptions (endpoint, p256dh, auth, user_id) VALUES (?, ?, ?, ?)"
+  ).run(endpoint, keys.p256dh, keys.auth, req.user && !req.user.system ? req.user.id : null);
   res.json({ ok: true });
 });
 

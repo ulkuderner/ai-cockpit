@@ -138,5 +138,7 @@ test("websocket upgrade requires identity in multi-user mode", async () => {
       ws.on("error", () => {});
     });
   assert.equal(await open({}), 401);
-  assert.equal(await open(cookie(cookieValue)), "open");
+  const origin = base.replace("/api", "");
+  assert.equal(await open(cookie(cookieValue)), 403); // cookie upgrades need an allowed Origin
+  assert.equal(await open({ ...cookie(cookieValue), origin }), "open");
 });

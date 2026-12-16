@@ -9,8 +9,10 @@
 
 const { db, stmts } = require("../db");
 const { broadcast } = require("../websocket");
+const loopDetector = require("./loop-detector");
 
-const RULE_TYPES = ["event_pattern", "inactivity", "status_duration", "token_threshold"];
+const RULE_TYPES = ["event_pattern", "inactivity", "status_duration", "token_threshold", "loop"];
+const LOOP_CRITERIA = ["repeat", "error", "idle"];
 const AGENT_STATUSES = ["working", "waiting"];
 
 // Enabled-rules cache. Hook ingest is hot — re-querying alert_rules on every
@@ -97,6 +99,20 @@ function validateRuleConfig(ruleType, config) {
         return { ok: false, error: "total_tokens must be a positive integer" };
       }
       return { ok: true, config: { total_tokens: total } };
+    }
+    case "loop": {
+      const criteria = cfg.criteria === undefined ? LOOP_CRITERIA : cfg.criteria;
+      if (
+        !Array.isArray(criteria) ||
+        !criteria.length ||
+        criteria.some((c) => !LOOP_CRITERIA.includes(c))
+      ) {
+        return {
+          ok: false,
+          error: `criteria must be a non-empty subset of: ${LOOP_CRITERIA.join(", ")}`,
+        };
+      }
+      return { ok: true, config: { criteria: [...new Set(criteria)] } };
     }
     default:
       return { ok: false, error: "unsupported rule_type" };
@@ -198,11 +214,92 @@ const stuckAgentsStmt = db.prepare(
      AND a.updated_at < strftime('%Y-%m-%dT%H:%M:%fZ', 'now', ?)`
 );
 
+// Per-session terminal loop detectors (only while an enabled `loop` rule exists).
+// Insertion-ordered Map: oldest session is evicted past LOOP_MAX_SESSIONS.
+const LOOP_MAX_SESSIONS = 500;
+const FILE_TOOLS = new Set(["Edit", "Write", "MultiEdit", "NotebookEdit"]);
+const loopDetectors = new Map();
+
+// routing.localStatus() is async (probes Ollama), so ingest never awaits it:
+// the last result is cached (60s) and refreshed in the background. The first
+// alert after startup may therefore carry run_link null; that is acceptable.
+let localCache = { at: 0, available: false };
+let localRefreshing = null;
+function refreshLocalStatus() {
+  if (!localRefreshing) {
+    localRefreshing = Promise.resolve()
+      .then(() => require("./routing").localStatus())
+      .then((s) => {
+        localCache = { at: Date.now(), available: !!s?.available };
+      })
+      .catch(() => {
+        localCache = { at: Date.now(), available: false };
+      })
+      .finally(() => {
+        localRefreshing = null;
+      });
+  }
+  return localRefreshing;
+}
+
+function loopToolEvent(event, data) {
+  const d = data && typeof data === "object" ? data : {};
+  const tool = typeof event.tool_name === "string" ? event.tool_name : null;
+  const tokens = Number(d.tokens);
+  const tk = Number.isFinite(tokens) ? { tokens } : {};
+  if (event.event_type === "PreToolUse" && tool) {
+    return { tool, inputKey: loopDetector.inputKey(d.tool_input), ...tk };
+  }
+  if (event.event_type === "PostToolUse") {
+    const r = d.tool_response;
+    const obj = r && typeof r === "object" ? r : {};
+    if (obj.is_error === true || obj.error || d.error) {
+      return { error: String(obj.error || d.error || "tool error").slice(0, 200), ...tk };
+    }
+    if (FILE_TOOLS.has(tool)) return { fileChanged: true, ...tk };
+    return tk.tokens !== undefined ? tk : null;
+  }
+  return null;
+}
+
+function evaluateLoop(event, data, rules) {
+  const loopRules = rules.filter((r) => r.rule_type === "loop");
+  if (!loopRules.length) {
+    loopDetectors.clear();
+    return;
+  }
+  const ev = loopToolEvent(event, data);
+  if (!ev) return;
+  let det = loopDetectors.get(event.session_id);
+  if (!det) {
+    const routing = require("./routing");
+    det = loopDetector.createDetector(routing.getConfig().loop);
+    loopDetectors.set(event.session_id, det);
+    if (loopDetectors.size > LOOP_MAX_SESSIONS)
+      loopDetectors.delete(loopDetectors.keys().next().value);
+  }
+  const hit = det.push(ev);
+  if (!hit) return;
+  if (Date.now() - localCache.at > 60_000) refreshLocalStatus();
+  const cwd = (data && typeof data.cwd === "string" && data.cwd) || null;
+  const run_link =
+    cwd && localCache.available ? `/run?cwd=${encodeURIComponent(cwd)}&model=auto` : null;
+  for (const rule of loopRules) {
+    if (!(rule.config.criteria || LOOP_CRITERIA).includes(hit.reason)) continue;
+    fireAlert(rule, {
+      sessionId: event.session_id,
+      agentId: event.agent_id || null,
+      message: `${rule.name}: loop (${hit.reason}) ${hit.detail || ""}`.trim(),
+      details: { reason: hit.reason, detail: hit.detail, cwd, run_link },
+    });
+  }
+}
+
 /**
  * Evaluate event-driven rules against one freshly ingested event. Must never
  * throw — hook ingestion stays fail-safe regardless of rule misconfiguration.
  */
-function evaluateEvent(event) {
+function evaluateEvent(event, data) {
   if (!event || !event.session_id) return;
   let rules;
   try {
@@ -210,6 +307,12 @@ function evaluateEvent(event) {
   } catch (err) {
     console.warn("[ALERTS] rule load failed:", err?.message || err);
     return;
+  }
+
+  try {
+    evaluateLoop(event, data, rules);
+  } catch (err) {
+    console.warn("[ALERTS] loop detection failed:", err?.message || err);
   }
 
   for (const rule of rules) {
@@ -329,6 +432,9 @@ function fireLoop(details) {
 
 module.exports = {
   RULE_TYPES,
+  _resetLoopDetectors: () => loopDetectors.clear(),
+  _loopDetectorCount: () => loopDetectors.size,
+  _refreshLocalStatus: refreshLocalStatus,
   fireLoop,
   validateRuleConfig,
   evaluateEvent,

@@ -1507,7 +1507,7 @@ router.post("/event", (req, res) => {
   // and the response is on its way — alerting must never slow down or fail
   // hook ingestion (evaluateEvent itself is also internally fail-safe).
   try {
-    evaluateEvent(result);
+    evaluateEvent(result, data);
   } catch {
     /* non-fatal */
   }

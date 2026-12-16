@@ -459,7 +459,7 @@ db.exec(`
   CREATE TABLE IF NOT EXISTS alert_rules (
     id TEXT PRIMARY KEY,
     name TEXT NOT NULL,
-    rule_type TEXT NOT NULL CHECK(rule_type IN ('event_pattern','inactivity','status_duration','token_threshold')),
+    rule_type TEXT NOT NULL CHECK(rule_type IN ('event_pattern','inactivity','status_duration','token_threshold','loop')),
     config TEXT NOT NULL DEFAULT '{}',
     enabled INTEGER NOT NULL DEFAULT 1,
     cooldown_seconds INTEGER NOT NULL DEFAULT 300,
@@ -587,6 +587,34 @@ db.prepare(
    WHERE tool_name IS NOT NULL
      AND event_type IN ('codex_exec_command_end', 'codex_mcp_tool_call_end', 'codex_web_search_end')`
 ).run();
+
+// Migrate: allow the `loop` alert rule type. SQLite cannot alter a CHECK, so an
+// old alert_rules table is rebuilt in place (rows kept; alert_events FK is by id).
+{
+  const sql = db.prepare("SELECT sql FROM sqlite_master WHERE name = 'alert_rules'").get()?.sql;
+  if (sql && !sql.includes("'loop'")) {
+    db.pragma("foreign_keys = OFF");
+    try {
+      db.transaction(() => {
+        db.exec(`CREATE TABLE alert_rules_new (
+          id TEXT PRIMARY KEY,
+          name TEXT NOT NULL,
+          rule_type TEXT NOT NULL CHECK(rule_type IN ('event_pattern','inactivity','status_duration','token_threshold','loop')),
+          config TEXT NOT NULL DEFAULT '{}',
+          enabled INTEGER NOT NULL DEFAULT 1,
+          cooldown_seconds INTEGER NOT NULL DEFAULT 300,
+          created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+          updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
+        )`);
+        db.prepare("INSERT INTO alert_rules_new SELECT * FROM alert_rules").run();
+        db.prepare("DROP TABLE alert_rules").run();
+        db.prepare("ALTER TABLE alert_rules_new RENAME TO alert_rules").run();
+      })();
+    } finally {
+      db.pragma("foreign_keys = ON");
+    }
+  }
+}
 
 // Migrate: link agent rows to a workflow run. Workflow inner-agents are already
 // ingested as subagents (same subagents/ dir); these columns add the grouping +

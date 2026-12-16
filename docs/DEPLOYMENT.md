@@ -305,6 +305,92 @@ The active `.github/workflows/ci.yml`:
 
 All deployment-related actions are pinned by commit SHA.
 
+## Çok kullanıcılı yayın (kokpit.profelis.com.tr)
+
+Bu bölüm kokpiti nginx arkasında, Google ile girişli çok kullanıcılı kipte yayınlamayı anlatır. TLS'i nginx sonlandırır, kokpit yalnız `127.0.0.1:4820` üzerinde dinler.
+
+### nginx
+
+```nginx
+map $http_upgrade $connection_upgrade {
+  default upgrade;
+  ''      close;
+}
+
+server {
+  listen 443 ssl http2;
+  server_name kokpit.profelis.com.tr;
+
+  ssl_certificate     /etc/letsencrypt/live/kokpit.profelis.com.tr/fullchain.pem;
+  ssl_certificate_key /etc/letsencrypt/live/kokpit.profelis.com.tr/privkey.pem;
+
+  location / {
+    proxy_pass http://127.0.0.1:4820;
+    proxy_http_version 1.1;
+    proxy_set_header Host $host;
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    proxy_set_header X-Forwarded-Proto $scheme;
+    proxy_set_header Upgrade $http_upgrade;
+    proxy_set_header Connection $connection_upgrade;
+    proxy_read_timeout 3600s;
+    proxy_send_timeout 3600s;
+  }
+}
+```
+
+**`X-Forwarded-For` zorunludur (güvenlik).** Kokpit loopback'ten gelen proxy'ye güvenir (`trust proxy = loopback`). Bu başlık olmazsa nginx üzerinden gelen her istek `127.0.0.1` gibi görünür. Çok kullanıcılı kipte kokpit ayrıca şu koşulları arar: loopback soket, `X-Forwarded-*`/`Forwarded`/`X-Real-IP` başlığı yok, `Host` loopback. Bu nedenle proxy'den gelen hook istekleri her zaman ajan anahtarı ister. `Host` ve `X-Forwarded-Proto` başlıklarını da yukarıdaki gibi geçir; oturum çerezinin `Secure` olması ona bağlıdır. WebSocket için `Upgrade`/`Connection` ve uzun `proxy_read_timeout` gerekir.
+
+### Ortam değişkenleri ve auth.json
+
+Değerler ortam değişkeninden ya da `~/.ai-cockpit/auth.json` dosyasından okunur; ortam değişkeni önceliklidir.
+
+| Ortam değişkeni | auth.json alanı | Değer |
+| --- | --- | --- |
+| `COCKPIT_GOOGLE_CLIENT_ID` | `google.clientId` | Google OAuth istemci kimliği |
+| `COCKPIT_GOOGLE_CLIENT_SECRET` | `google.clientSecret` | Google OAuth istemci sırrı |
+| `COCKPIT_GOOGLE_REDIRECT_URI` | `google.redirectUri` | `https://kokpit.profelis.com.tr/api/auth/google/callback` |
+| `COCKPIT_ALLOWED_DOMAIN` | `allowedDomain` | `profelis.com.tr` |
+| `COCKPIT_LOCAL_OWNER_EMAIL` | `localOwnerEmail` | Tek kişilik dönemde biriken kayıtların sahibi olacak yönetici e-postası |
+| `DASHBOARD_ALLOWED_HOSTS` | (yok) | `kokpit.profelis.com.tr` |
+
+```json
+{
+  "google": {
+    "clientId": "...",
+    "clientSecret": "...",
+    "redirectUri": "https://kokpit.profelis.com.tr/api/auth/google/callback"
+  },
+  "allowedDomain": "profelis.com.tr",
+  "localOwnerEmail": "yonetici@profelis.com.tr"
+}
+```
+
+Google Cloud Console'da OAuth istemcisinin **Yetkili yönlendirme URI'leri** listesine `https://kokpit.profelis.com.tr/api/auth/google/callback` eklenmelidir.
+
+### İlk yönetici
+
+Veritabanında hiç kullanıcı yokken kokpit tek kişilik kipte çalışır. İlk kullanıcıyı eklemek çok kullanıcılı kipi açar, bu yüzden önce yöneticiyi aç:
+
+```bash
+ai-cockpit user add yonetici@profelis.com.tr --role admin
+```
+
+Diğer kullanıcılar yönetici tarafından Kullanıcılar sayfasından eklenir. Giriş yalnız eklenmiş ve `COCKPIT_ALLOWED_DOMAIN` alanındaki e-postalara açıktır.
+
+### Ajan bağlantısı
+
+Her kullanıcı kendi makinesinde Profil sayfasından bir ajan anahtarı üretir ve şunu çalıştırır:
+
+```bash
+ai-cockpit-agent connect https://kokpit.profelis.com.tr <anahtar>
+```
+
+Sertifika sistem CA'larıyla doğrulanır; parmak izi vermek gerekmez.
+
+### Geçiş notları
+
+- Çok kullanıcılı kipe geçmeden önceki push abonelikleri kullanıcıya bağlı değildir; girişten sonra her cihazda yeniden oluşturulmalıdır.
+
 ## Production checklist
 
 - [ ] `CCAM_DEPLOY_VALIDATE_STRICT=1 npm run deploy:validate` passes

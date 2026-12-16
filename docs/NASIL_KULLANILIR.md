@@ -20,6 +20,8 @@ AI Cockpit, yapay zekâ ile kod geliştirirken çalışan ajanları (Claude Code
 11. [Claude limitlerini bağlama](#11-claude-limitlerini-bağlama)
 12. [Sorun giderme](#12-sorun-giderme)
 
+Kullanıcılar ve rol bazlı erişim için: [Kullanıcılar ve erişim](#kullanıcılar-ve-erişim).
+
 ---
 
 ## 1. Kurulum ve açma
@@ -370,6 +372,23 @@ Claude Code kalan limitini yalnız durum satırına (statusline) verir. Bir kez 
 ```
 
 Önceki durum satırın aynen çalışmaya devam eder; limitler `~/.ai-cockpit/claude-limits.json`'a yazılır ve Panel'de görünür.
+
+## Kullanıcılar ve erişim
+
+Kokpit birden fazla kişiyle (ör. kokpit.profelis.com.tr) çalıştırıldığında Google ile giriş yapılır ve herkesin bir rolü olur:
+
+- **Yönetici**: her şeyi görür, kullanıcıları ve rollerini yönetir.
+- **Ekip lideri**: kendi projelerini ve üyelerini yönetir.
+- **Üye**: kendisine açılmış projelerde çalışır.
+- **İzleyici**: yalnız görür, değiştiremez.
+
+**Proje kısıtı**: Kullanıcılar sayfasında bir üye belirli projelerle sınırlanabilir. Sınırlı kullanıcı diğer projelerin oturumlarını listede görmez; adresini bilse bile "bulunamadı" ekranı çıkar.
+
+**Benim işlerim**: oturum listesindeki anahtar listeyi yalnız senin başlattığın işlere daraltır.
+
+**Profil**: kenar çubuğundaki Profil sayfasından ajan anahtarı (token) üretir ve iptal edersin. Anahtarı kendi makinende `ai-cockpit-agent connect https://kokpit.profelis.com.tr <anahtar>` ile bağlarsın; ajan olayların senin adına kaydedilir.
+
+Kurulum ayrıntıları için [DEPLOYMENT.md](DEPLOYMENT.md).
 
 ## 12. Sorun giderme
 

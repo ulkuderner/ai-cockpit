@@ -25,7 +25,7 @@ const findUserByEmail = (email) =>
   db.prepare(`SELECT ${COLS} FROM users WHERE email = ?`).get(String(email).trim().toLowerCase()) ||
   null;
 const listUsers = () => db.prepare(`SELECT ${COLS} FROM users ORDER BY created_at, email`).all();
-const hasUsers = () => !!db.prepare("SELECT 1 FROM users WHERE active = 1 LIMIT 1").get();
+const hasUsers = () => !!db.prepare("SELECT 1 FROM users LIMIT 1").get();
 
 function createUser({ email, name = null, role = "member", allProjects = true }) {
   const id = crypto.randomUUID();

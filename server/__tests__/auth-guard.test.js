@@ -39,6 +39,13 @@ const cookie = (c) => ({ cookie: `cockpit_session=${c}` });
 test("single-user mode: no users, no token -> open", async () => {
   assert.equal(auth.isMultiUser(), false);
   assert.equal((await fetch(`${base}/sessions`)).status, 200);
+  process.env.DASHBOARD_TOKEN = "tok-123";
+  try {
+    assert.equal((await fetch(`${base}/health`)).status, 200);
+    assert.equal((await fetch(`${base}/sessions`)).status, 401);
+  } finally {
+    delete process.env.DASHBOARD_TOKEN;
+  }
 });
 
 test("multi-user mode", async () => {
@@ -67,6 +74,12 @@ test("multi-user mode", async () => {
   });
   assert.equal(bad.status, 403);
   assert.equal((await bad.json()).error.code, "ECSRF");
+  const badPost = await fetch(`${base}/sessions/x`, {
+    method: "POST",
+    headers: { ...cookie(cookieValue), origin: "https://evil.example" },
+  });
+  assert.equal(badPost.status, 403);
+  assert.equal((await badPost.json()).error.code, "ECSRF");
   const good = await fetch(`${base}/sessions/x`, {
     method: "DELETE",
     headers: { ...cookie(cookieValue), origin: base.replace("/api", "") },
@@ -102,4 +115,28 @@ test("multi-user mode", async () => {
   const s3 = auth.createSession(u.id);
   auth.destroySession(s3.cookieValue);
   assert.equal((await fetch(`${base}/sessions`, { headers: cookie(s3.cookieValue) })).status, 401);
+});
+
+test("deactivating every user never reopens the server", async () => {
+  db.prepare("DELETE FROM users").run();
+  const u = users.createUser({ email: "solo@profelis.com.tr", role: "admin" });
+  users.updateUser(u.id, { active: 0 });
+  assert.equal(auth.isMultiUser(), true);
+  assert.equal((await fetch(`${base}/sessions`)).status, 401);
+});
+
+test("websocket upgrade requires identity in multi-user mode", async () => {
+  const { WebSocket } = require("ws");
+  const u = users.createUser({ email: "ws@profelis.com.tr", role: "member" });
+  const { cookieValue } = auth.createSession(u.id);
+  const url = base.replace("http", "ws").replace("/api", "/ws");
+  const open = (headers) =>
+    new Promise((resolve) => {
+      const ws = new WebSocket(url, { headers });
+      ws.on("open", () => (ws.close(), resolve("open")));
+      ws.on("unexpected-response", (_r, res) => resolve(res.statusCode));
+      ws.on("error", () => {});
+    });
+  assert.equal(await open({}), 401);
+  assert.equal(await open(cookie(cookieValue)), "open");
 });

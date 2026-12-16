@@ -4,6 +4,7 @@
  */
 
 const { WebSocketServer } = require("ws");
+const { isMultiUser, userFromRequest } = require("./lib/auth");
 const { isHostAllowed, isWebSocketAuthorized } = require("./lib/security");
 
 let wss = null;
@@ -28,8 +29,15 @@ function initWebSocket(server) {
       socket.destroy();
     };
     if (!isHostAllowed(req.headers.host)) return reject(403, "Forbidden");
-    if (!isWebSocketAuthorized(req)) return reject(401, "Unauthorized");
-    wss.handleUpgrade(req, socket, head, (ws) => wss.emit("connection", ws, req));
+    let user = null;
+    if (isMultiUser()) {
+      user = userFromRequest(req);
+      if (!user) return reject(401, "Unauthorized");
+    } else if (!isWebSocketAuthorized(req)) return reject(401, "Unauthorized");
+    wss.handleUpgrade(req, socket, head, (ws) => {
+      ws.user = user;
+      wss.emit("connection", ws, req);
+    });
   });
   if (wss) return wss;
   wss = new WebSocketServer({ noServer: true, maxPayload: 64 * 1024 });

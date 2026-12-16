@@ -15,6 +15,8 @@ process.env.DASHBOARD_DATA_DIR = path.join(root, "data");
 process.env.DASHBOARD_DB_PATH = path.join(root, "test.db");
 process.env.AI_COCKPIT_HOME = path.join(root, "cockpit");
 process.env.DASHBOARD_REMOTE_SYNC_MS = "0";
+process.env.HOME = path.join(root, "home"); // subscriptions look at ~/.claude
+fs.mkdirSync(path.join(root, "home", ".claude"), { recursive: true });
 delete process.env.DASHBOARD_TOKEN;
 delete process.env.DASHBOARD_TOKEN_FILE;
 const { createApp, startServer } = require("../index");
@@ -164,4 +166,37 @@ test("POST /agents into an out-of-scope or missing session is 404", async () => 
   assert.equal((await post(f.p2Session, f.member)).status, 404);
   assert.equal((await post("nope", f.member)).status, 404);
   assert.equal((await post(f.p1Session, f.member)).status, 201);
+});
+
+test("GET /plan: unplanned repos come only from visible sessions", async () => {
+  const repo = (n) => {
+    const d = path.join(root, n);
+    fs.mkdirSync(path.join(d, ".git"), { recursive: true });
+    return d;
+  };
+  for (const [id, n] of [
+    [f.p1Session, "repo-one"],
+    [f.p2Session, "repo-two"],
+    [f.nullSession, "repo-three"],
+  ]) {
+    db.prepare("UPDATE sessions SET status = 'active', cwd = ? WHERE id = ?").run(repo(n), id);
+  }
+  const m = await get("/plan", f.member);
+  const body = await m.text();
+  assert.equal(m.status, 200);
+  assert.deepEqual(
+    JSON.parse(body).unplanned.map((u) => u.name),
+    ["repo-one"]
+  );
+  for (const hidden of ["repo-two", "repo-three", f.p2Session, f.nullSession]) {
+    assert.ok(!body.includes(hidden), hidden);
+  }
+  const a = await getJson("/plan", f.admin);
+  assert.deepEqual(a.unplanned.map((u) => u.name).sort(), ["repo-one", "repo-three", "repo-two"]);
+});
+
+test("GET /limits/subscriptions: per-provider counts cover visible sessions only", async () => {
+  const claude = (r) => r.items.find((i) => i.provider === "claude");
+  assert.equal(claude(await getJson("/limits/subscriptions", f.member)).sessions_today, 1);
+  assert.equal(claude(await getJson("/limits/subscriptions", f.admin)).sessions_today, 3);
 });

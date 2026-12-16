@@ -69,7 +69,7 @@
  * - `.claude/skills/file-headers/` — mandatory `@author` header policy.
  * ============================================================================= */
 
-import { BrowserRouter, Routes, Route, useLocation } from "react-router";
+import { BrowserRouter, Routes, Route, useLocation, Navigate } from "react-router";
 import { useCallback } from "react";
 import { Layout } from "./components/Layout";
 import { DocumentTitle } from "./components/DocumentTitle";
@@ -91,6 +91,8 @@ import Models from "./pages/Models";
 import Suggestions from "./pages/Suggestions";
 import FlowRun from "./pages/FlowRun";
 import Prompts from "./pages/Prompts";
+import { Login } from "./pages/Login";
+import { AuthProvider, useAuth } from "./lib/auth";
 import { TokenGate } from "./components/TokenGate";
 import { NotFound } from "./pages/NotFound";
 import { useWebSocket } from "./hooks/useWebSocket";
@@ -117,6 +119,21 @@ function DashboardOnboarding() {
   return shouldShowOnboarding(pathname) ? <SplashScreen /> : null;
 }
 
+/** Multi-user mode: signed-out visitors go to /giris, signed-in ones leave it. */
+function AuthRedirect() {
+  const { multiUser, user, ready } = useAuth();
+  const { pathname } = useLocation();
+  if (!ready || !multiUser) return null;
+  if (!user && pathname !== "/giris") return <Navigate to="/giris" replace />;
+  if (user && pathname === "/giris") return <Navigate to="/" replace />;
+  return null;
+}
+
+/** Renders nothing until /api/auth/me answers, so no request fires before auth is known. */
+function AuthGate({ children }: { children: React.ReactNode }) {
+  return useAuth().ready ? <>{children}</> : null;
+}
+
 /**
  * Application root component mounted by {@link main.tsx}.
  * @returns Routed dashboard UI inside `BrowserRouter`.
@@ -132,32 +149,38 @@ export default function App() {
   useSoundCues();
 
   return (
-    <BrowserRouter>
-      <TokenGate />
-      <DashboardOnboarding />
-      <DocumentTitle />
-      <Routes>
-        <Route element={<Layout wsConnected={connected} />}>
-          <Route index element={<Dashboard />} />
-          <Route path="plan" element={<Plan />} />
-          <Route path="decisions" element={<Decisions />} />
-          <Route path="community" element={<Community />} />
-          <Route path="models" element={<Models />} />
-          <Route path="suggestions" element={<Suggestions />} />
-          <Route path="flows/:id" element={<FlowRun />} />
-          <Route path="prompts" element={<Prompts />} />
-          <Route path="kanban" element={<KanbanBoard />} />
-          <Route path="sessions" element={<Sessions />} />
-          <Route path="sessions/:id" element={<SessionDetail />} />
-          <Route path="activity" element={<ActivityFeed />} />
-          <Route path="analytics" element={<Analytics />} />
-          <Route path="workflows" element={<Workflows />} />
-          <Route path="cc-config" element={<CcConfig />} />
-          <Route path="run" element={<Run />} />
-          <Route path="settings" element={<Settings />} />
-          <Route path="*" element={<NotFound />} />
-        </Route>
-      </Routes>
-    </BrowserRouter>
+    <AuthProvider>
+      <AuthGate>
+        <BrowserRouter>
+          <AuthRedirect />
+          <TokenGate />
+          <DashboardOnboarding />
+          <DocumentTitle />
+          <Routes>
+            <Route path="giris" element={<Login />} />
+            <Route element={<Layout wsConnected={connected} />}>
+              <Route index element={<Dashboard />} />
+              <Route path="plan" element={<Plan />} />
+              <Route path="decisions" element={<Decisions />} />
+              <Route path="community" element={<Community />} />
+              <Route path="models" element={<Models />} />
+              <Route path="suggestions" element={<Suggestions />} />
+              <Route path="flows/:id" element={<FlowRun />} />
+              <Route path="prompts" element={<Prompts />} />
+              <Route path="kanban" element={<KanbanBoard />} />
+              <Route path="sessions" element={<Sessions />} />
+              <Route path="sessions/:id" element={<SessionDetail />} />
+              <Route path="activity" element={<ActivityFeed />} />
+              <Route path="analytics" element={<Analytics />} />
+              <Route path="workflows" element={<Workflows />} />
+              <Route path="cc-config" element={<CcConfig />} />
+              <Route path="run" element={<Run />} />
+              <Route path="settings" element={<Settings />} />
+              <Route path="*" element={<NotFound />} />
+            </Route>
+          </Routes>
+        </BrowserRouter>
+      </AuthGate>
+    </AuthProvider>
   );
 }

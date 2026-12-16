@@ -74,6 +74,8 @@
 import { useCallback, useEffect, useState } from "react";
 import { Outlet, useLocation } from "react-router";
 import { useTranslation } from "react-i18next";
+import { UserMenu } from "./UserMenu";
+import { useAuth } from "../lib/auth";
 import { Sidebar, SIDEBAR_STORAGE_KEY, loadCollapsed } from "./Sidebar";
 import { UpdateNotifier } from "./UpdateNotifier";
 import { CommandPalette } from "./CommandPalette";
@@ -110,6 +112,7 @@ function LayoutActions({ onToggleSidebar }: { onToggleSidebar: () => void }) {
  */
 export function Layout({ wsConnected }: LayoutProps) {
   const { t } = useTranslation("nav");
+  const { mineOnly } = useAuth();
   const [collapsed, setCollapsed] = useState(loadCollapsed);
   // AI Cockpit: on phone-width screens the sidebar is an icon rail that opens over the content.
   const [narrow, setNarrow] = useState(
@@ -173,7 +176,9 @@ export function Layout({ wsConnected }: LayoutProps) {
           {/* overflow-x-clip (not -hidden) clips horizontal overflow without
             creating a scroll container, so descendant `position: sticky`
             elements (e.g. the Settings page TOC) still pin to the window. */}
-          <div className="p-3 sm:p-5 lg:p-6 max-w-full overflow-x-clip">
+          <UserMenu />
+          {/* key: switching Benim işlerim / Herkes remounts pages so they refetch. */}
+          <div key={String(mineOnly)} className="p-3 sm:p-5 lg:p-6 max-w-full overflow-x-clip">
             <Outlet />
           </div>
         </main>

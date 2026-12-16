@@ -115,12 +115,16 @@ import alerts_zh from "./locales/zh/alerts.json";
 import alerts_vi from "./locales/vi/alerts.json";
 import splash_en from "./locales/en/splash.json";
 import cockpit_en from "./locales/en/cockpit.json";
+import auth_en from "./locales/en/auth.json";
+import auth_tr from "./locales/tr/auth.json";
 import samba_en from "./locales/en/samba.json";
 import splash_zh from "./locales/zh/splash.json";
 import cockpit_zh from "./locales/zh/cockpit.json";
+import auth_zh from "./locales/zh/auth.json";
 import samba_zh from "./locales/zh/samba.json";
 import splash_vi from "./locales/vi/splash.json";
 import cockpit_vi from "./locales/vi/cockpit.json";
+import auth_vi from "./locales/vi/auth.json";
 import samba_vi from "./locales/vi/samba.json";
 
 import common_ko from "./locales/ko/common.json";
@@ -139,6 +143,7 @@ import run_ko from "./locales/ko/run.json";
 import alerts_ko from "./locales/ko/alerts.json";
 import splash_ko from "./locales/ko/splash.json";
 import cockpit_ko from "./locales/ko/cockpit.json";
+import auth_ko from "./locales/ko/auth.json";
 import samba_ko from "./locales/ko/samba.json";
 
 import common_es from "./locales/es/common.json";
@@ -157,6 +162,7 @@ import run_es from "./locales/es/run.json";
 import alerts_es from "./locales/es/alerts.json";
 import splash_es from "./locales/es/splash.json";
 import cockpit_es from "./locales/es/cockpit.json";
+import auth_es from "./locales/es/auth.json";
 import samba_es from "./locales/es/samba.json";
 import common_tr from "./locales/tr/common.json";
 import nav_tr from "./locales/tr/nav.json";
@@ -207,6 +213,7 @@ i18n
         alerts: alerts_en,
         splash: splash_en,
         cockpit: cockpit_en,
+        auth: auth_en,
         samba: samba_en,
       },
       zh: {
@@ -226,6 +233,7 @@ i18n
         alerts: alerts_zh,
         splash: splash_zh,
         cockpit: cockpit_zh,
+        auth: auth_zh,
         samba: samba_zh,
       },
       vi: {
@@ -245,6 +253,7 @@ i18n
         alerts: alerts_vi,
         splash: splash_vi,
         cockpit: cockpit_vi,
+        auth: auth_vi,
         samba: samba_vi,
       },
       ko: {
@@ -264,6 +273,7 @@ i18n
         alerts: alerts_ko,
         splash: splash_ko,
         cockpit: cockpit_ko,
+        auth: auth_ko,
         samba: samba_ko,
       },
       es: {
@@ -283,6 +293,7 @@ i18n
         alerts: alerts_es,
         splash: splash_es,
         cockpit: cockpit_es,
+        auth: auth_es,
         samba: samba_es,
       },
       tr: {
@@ -302,6 +313,7 @@ i18n
         alerts: alerts_tr,
         splash: splash_tr,
         cockpit: cockpit_tr,
+        auth: auth_tr,
         samba: samba_tr,
       },
     },
@@ -325,6 +337,7 @@ i18n
       "alerts",
       "splash",
       "cockpit",
+      "auth",
       "samba",
     ],
     defaultNS: "common",

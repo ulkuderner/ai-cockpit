@@ -411,6 +411,7 @@ import type {
   WorkflowRunDetail,
 } from "./types";
 
+import { isMultiUserClient, mineFilterActive } from "./auth";
 import { activeProvidersParam, activeSourcesParam } from "./dataScope";
 
 /**
@@ -440,6 +441,7 @@ export function applyScope(qs: URLSearchParams): URLSearchParams {
     const providers = activeProvidersParam();
     if (providers) qs.set("providers", providers);
   }
+  if (mineFilterActive() && !qs.has("owner")) qs.set("owner", "me");
   return qs;
 }
 
@@ -513,7 +515,11 @@ export async function request<T>(path: string, options?: RequestInit): Promise<T
   };
   const res = await fetch(`${BASE}${path}`, { ...options, headers });
   // AI Cockpit: a missing/wrong access token opens the token gate.
-  if (res.status === 401) window.dispatchEvent(new Event("cockpit:unauthorized"));
+  if (res.status === 401) {
+    // Multi-user mode: the session is gone, go to the login page instead of the token gate.
+    if (isMultiUserClient()) window.location.assign("/giris");
+    else window.dispatchEvent(new Event("cockpit:unauthorized"));
+  }
   if (!res.ok) {
     // Try to recover a structured error message from the JSON body; if the body
     // isn't JSON (or json() throws), fall back to an empty object so the `?.`

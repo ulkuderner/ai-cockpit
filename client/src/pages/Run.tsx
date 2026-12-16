@@ -120,6 +120,7 @@ import {
   Eye,
 } from "lucide-react";
 import { api, RUN_EFFORT_CHOICES } from "../lib/api";
+import { useAuth } from "../lib/auth";
 import type {
   CodexApprovalPolicy,
   CodexSandbox,
@@ -3453,6 +3454,7 @@ interface ConfigCardProps {
  * Start when the CLI is missing or the concurrency cap is reached.
  */
 function ConfigCard(props: ConfigCardProps) {
+  const { can } = useAuth();
   const { t } = useTranslation("run");
   const providerLabel = t(`provider.${props.provider}.label`, providerDisplayName(props.provider));
   const atCap =
@@ -3774,28 +3776,30 @@ function ConfigCard(props: ConfigCardProps) {
             </span>
           ) : null}
         </div>
-        <button
-          onClick={props.onStart}
-          disabled={
-            !props.binaryFound ||
-            !props.prompt.trim() ||
-            props.busy ||
-            atCap ||
-            (resumePicked && !props.resumeSession) ||
-            // Resume locks cwd to the original session, so allow it then;
-            // otherwise require a non-empty cwd so we never spawn at an
-            // invisible default.
-            (!props.resumeSession && !props.cwd.trim())
-          }
-          className="inline-flex items-center gap-2 rounded-lg border border-accent/40 bg-accent/15 hover:bg-accent/25 text-accent px-4 py-1.5 text-sm font-medium transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-        >
-          {props.busy ? (
-            <RefreshCw className="w-3.5 h-3.5 animate-spin" />
-          ) : (
-            <Play className="w-3.5 h-3.5" />
-          )}
-          {props.busy ? t("actions.starting") : t("actions.start")}
-        </button>
+        {can("kosu:baslat") && (
+          <button
+            onClick={props.onStart}
+            disabled={
+              !props.binaryFound ||
+              !props.prompt.trim() ||
+              props.busy ||
+              atCap ||
+              (resumePicked && !props.resumeSession) ||
+              // Resume locks cwd to the original session, so allow it then;
+              // otherwise require a non-empty cwd so we never spawn at an
+              // invisible default.
+              (!props.resumeSession && !props.cwd.trim())
+            }
+            className="inline-flex items-center gap-2 rounded-lg border border-accent/40 bg-accent/15 hover:bg-accent/25 text-accent px-4 py-1.5 text-sm font-medium transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+          >
+            {props.busy ? (
+              <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+            ) : (
+              <Play className="w-3.5 h-3.5" />
+            )}
+            {props.busy ? t("actions.starting") : t("actions.start")}
+          </button>
+        )}
       </div>
     </div>
   );

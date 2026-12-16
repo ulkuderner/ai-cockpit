@@ -101,7 +101,7 @@ test("toolEventsFromClaudeEnvelope: tool_use, tool_result error, result usage", 
     message: { content: [{ type: "tool_use", id: "t1", name: "Bash", input: { command: "ls" } }] },
   };
   assert.deepEqual(toolEventsFromClaudeEnvelope(use), [
-    { tool: "Bash", inputKey: inputKey({ command: "ls" }) },
+    { tool: "Bash", inputKey: inputKey({ command: "ls" }), inputPreview: '{"command":"ls"}' },
   ]);
   const err = {
     type: "user",
@@ -111,7 +111,12 @@ test("toolEventsFromClaudeEnvelope: tool_use, tool_result error, result usage", 
   };
   assert.deepEqual(toolEventsFromClaudeEnvelope(err), [{ error: "bad" }]);
   const res = { type: "result", usage: { input_tokens: 10, output_tokens: 5 } };
-  assert.deepEqual(toolEventsFromClaudeEnvelope(res), [{ tokens: 15 }]);
+  assert.deepEqual(toolEventsFromClaudeEnvelope(res), []);
+  const withUsage = {
+    type: "assistant",
+    message: { content: [], usage: { input_tokens: 10, output_tokens: 5 } },
+  };
+  assert.deepEqual(toolEventsFromClaudeEnvelope(withUsage), [{ tokens: 15 }]);
 });
 
 test("toolEventsFromClaudeEnvelope never throws on malformed input", () => {
@@ -126,27 +131,55 @@ test("toolEventsFromClaudeEnvelope never throws on malformed input", () => {
 });
 
 test("fileChanged: successful Edit/Write/MultiEdit/NotebookEdit tool_result", () => {
+  const st = {};
+  const run = (e) => toolEventsFromClaudeEnvelope(e, st);
   for (const name of ["Edit", "Write", "MultiEdit", "NotebookEdit"]) {
     const id = "id-" + name;
-    toolEventsFromClaudeEnvelope({
+    run({
       type: "assistant",
       message: { content: [{ type: "tool_use", id, name, input: { f: 1 } }] },
     });
-    const out = toolEventsFromClaudeEnvelope({
+    const out = run({
       type: "user",
       message: { content: [{ type: "tool_result", tool_use_id: id, content: "ok" }] },
     });
     assert.deepEqual(out, [{ fileChanged: true }]);
   }
-  toolEventsFromClaudeEnvelope({
+  run({
     type: "assistant",
     message: { content: [{ type: "tool_use", id: "r1", name: "Read", input: {} }] },
   });
   assert.deepEqual(
-    toolEventsFromClaudeEnvelope({
+    run({
       type: "user",
       message: { content: [{ type: "tool_result", tool_use_id: "r1", content: "ok" }] },
     }),
     []
   );
+});
+
+test("repeat detail is the readable input preview", () => {
+  const d = createDetector();
+  const ev = { tool: "Bash", inputKey: "k", inputPreview: '{"command":"npm test"}' };
+  d.push(ev);
+  d.push(ev);
+  assert.equal(d.push(ev).detail, 'Bash {"command":"npm test"}');
+});
+
+test("separate states do not share tool_use ids", () => {
+  const a = {};
+  const b = {};
+  toolEventsFromClaudeEnvelope(
+    {
+      type: "assistant",
+      message: { content: [{ type: "tool_use", id: "z", name: "Edit", input: {} }] },
+    },
+    a
+  );
+  const res = {
+    type: "user",
+    message: { content: [{ type: "tool_result", tool_use_id: "z", content: "ok" }] },
+  };
+  assert.deepEqual(toolEventsFromClaudeEnvelope(res, b), []);
+  assert.deepEqual(toolEventsFromClaudeEnvelope(res, a), [{ fileChanged: true }]);
 });

@@ -60,7 +60,11 @@ function createDetector(thresholds, { readOnly = false, now = Date.now } = {}) {
           window = [];
           return {
             reason: "repeat",
-            detail: `${ev.tool} ${String(ev.inputKey ?? "").slice(0, 120)}`.slice(0, 200),
+            detail:
+              `${ev.tool} ${String(ev.inputPreview ?? ev.inputKey ?? "").slice(0, 120)}`.slice(
+                0,
+                200
+              ),
           };
         }
       }
@@ -94,8 +98,6 @@ function createDetector(thresholds, { readOnly = false, now = Date.now } = {}) {
   return { push };
 }
 
-const toolNames = new Map(); // tool_use id -> tool name, capped at ID_MAP_MAX
-
 const textOf = (c) =>
   typeof c === "string"
     ? c
@@ -103,13 +105,22 @@ const textOf = (c) =>
       ? c.map((b) => (b && typeof b.text === "string" ? b.text : "")).join(" ")
       : "";
 
+const preview = (i) => {
+  try {
+    return (JSON.stringify(i) ?? "").slice(0, 120);
+  } catch {
+    return "";
+  }
+};
+
 const sumTokens = (u) => (u ? (Number(u.input_tokens) || 0) + (Number(u.output_tokens) || 0) : 0);
 
-/** Claude stream-json envelope -> ToolEvent[]. Unknown or malformed input yields []. */
-function toolEventsFromClaudeEnvelope(env) {
+/** Claude stream-json envelope -> ToolEvent[]; pass one `state` object per run. Tokens come from assistant usage only. Unknown or malformed input yields []. */
+function toolEventsFromClaudeEnvelope(env, state = {}) {
   const out = [];
   try {
     if (!env || typeof env !== "object") return out;
+    const toolNames = state.toolNames || (state.toolNames = new Map()); // id -> tool name, capped
     const content = env.message && env.message.content;
     if (env.type === "assistant" && Array.isArray(content)) {
       for (const b of content) {
@@ -118,7 +129,7 @@ function toolEventsFromClaudeEnvelope(env) {
             toolNames.set(b.id, b.name);
             if (toolNames.size > ID_MAP_MAX) toolNames.delete(toolNames.keys().next().value);
           }
-          out.push({ tool: b.name, inputKey: inputKey(b.input) });
+          out.push({ tool: b.name, inputKey: inputKey(b.input), inputPreview: preview(b.input) });
         }
       }
       const n = sumTokens(env.message.usage);
@@ -129,9 +140,6 @@ function toolEventsFromClaudeEnvelope(env) {
         if (b.is_error) out.push({ error: textOf(b.content).slice(0, 200) });
         else if (FILE_TOOLS.has(toolNames.get(b.tool_use_id))) out.push({ fileChanged: true });
       }
-    } else if (env.type === "result") {
-      const n = sumTokens(env.usage);
-      if (n > 0) out.push({ tokens: n });
     }
   } catch (e) {
     console.warn("loop-detector:", e.message);

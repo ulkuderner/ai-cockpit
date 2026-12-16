@@ -174,7 +174,7 @@ router.post("/logout", (req, res) => {
 });
 
 // Task 6 replaces this with can()-derived permissions.
-const permissionsFor = (user) => ROLE_PERMISSIONS[user.role] || [];
+const permissionsFor = (user) => [...(ROLE_PERMISSIONS[user.role] || [])];
 
 router.get("/me", (req, res) => {
   if (!isMultiUser()) {

@@ -13,13 +13,15 @@ const PERMISSIONS = [
   "kullanici:yonet",
 ];
 
-const ROLE_PERMISSIONS = {
-  admin: [...PERMISSIONS, "onay:kendi"],
-  lead: ["veri:oku", "proje:tumu", "kosu:baslat", "onay:ver", "token:kendi", "onay:kendi"],
-  // No "onay:ver": members may approve only their own runs (Task 9 enforces it in the handler).
-  member: ["veri:oku", "kosu:baslat", "token:kendi", "onay:kendi"],
-  viewer: ["veri:oku"],
-};
+const ROLE_PERMISSIONS = Object.fromEntries(
+  Object.entries({
+    admin: [...PERMISSIONS, "onay:kendi"],
+    lead: ["veri:oku", "proje:tumu", "kosu:baslat", "onay:ver", "token:kendi", "onay:kendi"],
+    // No "onay:ver": members may approve only their own runs (Task 9 enforces it in the handler).
+    member: ["veri:oku", "kosu:baslat", "token:kendi", "onay:kendi"],
+    viewer: ["veri:oku"],
+  }).map(([k, v]) => [k, Object.freeze(v)])
+);
 
 const can = (user, perm) => !!user && (ROLE_PERMISSIONS[user.role] || []).includes(perm);
 
@@ -39,6 +41,15 @@ const ROUTE_TABLE = [
   row("GET", "(?:health|openapi\\.json|docs|redoc)", null),
   row("*", "users", "kullanici:yonet"),
   row("*", "me", "token:kendi"),
+  // Work data, not configuration: cost reads and the alert-event list (rules stay ayar:yaz).
+  row("GET", "pricing/cost", "veri:oku"),
+  { method: "GET", pattern: /^\/api\/alerts\/?$/, perm: "veri:oku" },
+  row("POST", "alerts/(?:\\d+/ack|ack-all)", "kosu:baslat"),
+  row("GET", "headroom/(?:status|config|audit-reads|output-savings)", "ayar:yaz"),
+  row("GET", "community/config", "ayar:yaz"), // returns localPath
+  row("GET", "community/dirs", "kosu:baslat"), // lists server directories
+  row("*", "(?:community|plan)/config", "ayar:yaz"),
+  row("POST", "community/tasks/[^/]+/review/decision", "onay:kendi"),
   row("*", `(?:${AYAR})`, "ayar:yaz"),
   row("*", "push/send", "ayar:yaz"),
   row("*", "push/subscribe", "veri:oku"),

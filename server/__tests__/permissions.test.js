@@ -101,4 +101,20 @@ test("multi-user: role enforcement", async () => {
   assert.notEqual((await call(admin, "GET", "/users")).status, 403);
   assert.equal((await call(admin, "GET", "/nope")).status, 403);
   assert.equal((await call({}, "GET", "/health")).status, 200);
+
+  assert.notEqual((await call(member, "GET", "/pricing/cost")).status, 403);
+  assert.notEqual((await call(viewer, "GET", "/alerts/")).status, 403);
+  assert.equal((await call(member, "GET", "/alerts/rules")).status, 403);
+  assert.equal((await call(viewer, "POST", "/alerts/x/ack")).status, 403);
+  assert.equal((await call(viewer, "POST", "/alerts/ack-all")).status, 403);
+  assert.notEqual((await call(member, "POST", "/alerts/ack-all")).status, 403);
+  assert.equal((await call(member, "PUT", "/community/config")).status, 403);
+  assert.equal((await call(member, "PUT", "/plan/config")).status, 403);
+  assert.equal((await call(member, "GET", "/community/config")).status, 403);
+  assert.equal((await call(viewer, "GET", "/community/dirs")).status, 403);
+  assert.equal((await call(viewer, "POST", "/community/tasks/1/review/decision")).status, 403);
+  assert.notEqual((await call(member, "POST", "/community/tasks/1/review/decision")).status, 403);
+  assert.equal((await call(member, "GET", "/headroom/config")).status, 403);
+  assert.notEqual((await call(member, "GET", "/headroom/savings")).status, 403);
+  assert.throws(() => ROLE_PERMISSIONS.viewer.push("x"));
 });

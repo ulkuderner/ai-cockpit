@@ -140,5 +140,7 @@
   "flowRun": "Lượt chạy luồng",
   "models": "Models",
   "suggestions": "Suggestions",
-  "users": "Người dùng"
+  "users": "Người dùng",
+  "login": "Đăng nhập",
+  "profile": "Hồ sơ"
 }

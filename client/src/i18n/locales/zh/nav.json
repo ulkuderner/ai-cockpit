@@ -140,5 +140,7 @@
   "flowRun": "流程运行",
   "models": "Models",
   "suggestions": "Suggestions",
-  "users": "用户"
+  "users": "用户",
+  "login": "登录",
+  "profile": "个人资料"
 }

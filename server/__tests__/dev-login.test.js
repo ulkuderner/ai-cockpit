@@ -38,5 +38,20 @@ test("dev-login", () => {
   assert.equal(run(["a@profelis.com.tr"], { NODE_ENV: "production" }).status, 1);
   assert.equal(run(["a@profelis.com.tr"], { DASHBOARD_HOST: "0.0.0.0" }).status, 1);
   assert.equal(run(["nobody@profelis.com.tr"]).status, 1);
+  assert.equal(
+    run(["a@profelis.com.tr"], { DASHBOARD_ALLOWED_HOSTS: "kokpit.profelis.com.tr" }).status,
+    1
+  );
+  assert.equal(run(["a@profelis.com.tr"], { DASHBOARD_DB_PATH: "" }).status, 1);
+  const prodGoogle = {
+    COCKPIT_GOOGLE_CLIENT_ID: "x",
+    COCKPIT_GOOGLE_REDIRECT_URI: "https://kokpit.profelis.com.tr/api/auth/google/callback",
+  };
+  assert.equal(run(["a@profelis.com.tr"], prodGoogle).status, 1);
+  const localGoogle = {
+    COCKPIT_GOOGLE_CLIENT_ID: "x",
+    COCKPIT_GOOGLE_REDIRECT_URI: "http://localhost:4899/api/auth/google/callback",
+  };
+  assert.equal(run(["a@profelis.com.tr"], localGoogle).status, 0);
   fs.rmSync(root, { recursive: true, force: true });
 });

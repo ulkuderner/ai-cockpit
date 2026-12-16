@@ -140,5 +140,7 @@
   "flowRun": "Akış koşusu",
   "models": "Modeller",
   "suggestions": "Öneriler",
-  "users": "Kullanıcılar"
+  "users": "Kullanıcılar",
+  "login": "Giriş",
+  "profile": "Profil"
 }

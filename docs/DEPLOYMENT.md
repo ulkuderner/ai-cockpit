@@ -305,9 +305,9 @@ The active `.github/workflows/ci.yml`:
 
 All deployment-related actions are pinned by commit SHA.
 
-## Çok kullanıcılı yayın (kokpit.profelis.com.tr)
+## Multi-user deployment (kokpit.profelis.com.tr)
 
-Bu bölüm kokpiti nginx arkasında, Google ile girişli çok kullanıcılı kipte yayınlamayı anlatır. TLS'i nginx sonlandırır, kokpit yalnız `127.0.0.1:4820` üzerinde dinler.
+This section covers publishing the cockpit behind nginx in multi-user mode with Google sign-in. nginx terminates TLS; the cockpit listens only on `127.0.0.1:4820` (`DASHBOARD_PORT`).
 
 ### nginx
 
@@ -338,20 +338,20 @@ server {
 }
 ```
 
-**`X-Forwarded-For` zorunludur (güvenlik).** Kokpit loopback'ten gelen proxy'ye güvenir (`trust proxy = loopback`). Bu başlık olmazsa nginx üzerinden gelen her istek `127.0.0.1` gibi görünür. Çok kullanıcılı kipte kokpit ayrıca şu koşulları arar: loopback soket, `X-Forwarded-*`/`Forwarded`/`X-Real-IP` başlığı yok, `Host` loopback. Bu nedenle proxy'den gelen hook istekleri her zaman ajan anahtarı ister. `Host` ve `X-Forwarded-Proto` başlıklarını da yukarıdaki gibi geçir; oturum çerezinin `Secure` olması ona bağlıdır. WebSocket için `Upgrade`/`Connection` ve uzun `proxy_read_timeout` gerekir.
+**`X-Forwarded-For` is mandatory (security).** The cockpit trusts a loopback proxy (`trust proxy = loopback`). Without this header every request relayed by nginx looks like `127.0.0.1`. In multi-user mode the cockpit additionally treats a request as local only when the socket is loopback, no `X-Forwarded-*`, `Forwarded` or `X-Real-IP` header is present, and `Host` is loopback; proxied hook requests therefore always need an agent token. Also pass `Host` and `X-Forwarded-Proto` as shown (the session cookie's `Secure` flag depends on it). WebSockets need `Upgrade`/`Connection` and a long `proxy_read_timeout`.
 
-### Ortam değişkenleri ve auth.json
+### Environment variables and auth.json
 
-Değerler ortam değişkeninden ya da `~/.ai-cockpit/auth.json` dosyasından okunur; ortam değişkeni önceliklidir.
+Values are read from environment variables or from `~/.ai-cockpit/auth.json`; the environment wins.
 
-| Ortam değişkeni | auth.json alanı | Değer |
+| Environment variable | auth.json field | Value |
 | --- | --- | --- |
-| `COCKPIT_GOOGLE_CLIENT_ID` | `google.clientId` | Google OAuth istemci kimliği |
-| `COCKPIT_GOOGLE_CLIENT_SECRET` | `google.clientSecret` | Google OAuth istemci sırrı |
+| `COCKPIT_GOOGLE_CLIENT_ID` | `google.clientId` | Google OAuth client ID |
+| `COCKPIT_GOOGLE_CLIENT_SECRET` | `google.clientSecret` | Google OAuth client secret |
 | `COCKPIT_GOOGLE_REDIRECT_URI` | `google.redirectUri` | `https://kokpit.profelis.com.tr/api/auth/google/callback` |
 | `COCKPIT_ALLOWED_DOMAIN` | `allowedDomain` | `profelis.com.tr` |
-| `COCKPIT_LOCAL_OWNER_EMAIL` | `localOwnerEmail` | Tek kişilik dönemde biriken kayıtların sahibi olacak yönetici e-postası |
-| `DASHBOARD_ALLOWED_HOSTS` | (yok) | `kokpit.profelis.com.tr` |
+| `COCKPIT_LOCAL_OWNER_EMAIL` | `localOwnerEmail` | Admin email that owns records collected during the single-user period |
+| `DASHBOARD_ALLOWED_HOSTS` | (none) | `kokpit.profelis.com.tr` |
 
 ```json
 {
@@ -361,35 +361,35 @@ Değerler ortam değişkeninden ya da `~/.ai-cockpit/auth.json` dosyasından oku
     "redirectUri": "https://kokpit.profelis.com.tr/api/auth/google/callback"
   },
   "allowedDomain": "profelis.com.tr",
-  "localOwnerEmail": "yonetici@profelis.com.tr"
+  "localOwnerEmail": "admin@profelis.com.tr"
 }
 ```
 
-Google Cloud Console'da OAuth istemcisinin **Yetkili yönlendirme URI'leri** listesine `https://kokpit.profelis.com.tr/api/auth/google/callback` eklenmelidir.
+In Google Cloud Console, add `https://kokpit.profelis.com.tr/api/auth/google/callback` to the OAuth client's **Authorized redirect URIs**.
 
-### İlk yönetici
+### First admin
 
-Veritabanında hiç kullanıcı yokken kokpit tek kişilik kipte çalışır. İlk kullanıcıyı eklemek çok kullanıcılı kipi açar, bu yüzden önce yöneticiyi aç:
-
-```bash
-ai-cockpit user add yonetici@profelis.com.tr --role admin
-```
-
-Diğer kullanıcılar yönetici tarafından Kullanıcılar sayfasından eklenir. Giriş yalnız eklenmiş ve `COCKPIT_ALLOWED_DOMAIN` alanındaki e-postalara açıktır.
-
-### Ajan bağlantısı
-
-Her kullanıcı kendi makinesinde Profil sayfasından bir ajan anahtarı üretir ve şunu çalıştırır:
+While the database has no users the cockpit runs in single-user mode, and adding the first user turns multi-user mode on. Create the admin first:
 
 ```bash
-ai-cockpit-agent connect https://kokpit.profelis.com.tr <anahtar>
+ai-cockpit user add admin@profelis.com.tr --role admin
 ```
 
-Sertifika sistem CA'larıyla doğrulanır; parmak izi vermek gerekmez.
+Run this with the service's environment (the same `DASHBOARD_DB_PATH` / `DASHBOARD_DATA_DIR`), otherwise it writes to a different database. Other users are added by an admin on the Users page. Sign-in is open only to added users whose email is in `COCKPIT_ALLOWED_DOMAIN`.
 
-### Geçiş notları
+### Agent connection
 
-- Çok kullanıcılı kipe geçmeden önceki push abonelikleri kullanıcıya bağlı değildir; girişten sonra her cihazda yeniden oluşturulmalıdır.
+Each user creates an agent token on their Profile page and runs, on their own machine:
+
+```bash
+ai-cockpit-agent connect https://kokpit.profelis.com.tr <token>
+```
+
+The certificate is verified against the system CAs; no fingerprint is needed.
+
+### Migration notes
+
+- Push subscriptions created before multi-user mode are not tied to a user; each device must re-create its subscription after signing in.
 
 ## Production checklist
 
@@ -404,6 +404,8 @@ Sertifika sistem CA'larıyla doğrulanır; parmak izi vermek gerekmez.
 - [ ] Prometheus target is UP and Grafana dashboards load
 - [ ] `/api/hooks`, `/api/metrics`, and MCP are not public unless explicitly enabled
 - [ ] rollback image/tag and restore procedure are recorded
+- [ ] multi-user: nginx sends `X-Forwarded-For $proxy_add_x_forwarded_for` (mandatory), `Host` and `X-Forwarded-Proto`
+- [ ] multi-user: `ai-cockpit user add` was run with the service's environment (same DB path)
 
 ## Verified commands
 

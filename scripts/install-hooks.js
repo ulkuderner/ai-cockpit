@@ -315,4 +315,10 @@ if (require.main === module) {
     });
 }
 
-module.exports = { installHooks, getClaudeHookStatus, isInsideContainer, runInteractiveInstall };
+module.exports = {
+  envFlag,
+  installHooks,
+  getClaudeHookStatus,
+  isInsideContainer,
+  runInteractiveInstall,
+};

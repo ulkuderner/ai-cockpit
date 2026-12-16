@@ -100,6 +100,12 @@ export function DocumentTitle() {
     title = t("models");
   } else if (path.startsWith("/suggestions")) {
     title = t("suggestions");
+  } else if (path.startsWith("/giris")) {
+    title = t("login");
+  } else if (path.startsWith("/kullanicilar")) {
+    title = t("users");
+  } else if (path.startsWith("/profil")) {
+    title = t("profile");
   } else if (path !== "/") {
     title = t("notFound");
   }

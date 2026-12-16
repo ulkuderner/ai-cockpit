@@ -196,3 +196,38 @@ describe("install-hooks host-only guard (#193)", () => {
     }
   });
 });
+
+describe("server startup hook auto-install opt-out", () => {
+  const { spawnSync } = require("node:child_process");
+  const fsx = require("node:fs");
+  const osx = require("node:os");
+  const pathx = require("node:path");
+  const run = (skip) => {
+    const root = fsx.mkdtempSync(pathx.join(osx.tmpdir(), "ccam-skiphooks-"));
+    const r = spawnSync(process.execPath, ["server/index.js"], {
+      cwd: pathx.join(__dirname, "..", ".."),
+      env: {
+        ...process.env,
+        CLAUDE_HOME: pathx.join(root, "claude"),
+        DASHBOARD_DB_PATH: pathx.join(root, "t.db"),
+        DASHBOARD_DATA_DIR: pathx.join(root, "d"),
+        DASHBOARD_PORT: "0",
+        DASHBOARD_UPDATE_CHECK: "0",
+        CCAM_FORCE_HOST: "1",
+        ...(skip ? { DASHBOARD_SKIP_HOOK_INSTALL: "1" } : {}),
+      },
+      encoding: "utf8",
+      timeout: 4000,
+      killSignal: "SIGTERM",
+    });
+    const installed = fsx.existsSync(pathx.join(root, "claude", "settings.json"));
+    fsx.rmSync(root, { recursive: true, force: true });
+    return { installed, out: r.stdout };
+  };
+  it("skips with DASHBOARD_SKIP_HOOK_INSTALL=1", () => {
+    assert.equal(run(true).installed, false);
+  });
+  it("installs without the flag", () => {
+    assert.equal(run(false).installed, true);
+  });
+});

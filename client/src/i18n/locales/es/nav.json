@@ -140,5 +140,7 @@
   "flowRun": "Ejecución del flujo",
   "models": "Models",
   "suggestions": "Suggestions",
-  "users": "Usuarios"
+  "users": "Usuarios",
+  "login": "Iniciar sesión",
+  "profile": "Perfil"
 }

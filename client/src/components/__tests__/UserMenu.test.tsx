@@ -59,4 +59,19 @@ describe("UserMenu", () => {
     expect(container.querySelector('[aria-label="Kullanıcı menüsü"]')).toBeNull();
     expect(screen.queryByText("Çıkış")).toBeNull();
   });
+
+  it("navigates to /giris after logout", async () => {
+    const assign = vi.fn();
+    vi.stubGlobal("location", { ...window.location, assign });
+    const fetchMock = vi.fn(async (url: string) =>
+      url === "/api/auth/logout"
+        ? new Response(null, { status: 204 })
+        : new Response(JSON.stringify({ user: member, permissions: [], multiUser: true }))
+    );
+    vi.stubGlobal("fetch", fetchMock);
+    render(ui());
+    await userEvent.click(await screen.findByRole("button", { name: "Çıkış" }));
+    await waitFor(() => expect(assign).toHaveBeenCalledWith("/giris"));
+    expect(fetchMock).toHaveBeenCalledWith("/api/auth/logout", { method: "POST" });
+  });
 });

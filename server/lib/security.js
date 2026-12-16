@@ -63,12 +63,6 @@ function isHostAllowed(hostHeader) {
 }
 
 /**
- * Express middleware: reject requests whose Host header isn't loopback (or an
- * operator-allowlisted name). This is the primary defense against DNS-rebinding
- * — a rebound attacker domain arrives with its own Host (e.g. evil.example) and
- * is refused even though the TCP connection is local→local.
- */
-/**
  * Multi-user loopback exemption: behind a same-host reverse proxy a request with no
  * X-Forwarded-For still looks like 127.0.0.1, so trust only a genuinely local call:
  * loopback socket, no proxy headers, loopback Host.
@@ -82,6 +76,12 @@ function isDirectLoopback(req) {
   );
 }
 
+/**
+ * Express middleware: reject requests whose Host header isn't loopback (or an
+ * operator-allowlisted name). This is the primary defense against DNS-rebinding
+ * — a rebound attacker domain arrives with its own Host (e.g. evil.example) and
+ * is refused even though the TCP connection is local→local.
+ */
 function hostGuard(req, res, next) {
   if (isHostAllowed(req.headers.host)) return next();
   return res.status(403).json({ error: { code: "EBADHOST", message: "host not allowed" } });

@@ -140,5 +140,7 @@
   "flowRun": "플로우 실행",
   "models": "Models",
   "suggestions": "Suggestions",
-  "users": "사용자"
+  "users": "사용자",
+  "login": "로그인",
+  "profile": "프로필"
 }

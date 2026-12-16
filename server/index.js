@@ -1661,9 +1661,12 @@ if (require.main === module) {
   // Skipped inside containers (issue #193): a container-internal handler path
   // would poison a bind-mounted host ~/.claude and break every host hook, so
   // hooks must be installed on the host (`npm run install-hooks`).
+  // DASHBOARD_SKIP_HOOK_INSTALL=1 skips it (temp/test instances must not rewrite the real ~/.claude).
   try {
-    const { installHooks, isInsideContainer } = require("../scripts/install-hooks");
-    if (installHooks(true)) {
+    const { installHooks, isInsideContainer, envFlag } = require("../scripts/install-hooks");
+    if (envFlag("DASHBOARD_SKIP_HOOK_INSTALL")) {
+      console.log("Claude Code hooks auto-install skipped (DASHBOARD_SKIP_HOOK_INSTALL).");
+    } else if (installHooks(true)) {
       console.log("Claude Code hooks auto-configured.");
     } else if (isInsideContainer()) {
       console.log(

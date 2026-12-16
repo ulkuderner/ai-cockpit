@@ -3325,6 +3325,8 @@ export interface RemoteSource {
   remote_home: string | null;
   /** Optional remote CODEX_HOME (default `~/.codex`). */
   remote_codex_home: string | null;
+  /** Owning user id (multi-user mode), or null. */
+  user_id?: string | null;
   /** Whether the background poller pulls this source. */
   enabled: boolean;
   /** Last known sync state. */
@@ -3372,6 +3374,8 @@ export interface RemoteSourceInput {
   remote_home?: string | null;
   /** Remote Codex home override; null or omitted means `~/.codex`. */
   remote_codex_home?: string | null;
+  /** Owning user id; null clears. Omit to leave unchanged. */
+  user_id?: string | null;
   /** Whether the background poller should sync this source. Defaults to enabled on create. */
   enabled?: boolean;
 }

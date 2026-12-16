@@ -276,3 +276,23 @@ test("remote source sessions: owner = source user, machine = source label", () =
   assert.equal(row("rs-1").owner_user_id, member.id);
   assert.match(row("rs-1").project_key, /^yerel:buildbox:/);
 });
+
+test("remote source user_id: set, clear, unknown user rejected", async () => {
+  const admin = users.createUser({ email: "a3@profelis.com.tr", role: "admin" });
+  const patch = (body) =>
+    fetch(`${base}/remote-sources/s1`, {
+      method: "PATCH",
+      headers: json(asUser(admin)),
+      body: JSON.stringify(body),
+    });
+  assert.equal((await patch({ user_id: "nope" })).status, 400);
+  const ok = await patch({ user_id: admin.id });
+  assert.equal((await ok.json()).source.user_id, admin.id);
+  assert.equal((await (await patch({ user_id: null })).json()).source.user_id, null);
+});
+
+test("GET /api/me/server-info returns the TLS certificate fingerprint or null", async () => {
+  const r = await fetch(`${base}/me/server-info`, { headers: asUser(member) });
+  assert.equal(r.status, 200);
+  assert.equal((await r.json()).fingerprint, null);
+});

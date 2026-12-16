@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { render, screen, waitFor } from "@testing-library/react";
+import { MemoryRouter } from "react-router";
 import userEvent from "@testing-library/user-event";
 import i18n from "../../i18n";
 import { AuthProvider, useAuth } from "../../lib/auth";
@@ -18,10 +19,12 @@ function Probe() {
   return <span>{can("ayar:yaz") ? "yes" : "no"}</span>;
 }
 const ui = () => (
-  <AuthProvider>
-    <UserMenu />
-    <Probe />
-  </AuthProvider>
+  <MemoryRouter>
+    <AuthProvider>
+      <UserMenu />
+      <Probe />
+    </AuthProvider>
+  </MemoryRouter>
 );
 
 describe("UserMenu", () => {

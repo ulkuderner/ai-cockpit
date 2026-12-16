@@ -57,6 +57,7 @@ function serialize(row, sessionCount = 0) {
     identity_file: row.identity_file,
     remote_home: row.remote_home,
     remote_codex_home: row.remote_codex_home,
+    user_id: row.user_id ?? null,
     enabled: !!row.enabled,
     status: row.status,
     claude_status: row.claude_status,
@@ -76,6 +77,18 @@ function sessionCountsBySource() {
   const map = new Map();
   for (const r of rows) map.set(r.source, r.c);
   return map;
+}
+
+/** Optional owner (`user_id`): null clears, otherwise it must be an existing user. Replies 400 and returns false when invalid. */
+function applyOwner(req, res, id) {
+  const uid = req.body?.user_id;
+  if (uid === undefined) return true;
+  if (uid !== null && (typeof uid !== "string" || !require("../lib/users").getUser(uid))) {
+    res.status(400).json({ error: { code: "INVALID_USER", message: "geçersiz kullanıcı" } });
+    return false;
+  }
+  db.prepare("UPDATE remote_sources SET user_id = ? WHERE id = ?").run(uid, id);
+  return true;
 }
 
 function handleValidation(res, err) {
@@ -114,6 +127,10 @@ router.post("/", (req, res) => {
     v.remoteCodexHome ?? null,
     enabled
   );
+  if (!applyOwner(req, res, id)) {
+    db.prepare("DELETE FROM remote_sources WHERE id = ?").run(id);
+    return;
+  }
   const row = stmts.getRemoteSource.get(id);
   broadcast("remote_source.status", { id, status: row.status });
   res.status(201).json({ source: serialize(row) });
@@ -156,6 +173,7 @@ router.patch("/:id", (req, res) => {
     v.enabled === undefined ? null : v.enabled,
     req.params.id
   );
+  if (!applyOwner(req, res, req.params.id)) return;
   let row = stmts.getRemoteSource.get(req.params.id);
   const connectionChanged = [
     "host",

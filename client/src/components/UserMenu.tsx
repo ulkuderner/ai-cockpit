@@ -1,4 +1,5 @@
 /** @file UserMenu.tsx - signed-in user, role label, logout and the "Benim işlerim / Herkes" switch. */
+import { Link } from "react-router";
 import { useTranslation } from "react-i18next";
 import { useAuth } from "../lib/auth";
 
@@ -44,7 +45,9 @@ export function UserMenu() {
           {t("scope.all")}
         </button>
       </div>
-      <span className="text-sm text-gray-200">{user.name || user.email}</span>
+      <Link to="/profil" className="text-sm text-gray-200 hover:underline">
+        {user.name || user.email}
+      </Link>
       <span className="text-xs text-gray-400 rounded-full border border-border px-2 py-0.5">
         {t(`roles.${user.role}`)}
       </span>

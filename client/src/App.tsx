@@ -82,6 +82,8 @@ import { ActivityFeed } from "./pages/ActivityFeed";
 import { Analytics } from "./pages/Analytics";
 import { Workflows } from "./pages/Workflows";
 import { Settings } from "./pages/Settings";
+import { Users } from "./pages/Users";
+import { Profile } from "./pages/Profile";
 import { CcConfig } from "./pages/CcConfig";
 import { Run } from "./pages/Run";
 import Plan from "./pages/Plan";
@@ -176,6 +178,8 @@ export default function App() {
               <Route path="cc-config" element={<CcConfig />} />
               <Route path="run" element={<Run />} />
               <Route path="settings" element={<Settings />} />
+              <Route path="kullanicilar" element={<Users />} />
+              <Route path="profil" element={<Profile />} />
               <Route path="*" element={<NotFound />} />
             </Route>
           </Routes>

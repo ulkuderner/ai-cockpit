@@ -83,7 +83,8 @@ import {
   Monitor,
   ListChecks,
 } from "lucide-react";
-import { api } from "../lib/api";
+import { api, request } from "../lib/api";
+import { useAuth } from "../lib/auth";
 import type {
   RemoteProvider,
   RemoteProviderStatus,
@@ -107,6 +108,7 @@ const EMPTY_FORM: RemoteSourceInput = {
   identity_file: "",
   remote_home: "",
   remote_codex_home: "",
+  user_id: null,
   enabled: true,
 };
 
@@ -148,6 +150,16 @@ function StatusPill({ status }: { status: RemoteSource["status"] }) {
  */
 export function RemoteSources() {
   const { t } = useTranslation("settings");
+  const { t: ta } = useTranslation("auth");
+  const { multiUser, can } = useAuth();
+  const pickPerson = multiUser && can("kullanici:yonet");
+  const [people, setPeople] = useState<{ id: string; email: string; name: string | null }[]>([]);
+  useEffect(() => {
+    if (pickPerson)
+      request<{ users: typeof people }>("/users")
+        .then((r) => setPeople(r.users))
+        .catch(() => {});
+  }, [pickPerson]);
   const [sources, setSources] = useState<RemoteSource[]>([]);
   const [facetSources, setFacetSources] = useState<string[]>([]);
   const [loading, setLoading] = useState(true);
@@ -237,6 +249,7 @@ export function RemoteSources() {
       identity_file: s.identity_file || "",
       remote_home: s.remote_home || "",
       remote_codex_home: s.remote_codex_home || "",
+      user_id: s.user_id ?? null,
       enabled: s.enabled,
     });
     setEditingId(s.id);
@@ -261,6 +274,8 @@ export function RemoteSources() {
       identity_file: form.identity_file?.trim() ? form.identity_file.trim() : null,
       remote_home: form.remote_home?.trim() ? form.remote_home.trim() : null,
       remote_codex_home: form.remote_codex_home?.trim() ? form.remote_codex_home.trim() : null,
+      // Only the admin selector sends it; otherwise leave the stored owner untouched.
+      ...(pickPerson ? { user_id: form.user_id || null } : {}),
       enabled: form.enabled,
     };
     try {
@@ -549,6 +564,26 @@ export function RemoteSources() {
                 }
               />
             </div>
+            {pickPerson && (
+              <div>
+                <label htmlFor="remote-source-person" className="block text-xs text-gray-500 mb-1">
+                  {ta("remote.person")}
+                </label>
+                <select
+                  id="remote-source-person"
+                  className="input w-full"
+                  value={form.user_id ?? ""}
+                  onChange={(e) => setForm((f) => ({ ...f, user_id: e.target.value || null }))}
+                >
+                  <option value="">{ta("remote.none")}</option>
+                  {people.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.name || p.email}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
             <div>
               <label className="block text-xs text-gray-500 mb-1">
                 {t("remoteSources.fieldIdentity", "Identity file (optional)")}

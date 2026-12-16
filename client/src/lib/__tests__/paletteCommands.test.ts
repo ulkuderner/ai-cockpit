@@ -143,7 +143,11 @@ describe("palette catalog coverage", () => {
   it("offers every route the app registers", () => {
     // `<Route path="x" …>` plus the index route, normalized to a leading slash.
     const routed = captures(appSource, /<Route\s+path="([^"*]+)"/g)
-      .filter((path) => !path.includes(":") && path !== "giris") // login page is not a palette target
+      .filter(
+        (path) =>
+          // Login and the multi-user-only pages (Users, Profile) are not palette targets.
+          !path.includes(":") && !["giris", "kullanicilar", "profil"].includes(path)
+      )
       .map((path) => `/${path}`);
     const covered = PAGE_COMMANDS.map((page) => page.to);
 

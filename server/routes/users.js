@@ -4,6 +4,7 @@
  */
 
 const express = require("express");
+const { X509Certificate } = require("node:crypto");
 const { db } = require("../db");
 const { ROLE_PERMISSIONS } = require("../lib/permissions");
 const {
@@ -91,6 +92,18 @@ me.patch("/", (req, res) => {
     patch[k] = b[k];
   }
   res.json({ user: withProjects(updateUser(u.id, patch)) });
+});
+
+// SHA-256 fingerprint of the HTTPS listener certificate, for `ai-cockpit-agent connect`.
+me.get("/server-info", (_req, res) => {
+  let fingerprint = null;
+  try {
+    const file = process.env.DASHBOARD_TLS_CERT_FILE;
+    if (file) fingerprint = new X509Certificate(require("fs").readFileSync(file)).fingerprint256;
+  } catch {
+    /* unreadable cert: UI shows a placeholder */
+  }
+  res.json({ fingerprint });
 });
 
 me.get("/tokens", (req, res) => {

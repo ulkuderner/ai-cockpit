@@ -59,6 +59,7 @@ import { createPortal } from "react-dom";
 import { NavLink } from "react-router";
 import { AttentionCount } from "./AttentionQueue";
 import { useTranslation } from "react-i18next";
+import { useAuth } from "../lib/auth";
 import {
   LayoutDashboard,
   Columns3,
@@ -67,6 +68,7 @@ import {
   BarChart3,
   Workflow,
   Boxes,
+  UserCog,
   Cpu,
   Lightbulb,
   Play,
@@ -129,6 +131,9 @@ const NAV_KEYS = [
   { to: "/run", icon: Play, key: "nav:run" },
   { to: "/settings", icon: Settings, key: "nav:settings" },
 ] as const;
+
+/** Admin-only entry; shown in multi-user mode when the user holds kullanici:yonet. */
+const USERS_NAV = { to: "/kullanicilar", icon: UserCog, key: "nav:users" } as const;
 
 /** localStorage key remembering whether the sidebar is collapsed. */
 const STORAGE_KEY = "sidebar-collapsed";
@@ -478,6 +483,7 @@ function CollapsedLanguagePicker({
  */
 export function Sidebar({ wsConnected, collapsed, onToggle }: SidebarProps) {
   const { t, i18n } = useTranslation();
+  const { multiUser, can } = useAuth();
   const websiteLabel = "Developed by Caglar Ulkuderner";
   // Track whether nav items are clipped by overflow so we can render
   // chevron affordances pointing toward the hidden items. Recomputed on
@@ -741,30 +747,32 @@ export function Sidebar({ wsConnected, collapsed, onToggle }: SidebarProps) {
           user knows there's more to reach without inspecting the scrollbar. */}
       <div className="flex-1 min-h-0 relative flex">
         <nav ref={navRef} className="flex-1 overflow-y-auto overflow-x-hidden px-2 py-3 space-y-1">
-          {NAV_KEYS.map(({ to, icon: Icon, key }) => {
-            const label = t(key);
-            return (
-              <NavLink
-                key={to}
-                to={to}
-                end={to === "/"}
-                title={collapsed ? label : undefined}
-                className={({ isActive }) =>
-                  `relative flex items-center gap-3 rounded-lg text-sm font-medium transition-colors duration-150 ${
-                    collapsed ? "justify-center px-2 py-2.5" : "px-3 py-2.5"
-                  } ${
-                    isActive
-                      ? "bg-accent/10 text-accent border border-accent/20"
-                      : "text-gray-400 hover:text-gray-200 hover:bg-surface-3 border border-transparent"
-                  }`
-                }
-              >
-                <Icon className="w-4 h-4 flex-shrink-0" />
-                {!collapsed && <span>{label}</span>}
-                {to === "/" && <AttentionCount collapsed={collapsed} />}
-              </NavLink>
-            );
-          })}
+          {(multiUser && can("kullanici:yonet") ? [...NAV_KEYS, USERS_NAV] : NAV_KEYS).map(
+            ({ to, icon: Icon, key }) => {
+              const label = t(key);
+              return (
+                <NavLink
+                  key={to}
+                  to={to}
+                  end={to === "/"}
+                  title={collapsed ? label : undefined}
+                  className={({ isActive }) =>
+                    `relative flex items-center gap-3 rounded-lg text-sm font-medium transition-colors duration-150 ${
+                      collapsed ? "justify-center px-2 py-2.5" : "px-3 py-2.5"
+                    } ${
+                      isActive
+                        ? "bg-accent/10 text-accent border border-accent/20"
+                        : "text-gray-400 hover:text-gray-200 hover:bg-surface-3 border border-transparent"
+                    }`
+                  }
+                >
+                  <Icon className="w-4 h-4 flex-shrink-0" />
+                  {!collapsed && <span>{label}</span>}
+                  {to === "/" && <AttentionCount collapsed={collapsed} />}
+                </NavLink>
+              );
+            }
+          )}
         </nav>
         {!collapsed && navOverflow.up && (
           <button

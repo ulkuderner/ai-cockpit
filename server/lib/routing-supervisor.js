@@ -17,6 +17,8 @@ const TERMINAL = new Set(["completed", "error", "killed"]);
 const MEM_MAX = 1000;
 // runId -> { root, successor }. shortcut: oldest entries are dropped past MEM_MAX, the DB fallback covers them.
 const mem = new Map();
+// rootRunId -> ctx, so abortChain can stop a handoff that is still being prepared. Bounded like mem.
+const chains = new Map();
 
 const warn = (e) => console.warn("routing-supervisor:", e?.message || e);
 function safe(fn, fallback = null) {
@@ -347,6 +349,9 @@ function spawnLink(ctx, index, prep, prompt, pending) {
   );
   ls.runId = h.id;
   if (!ctx.rootRunId) ctx.rootRunId = h.id;
+  ctx.tail = ls;
+  chains.set(ctx.rootRunId, ctx);
+  if (chains.size > MEM_MAX) chains.delete(chains.keys().next().value);
   remember(h.id, { root: ctx.rootRunId, successor: null });
   safe(() =>
     ctx.d.stampRun("dashboard_runs", h.id, { ownerUserId: ctx.ownerUserId, cwd: ctx.cwd })
@@ -441,7 +446,7 @@ async function onLoop(ctx, ls, res) {
   const link = ctx.chain[next.i];
   const prompt = withPitfalls(ctx, link, `${ctx.prompt}\n\n${handoffNote(ls.link, res, git)}`);
   // The run may have finished on its own while we prepared: then no handoff.
-  if (ls.done) return;
+  if (ls.done || ctx.aborted) return;
   // One synchronous step: mark the handoff (so the kill callback is not a user kill), kill, spawn.
   ls.done = true;
   finish(ctx, ls, { outcome: "loop", loop_reason: res.reason, loop_detail: res.detail });
@@ -616,14 +621,25 @@ function watchOnly(ctx0, deps = {}) {
   };
 }
 
+/** Cancel/timeout of a chain: no further handoff may spawn, and the current tail is killed. */
+function abortChain(runId) {
+  const ctx = chains.get(rootOf(runId));
+  if (!ctx) return;
+  ctx.aborted = true;
+  const t = ctx.tail;
+  if (t) safe(() => ctx.d.spawners[t.provider].killRun(t.runId));
+}
+
 function __reset() {
   mem.clear();
+  chains.clear();
 }
 
 module.exports = {
   startChain,
   watchOnly,
   successor,
+  abortChain,
   rootOf,
   toolEventsFromCodexEnvelope,
   toolEventsFromCursorEnvelope,

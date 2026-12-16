@@ -88,6 +88,7 @@ function runClaudeAuto({ prompt, cwd, timeoutMs, headroomProject, ownerUserId },
   // A handoff may have happened since the last poll: walk to the live tail before killing.
   const killTail = () => {
     let n;
+    if (cur) supervisor.abortChain?.(cur); // stops a handoff still being prepared
     while (cur && (n = supervisor.successor(cur))) cur = n;
     if (cur) spawner.killRun(cur);
   };

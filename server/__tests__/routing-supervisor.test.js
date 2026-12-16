@@ -577,3 +577,21 @@ test("handoff to codex passes explicit stricter permissions; untrusted cursor li
     ]
   );
 });
+
+test("abortChain during a pending handoff preparation -> no successor spawned, tail killed", async () => {
+  const f = fakes();
+  let release;
+  f.deps.gitStatus = () => new Promise((r) => (release = r));
+  const h = await S.startChain(base(), f.deps);
+  const first = f.runs[0];
+  first.args.onStatus("running");
+  loop(first);
+  await settle();
+  S.abortChain(h.id);
+  release("");
+  await settle();
+  await settle();
+  assert.equal(f.runs.length, 1);
+  assert.equal(S.successor(h.id), null);
+  assert.ok(f.log.includes(`kill:${h.id}`));
+});

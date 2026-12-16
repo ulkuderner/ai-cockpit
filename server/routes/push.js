@@ -43,7 +43,8 @@ router.post("/send", async (req, res) => {
     //   { native: true|false, pushed: <count>, failed: <count> }
     // so a silent "no subscribers, no Electron host" no-op stops looking like
     // success on the client side.
-    const result = await sendPushToAll(db, title, body);
+    // Manual notice from a settings writer (ayar:yaz): no project data, so every active owner.
+    const result = await sendPushToAll(db, title, body, { everyone: true });
     res.json({ ok: true, ...result });
   } catch (err) {
     res.status(500).json({ error: { message: err.message } });

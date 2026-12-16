@@ -171,14 +171,22 @@ const evaluate = (facts) => produce(facts).filter((s) => !store.isDismissed(s));
 
 /**
  * Local push for newly stale tasks: once per task and last-activity time. No task text is sent, only the task id.
- * `push(title, body)` is injected so tests and index.js choose the transport.
+ * `push(title, body, opts)` is injected so tests and index.js choose the transport; `opts.canSee`
+ * limits it to users who can see the work board (no board -> unrestricted users only).
  */
-async function sweep({ collectImpl = collect, push } = {}) {
+async function sweep({ collectImpl = collect, push, boardCfg } = {}) {
   const cards = evaluate(await collectImpl()).filter((s) => s.rule === "stale-task");
+  const { canSeeBoard } = require("../scope");
+  const cfg = boardCfg !== undefined ? boardCfg : require("../community").readConfig();
+  const opts = { canSee: (user) => canSeeBoard(user, cfg) };
   let sent = 0;
   for (const s of cards) {
     if (!store.markNotified(s.id, s.signature)) continue;
-    await push("Sahipsiz görev", `${s.params.task} numaralı görevde uzun süredir hareket yok.`);
+    await push(
+      "Sahipsiz görev",
+      `${s.params.task} numaralı görevde uzun süredir hareket yok.`,
+      opts
+    );
     sent += 1;
   }
   return sent;

@@ -6,7 +6,12 @@
 const { WebSocketServer } = require("ws");
 const { isMultiUser, userFromRequest, sessionUser } = require("./lib/auth");
 const { canSeeProject, projectKeyForPayload } = require("./lib/scope");
-const { isHostAllowed, isWebSocketAuthorized } = require("./lib/security");
+const {
+  isHostAllowed,
+  isWebSocketAuthorized,
+  isLoopbackHostname,
+  allowedHostnames,
+} = require("./lib/security");
 
 let wss = null;
 
@@ -30,14 +35,12 @@ function initWebSocket(server) {
       socket.destroy();
     };
     if (!isHostAllowed(req.headers.host)) return reject(403, "Forbidden");
-    let user = null;
+    // Token header -> SYSTEM_USER, cookie -> its user; null for a single-user socket without a token header.
+    const user = userFromRequest(req);
     if (isMultiUser()) {
-      user = userFromRequest(req);
       if (!user) return reject(401, "Unauthorized");
       // Cookie upgrades must come from an allowed page (cross-site WebSocket hijacking); token auth is exempt.
-      if (req.authVia === "cookie" && !originAllowed(req.headers.origin)) {
-        return reject(403, "Forbidden");
-      }
+      if (req.authVia === "cookie" && !originAllowed(req)) return reject(403, "Forbidden");
     } else if (!isWebSocketAuthorized(req)) return reject(401, "Unauthorized");
     wss.handleUpgrade(req, socket, head, (ws) => {
       ws.user = user;
@@ -67,8 +70,9 @@ function initWebSocket(server) {
       clearInterval(interval);
       return;
     }
+    const scoped = isMultiUser();
     wss.clients.forEach((ws) => {
-      if (sessionEnded(ws)) return;
+      if (scoped && sessionEnded(ws)) return;
       if (!ws.isAlive) {
         ws.terminate();
         return;
@@ -86,18 +90,28 @@ function initWebSocket(server) {
   return wss;
 }
 
-function originAllowed(origin) {
+/** Loopback origins must equal the request Host (port included); others must be on the allowlist. */
+function originAllowed(req) {
+  let origin;
   try {
-    return isHostAllowed(new URL(origin).host);
+    origin = new URL(req.headers.origin);
   } catch {
     return false; // missing, "null" or malformed
   }
+  if (isLoopbackHostname(origin.hostname)) {
+    return origin.host === String(req.headers.host || "").toLowerCase();
+  }
+  const names = allowedHostnames(); // an entry with a port must match the port too
+  return names.includes(origin.hostname) || names.includes(origin.host);
 }
 
-/** Re-checks a cookie socket: refreshes ws.user, or closes it once logged out, expired or deactivated. */
+/**
+ * Multi-user re-check: token-header sockets stay; cookie sockets refresh ws.user. Anything else
+ * (logged out, expired, deactivated, or opened back in single-user mode) is closed.
+ */
 function sessionEnded(ws) {
-  if (!ws.sessionHash) return false;
-  const user = sessionUser(ws.sessionHash);
+  if (ws.user?.system) return false;
+  const user = ws.sessionHash && sessionUser(ws.sessionHash);
   if (user) {
     ws.user = user;
     return false;

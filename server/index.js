@@ -612,9 +612,9 @@ function startBackgroundServices() {
     const { sendPushToAll } = require("./lib/push");
     setInterval(
       () => {
-        sweep({ push: (title, body) => sendPushToAll(require("./db").db, title, body) }).catch(
-          (err) => console.warn("suggestion sweep failed:", err.message)
-        );
+        sweep({
+          push: (title, body, opts) => sendPushToAll(require("./db").db, title, body, opts),
+        }).catch((err) => console.warn("suggestion sweep failed:", err.message));
       },
       5 * 60 * 1000
     ).unref();

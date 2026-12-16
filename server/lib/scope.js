@@ -85,11 +85,19 @@ function canSeeRow(user, table, id) {
 }
 
 /**
+ * Broadcast types with no project data that go to every user: the app update notice and the
+ * "all alerts acknowledged" nudge (an alert row carries session_id and is resolved instead).
+ * Any other type is default closed.
+ */
+const SYSTEM_EVENT_TYPES = new Set(["update_status", "alert_updated"]);
+
+/**
  * Project of a broadcast/push payload. undefined = system event (everyone), null = project unknown
- * (unrestricted users only). Order: data.project_key, the session, then the run tables.
+ * (unrestricted users only). Order: data.project_key, the session, then the run tables; with no ids,
+ * only SYSTEM_EVENT_TYPES are undefined.
  */
 function projectKeyForPayload(type, data) {
-  if (!data || typeof data !== "object") return undefined;
+  if (!data || typeof data !== "object") data = {};
   if ("project_key" in data) return data.project_key ?? null;
   const t = String(type || "");
   const sid =
@@ -110,7 +118,8 @@ function projectKeyForPayload(type, data) {
     }
     return null;
   }
-  return undefined;
+  if ("session_id" in data) return null;
+  return SYSTEM_EVENT_TYPES.has(type) ? undefined : null;
 }
 
 /** Project keys of the work board: its hosted repo and its local checkout. */
@@ -140,4 +149,5 @@ module.exports = {
   assertCwdAllowed,
   canSeeRow,
   projectKeyForPayload,
+  SYSTEM_EVENT_TYPES,
 };

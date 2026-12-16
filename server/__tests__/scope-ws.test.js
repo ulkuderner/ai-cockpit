@@ -35,7 +35,6 @@ const { seedTwoProjects, P1, P2 } = require("./helpers/two-projects");
 let server, port, f;
 const ORIGIN = () => `http://127.0.0.1:${port}`;
 before(async () => {
-  f = seedTwoProjects(db);
   server = await startServer(createApp(), 0);
   port = server.address().port;
 });
@@ -50,9 +49,9 @@ after(async () => {
 const cookieFor = (u) => auth.createSession(u.id).cookieValue;
 
 /** Open a socket; resolves { ws, msgs } once open, or { status } when the upgrade is refused. */
-function connect(headers) {
+function connect(headers, query = "") {
   return new Promise((resolve) => {
-    const ws = new WebSocket(`ws://127.0.0.1:${port}/ws`, { headers });
+    const ws = new WebSocket(`ws://127.0.0.1:${port}/ws${query}`, { headers });
     const msgs = [];
     ws.on("message", (m) => msgs.push(JSON.parse(String(m))));
     ws.on("open", () => resolve({ ws, msgs }));
@@ -70,11 +69,34 @@ async function flush(...clients) {
   const seen = (c) => c.msgs.some((m) => m.data?.tag === tag);
   for (let i = 0; i < 200 && !clients.every(seen); i++) await new Promise((r) => setTimeout(r, 5));
   return clients.map((c) => {
-    const out = c.msgs.filter((m) => m.type !== "update_status").map((m) => m.data.session_id);
+    const out = c.msgs
+      .filter((m) => m.type !== "update_status")
+      .map((m) => m.data.session_id ?? m.type);
     c.msgs.length = 0;
     return out;
   });
 }
+
+// Runs first: the users table is still empty, so these sockets open in single-user mode.
+test("single-user sockets are closed once users exist, unless they used a token header", async () => {
+  const token = "s".repeat(32);
+  process.env.DASHBOARD_TOKEN = token;
+  let header, query;
+  try {
+    header = await connect({ "x-dashboard-token": token });
+    query = await connect({}, `?token=${token}`);
+  } finally {
+    delete process.env.DASHBOARD_TOKEN;
+  }
+  assert.ok(header.ws && query.ws);
+  f = seedTwoProjects(db);
+  const closed = once(query.ws, "close");
+  const [h] = await flush(header);
+  await closed;
+  assert.deepEqual(h, []);
+  assert.equal(header.ws.readyState, WebSocket.OPEN);
+  header.ws.close();
+});
 
 test("projectKeyForPayload resolves direct keys, sessions and runs", () => {
   assert.equal(projectKeyForPayload("session_updated", { id: "x", project_key: P2 }), P2);
@@ -89,7 +111,11 @@ test("projectKeyForPayload resolves direct keys, sessions and runs", () => {
   assert.equal(projectKeyForPayload("x", { run_id: f.p2Flow }), P2);
   assert.equal(projectKeyForPayload("run_stream", { id: "unknown-run" }), null);
   assert.equal(projectKeyForPayload("update_status", { version: 1 }), undefined);
-  assert.equal(projectKeyForPayload("alert_triggered", { session_id: null }), undefined);
+  assert.equal(projectKeyForPayload("alert_updated", { acked_all: true }), undefined);
+  assert.equal(projectKeyForPayload("alert_updated", { id: 3, session_id: null }), null);
+  assert.equal(projectKeyForPayload("alert_triggered", { session_id: null }), null);
+  assert.equal(projectKeyForPayload("brand_new_type", { foo: 1 }), null);
+  assert.equal(projectKeyForPayload("import.progress", { importId: "i" }), null);
 });
 
 test("broadcast: member gets P1 only, admin gets P1, P2 and project-less", async () => {
@@ -99,8 +125,9 @@ test("broadcast: member gets P1 only, admin gets P1, P2 and project-less", async
   broadcast("new_event", { session_id: f.p2Session });
   broadcast("agent_updated", { session_id: f.p1Session });
   broadcast("new_event", { session_id: f.nullSession });
+  broadcast("brand_new_type", { foo: 1 }); // unknown type: default closed
   const [a, m] = await flush(admin, member);
-  assert.deepEqual(a, [f.p2Session, f.p1Session, f.nullSession]);
+  assert.deepEqual(a, [f.p2Session, f.p1Session, f.nullSession, "brand_new_type"]);
   assert.deepEqual(m, [f.p1Session]);
 
   // Revoking P1 while connected takes effect on the next broadcast (scopeFor is uncached).
@@ -121,6 +148,8 @@ test("multi-user mode: upgrade without a cookie is refused", async () => {
 test("cookie upgrade checks Origin; sibling subdomains and missing Origin are refused", async () => {
   assert.equal((await asUser(f.member, "https://evil.example")).status, 403);
   assert.equal((await asUser(f.member, "https://x.profelis.com.tr")).status, 403);
+  assert.equal((await asUser(f.member, "http://127.0.0.1:1")).status, 403); // other loopback port
+  assert.equal((await asUser(f.member, `http://localhost:${port + 1}`)).status, 403);
   assert.equal((await connect({ cookie: `cockpit_session=${cookieFor(f.member)}` })).status, 403);
   const ok = await asUser(f.member, "https://kokpit.profelis.com.tr");
   assert.ok(ok.ws);
@@ -192,7 +221,31 @@ test("push: subscription stores the owner; sends are filtered by project and act
       "https://push.test/admin",
       "https://push.test/member",
     ]);
-    assert.deepEqual(await run(), ["https://push.test/admin", "https://push.test/member"]);
+    assert.deepEqual(await run(), ["https://push.test/admin"]); // no key: unrestricted only
+    assert.deepEqual(await run({ everyone: true }), [
+      "https://push.test/admin",
+      "https://push.test/member",
+    ]);
+    // Stale-task push is scoped to the board's project.
+    const inputs = require("../lib/suggestions/inputs");
+    const stale = (id) => ({ tasks: [{ id, owner: "ben", stale: true, lastActivityAt: "t" }] });
+    const viaSweep = async (id, boardCfg) => {
+      let opts;
+      await inputs.sweep({
+        collectImpl: async () => stale(id),
+        boardCfg,
+        push: async (_t, _b, o) => (opts = o),
+      });
+      return run(opts);
+    };
+    assert.deepEqual(await viaSweep("7", { provider: "github", repo: "acme/p2" }), [
+      "https://push.test/admin",
+    ]);
+    assert.deepEqual(await viaSweep("8", { provider: "github", repo: "acme/p1" }), [
+      "https://push.test/admin",
+      "https://push.test/member",
+    ]);
+    assert.deepEqual(await viaSweep("9", null), ["https://push.test/admin"]);
     users.updateUser(f.member.id, { active: 0 });
     assert.deepEqual(await run({ projectKey: P1 }), ["https://push.test/admin"]);
     users.updateUser(f.member.id, { active: 1 });

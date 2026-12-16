@@ -85,17 +85,25 @@ function showNativeNotificationIfElectron(title, body) {
  * Returns `{ native, pushed, failed }` so the caller can surface what actually
  * happened in its API response — silent failures stop looking like success.
  *
- * `projectKey` follows projectKeyForPayload: undefined = system notice for everyone, null = only
- * unrestricted users. In multi-user mode subscriptions without an active owner are skipped.
+ * Default closed in multi-user mode: only subscriptions with an active owner, and only owners who
+ * pass `canSee(owner)` or, without it, see `projectKey` (null/omitted = unrestricted users only).
+ * `everyone: true` opts into a notice for every active owner.
  */
-async function sendPushToAll(db, title, body, { projectKey } = {}) {
+async function sendPushToAll(
+  db,
+  title,
+  body,
+  { projectKey = null, canSee, everyone = false } = {}
+) {
   const native = showNativeNotificationIfElectron(title, body);
 
   let subscriptions = db.prepare("SELECT * FROM push_subscriptions").all();
   if (hasUsers()) {
     subscriptions = subscriptions.filter((sub) => {
       const owner = sub.user_id && getUser(sub.user_id);
-      return !!owner?.active && (projectKey === undefined || canSeeProject(owner, projectKey));
+      if (!owner?.active) return false;
+      if (everyone) return true;
+      return canSee ? canSee(owner) : canSeeProject(owner, projectKey);
     });
   }
   if (subscriptions.length === 0) {

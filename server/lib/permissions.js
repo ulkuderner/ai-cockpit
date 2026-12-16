@@ -64,7 +64,9 @@ const ROUTE_TABLE = [
 
 function matchRoute(method, path) {
   const m = method === "HEAD" ? "GET" : method;
-  return ROUTE_TABLE.find((r) => (r.method === "*" || r.method === m) && r.pattern.test(path));
+  // Express routes case-insensitively, so match lowercased (all patterns are lowercase).
+  const p = path.toLowerCase();
+  return ROUTE_TABLE.find((r) => (r.method === "*" || r.method === m) && r.pattern.test(p));
 }
 
 function requirePermission(req, res, next) {

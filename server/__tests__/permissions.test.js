@@ -116,5 +116,10 @@ test("multi-user: role enforcement", async () => {
   assert.notEqual((await call(member, "POST", "/community/tasks/1/review/decision")).status, 403);
   assert.equal((await call(member, "GET", "/headroom/config")).status, 403);
   assert.notEqual((await call(member, "GET", "/headroom/savings")).status, 403);
+  assert.equal((await call(member, "PUT", "/community/CONFIG")).status, 403);
+  assert.equal((await call(member, "PUT", "/Plan/Config")).status, 403);
+  assert.equal((await call(viewer, "GET", "/Community/Dirs")).status, 403);
+  assert.equal((await call(member, "GET", "/HEADROOM/config")).status, 403);
+  assert.equal((await call(member, "GET", "/Settings/info")).status, 403);
   assert.throws(() => ROLE_PERMISSIONS.viewer.push("x"));
 });

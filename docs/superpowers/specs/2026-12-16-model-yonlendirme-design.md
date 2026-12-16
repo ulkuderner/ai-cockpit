@@ -143,7 +143,7 @@ Sonuç olarak `null` ya da `{ reason, detail }` döner.
 
 **Kullanıcı kararı, üç ölçüt.** Eşikler `routing.loop` alanından ayarlanır:
 
-1. `repeat`: son `repeat_window` araç çağrısının en az `repeat_count` tanesinde araç adı ve `inputKey` aynı.
+1. `repeat`: son `repeat_window` araç çağrısının en az `repeat_count` tanesinde araç adı ve `inputKey` aynı. Başarılı bir dosya değişikliği pencereyi sıfırlar; yoksa "düzenle, test et" döngüsü sağlıklı koşuyu öldürür (Fable kararı, kullanıcı ölçütünü daraltır).
 2. `error`: aynı hata metni art arda `error_repeat` kez dönmüş.
 3. `idle`: son `idle_minutes` dakikada en az `idle_tokens` token harcanmış ve hiç dosya değişikliği olmamış. Dosya değişikliği `Edit`, `Write`, `MultiEdit` ya da `NotebookEdit` başarıyla dönünce sayılır.
 
@@ -184,7 +184,7 @@ Bekçinin hiçbir yolu hata fırlatmaz. İçerideki her hata yakalanır ve logla
 
 **Fable kararı, istisnalar:**
 
-- **Elle seçilmiş model:** otomatik devretme yapılmaz. Tespit, durdurma, uyarı ve kayıt yine çalışır.
+- **Elle seçilmiş model:** koşu durdurulmaz ve devredilmez. Yalnız tespit, uyarı ve kayıt (`loop_reason` dolu) çalışır. Yönlendirme yapılandırılmamış kurulumda elle koşuyu öldürmek davranış değişikliği olurdu (Fable kararı, ilk turdaki "durdur" kararını düzeltir).
 - **`conversation` modu:** otomatik devretme yapılmaz, koşu durur ve uyarı çıkar. Kullanıcı canlı konuştuğu için iş yarıda başka modele geçmez.
 
 **Terminal oturumu, Kullanıcı kararı: yalnız uyarı.** Mevcut uyarı motorunun eşleme, bekleme ve push yolu kullanılır. Bunun için yeni bir kural türü eklenir: `loop`. Yapılandırmasında `criteria` alanı (`["repeat","error","idle"]` alt kümesi) bulunur.

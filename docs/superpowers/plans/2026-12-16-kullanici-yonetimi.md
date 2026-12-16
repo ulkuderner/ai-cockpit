@@ -19,7 +19,7 @@
 - Roller: `admin`, `lead`, `member`, `viewer`. Arayüzde görünen adları: Yönetici, Ekip lideri, Üye, İzleyici.
 - Tabloda karşılığı olmayan uç 403 döner. Kapsam dışındaki bir kaydın detayı istenirse 404 döner.
 - `users` tablosu boşken bütün mevcut testler değişmeden geçmelidir.
-- Repoda ve commit'lerde HugVet veya GGVet adı geçmez. Commit'lerde AI imzası ya da Co-Authored-By satırı bulunmaz. `--no-verify` kullanılmaz.
+- Repoda ve commit'lerde başka iç projelerin adı geçmez. Commit'lerde AI imzası ya da Co-Authored-By satırı bulunmaz. `--no-verify` kullanılmaz.
 - Arayüz metinleri `client/src/i18n/locales/{tr,en}/` altına yazılır.
 - Testler: sunucu için `npm run test:server` (`node --test`), istemci için `npm run test:client`. Tam paket `npm test` ile çalışır.
 

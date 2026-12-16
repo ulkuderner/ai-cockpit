@@ -51,7 +51,7 @@ Teknik olarak çalışsa bile şunlar başarısızlık sayılır:
 - Google client ID ve secret'ı kullanıcı sağlar. `~/.ai-cockpit/` altında bir yapılandırma dosyasından ya da ortam değişkeninden okunur. Repoya girmez.
 - Mevcut güvenlik katmanı (`server/lib/security.js`: Host izin listesi, CORS, `tokenGuard`, `hookGuard`, `remotePushGuard`) korunur. Yeni katman onun üstüne gelir.
 - Pre-commit kancası tam test paketini çalıştırır. `--no-verify` kullanılmaz.
-- Repoda ve commit'lerde HugVet veya GGVet adı geçmez. Commit'lerde AI imzası bulunmaz.
+- Repoda ve commit'lerde başka iç projelerin adı geçmez. Commit'lerde AI imzası bulunmaz.
 - Arayüz metinleri i18n dosyalarına girer (tr ve en).
 
 ## Seçilen yaklaşım ve diğerleri

@@ -130,6 +130,12 @@ function spawnerFor(provider) {
 function allLiveRuns() {
   return [...claudeRuns.listRuns(), ...codexRuns.listRuns(), ...cursorRuns.listRuns()];
 }
+// Live runs the caller may see (same filter as GET /), for 429 responses.
+const visibleRunning = (user) =>
+  allLiveRuns().filter(
+    (r) =>
+      (r.status === "running" || r.status === "spawning") && canSeeRow(user, "dashboard_runs", r.id)
+  );
 function totalLiveCount() {
   return claudeRuns.liveCount() + codexRuns.liveCount() + cursorRuns.liveCount();
 }
@@ -535,7 +541,7 @@ router.post("/", async (req, res) => {
       if (err.code === "ECONCURRENCY")
         return res.status(429).json({
           error: { code: err.code, message: err.message },
-          running: allLiveRuns().filter((r) => r.status === "running" || r.status === "spawning"),
+          running: visibleRunning(req.user),
         });
       if (err.code === "ELABEL" || err.code === "ENOLINK")
         return res.status(err.status).json({ error: { code: err.code, message: err.message } });
@@ -554,9 +560,7 @@ router.post("/", async (req, res) => {
     if (totalLiveCount() >= claudeRuns.getMaxConcurrent()) {
       const err = new Error(`concurrency limit ${claudeRuns.getMaxConcurrent()} reached`);
       err.code = "ECONCURRENCY";
-      err.running = allLiveRuns().filter(
-        (run) => run.status === "running" || run.status === "spawning"
-      );
+      err.running = visibleRunning(req.user);
       throw err;
     }
     // Manual runs are never stopped; the watcher only detects, records and alerts.

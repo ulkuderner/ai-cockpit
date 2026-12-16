@@ -85,6 +85,12 @@ function runClaudeAuto({ prompt, cwd, timeoutMs, headroomProject, ownerUserId },
   let done = false;
   let settle;
   const sid = () => (cur ? (spawner.getRun(cur)?.sessionId ?? null) : null);
+  // A handoff may have happened since the last poll: walk to the live tail before killing.
+  const killTail = () => {
+    let n;
+    while (cur && (n = supervisor.successor(cur))) cur = n;
+    if (cur) spawner.killRun(cur);
+  };
   const finish = (exitCode) => {
     if (done) return;
     done = true;
@@ -116,14 +122,15 @@ function runClaudeAuto({ prompt, cwd, timeoutMs, headroomProject, ownerUserId },
           if (next) cur = next;
           else finish(r.exitCode ?? 1);
         }, POLL_MS);
+        // The timeout starts once startChain has resolved (the first link is up).
         timer = setTimeout(() => {
-          spawner.killRun(cur);
+          killTail();
           finish(TIMEOUT_EXIT);
         }, timeoutMs);
       }, reject);
   });
   const kill = () => {
-    if (cur) spawner.killRun(cur);
+    killTail();
     finish(1);
   };
   return { promise, kill };

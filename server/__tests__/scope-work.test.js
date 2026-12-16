@@ -464,3 +464,25 @@ test("fix round 1: memory map checks cwds on disk and scopes read counts", async
   const am = await getJson("/memory-map", f.admin);
   assert.equal(am.files.find((x) => x.path === p1File).reads, 1);
 });
+
+test("429 concurrency response lists only runs the caller can see", async () => {
+  const claudeRuns = require("../lib/run-spawner");
+  const { listRuns, getMaxConcurrent } = claudeRuns;
+  claudeRuns.listRuns = () => [
+    { id: f.p1Run, status: "running" },
+    { id: f.p2Run, status: "running" },
+  ];
+  claudeRuns.getMaxConcurrent = () => 0;
+  try {
+    for (const model of [undefined, "auto"]) {
+      const res = await send("POST", "/run", f.member, { prompt: "hi", cwd: p1dir, model });
+      assert.equal(res.status, 429, String(model));
+      const ids = (await res.json()).running.map((r) => r.id);
+      assert.ok(ids.includes(f.p1Run), String(model));
+      assert.ok(!ids.includes(f.p2Run), String(model));
+    }
+  } finally {
+    claudeRuns.listRuns = listRuns;
+    claudeRuns.getMaxConcurrent = getMaxConcurrent;
+  }
+});

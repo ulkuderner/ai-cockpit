@@ -92,3 +92,49 @@ test("parse: model auto only on claude steps", () => {
   assert.throws(() => parseFlow(y("codex")), /auto/);
   assert.doesNotThrow(() => parseFlow(y("claude")));
 });
+
+test("auto: kill() right after a handoff kills the live successor", async () => {
+  mock.timers.enable({ apis: ["setInterval", "setTimeout"] });
+  const f = fakes({
+    runs: { r0: { status: "killed" }, r1: { status: "running" } },
+    succ: { r0: "r1" },
+  });
+  const r = runClaude(opts, f);
+  await flush();
+  r.kill();
+  await r.promise;
+  assert.deepEqual(f.killed, ["r1"]);
+});
+
+test("auto: timeout before the first poll kills the live successor", async () => {
+  mock.timers.enable({ apis: ["setInterval", "setTimeout"] });
+  const f = fakes({
+    runs: { r0: { status: "killed" }, r1: { status: "running" } },
+    succ: { r0: "r1" },
+  });
+  const r = runClaude({ ...opts, timeoutMs: 1000 }, f);
+  await flush();
+  mock.timers.tick(1000);
+  assert.equal((await r.promise).exitCode, 124);
+  assert.deepEqual(f.killed, ["r1"]);
+});
+
+// Real behavior: the supervisor sets the successor in the same synchronous step as the kill, so
+// a poller never sees "killed" with the successor still pending; null-then-set is not modelled.
+test("auto: killed with successor already set on the same tick switches, does not fail", async () => {
+  mock.timers.enable({ apis: ["setInterval", "setTimeout"] });
+  const f = fakes({
+    runs: { r0: { status: "killed", exitCode: 143 }, r1: { status: "running" } },
+    succ: { r0: "r1" },
+  });
+  const r = runClaude(opts, f);
+  let settled = false;
+  r.promise.then(() => (settled = true));
+  await flush();
+  mock.timers.tick(2000);
+  await flush();
+  assert.equal(settled, false);
+  f.runs.r1 = { status: "completed", exitCode: 0 };
+  mock.timers.tick(2000);
+  assert.equal((await r.promise).exitCode, 0);
+});

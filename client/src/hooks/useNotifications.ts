@@ -125,13 +125,14 @@ function loadPrefs(): NotifPrefs {
 async function notify(title: string, body: string) {
   if (!("Notification" in window) || Notification.permission !== "granted") return;
   try {
-    await fetch("/api/push/send", {
+    const res = await fetch("/api/push/send", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ title, body }),
     });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
   } catch {
-    // Server unreachable - fall back to local notification
+    // Server unreachable or refused - fall back to local notification
     try {
       if ("serviceWorker" in navigator) {
         const registration = await navigator.serviceWorker.ready;

@@ -45,3 +45,19 @@ test("unknown email exits 1", () => {
   assert.equal(r.status, 1);
   assert.match(r.stderr, /Kullanıcı bulunamadı/);
 });
+
+test("add accepts --role before or after the email", () => {
+  assert.equal(run("add", "--role", "admin", "d@profelis.com.tr").status, 0);
+  assert.equal(run("add", "e@profelis.com.tr", "--role", "admin").status, 0);
+  assert.match(run("list").stdout, /d@profelis\.com\.tr\s+admin/);
+  assert.match(run("list").stdout, /e@profelis\.com\.tr\s+admin/);
+});
+
+test("add without an email fails and creates no user", () => {
+  const before = run("list").stdout;
+  const r = run("add", "--role", "admin");
+  assert.equal(r.status, 1);
+  assert.match(r.stderr, /e-posta/i);
+  assert.equal(run("list").stdout, before);
+  assert.doesNotMatch(before, /--role/);
+});

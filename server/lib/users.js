@@ -111,14 +111,16 @@ const revokeAgentToken = (userId, id) =>
 function userForAgentToken(token) {
   if (typeof token !== "string" || !token) return null;
   const row = db
-    .prepare("SELECT id, user_id FROM agent_tokens WHERE token_hash = ? AND revoked_at IS NULL")
+    .prepare(
+      "SELECT id, user_id, label FROM agent_tokens WHERE token_hash = ? AND revoked_at IS NULL"
+    )
     .get(hashSecret(token));
   const user = row && getUser(row.user_id);
   if (!user || !user.active) return null;
   db.prepare(
     "UPDATE agent_tokens SET last_used_at = strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id = ?"
   ).run(row.id);
-  return user;
+  return { ...user, agentLabel: row.label || null };
 }
 
 /** Owner for unauthenticated local data: the localOwnerEmail user, or null. */

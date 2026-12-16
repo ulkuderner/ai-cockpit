@@ -39,7 +39,9 @@ function projectKey({ remoteUrl, cwd, machine } = {}) {
   try {
     return `yerel:${machine || os.hostname()}:${repoKey(cwd)}`;
   } catch {
-    return null; // cwd no longer exists
+    // Not on this disk: another machine's path (agent token, SSH source) is kept verbatim under
+    // that machine's name; without a machine the cwd simply no longer exists.
+    return machine ? `yerel:${machine}:${cwd.replace(/\/+$/, "") || "/"}` : null;
   }
 }
 

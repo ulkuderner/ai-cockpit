@@ -74,4 +74,34 @@ describe("UserMenu", () => {
     await waitFor(() => expect(assign).toHaveBeenCalledWith("/giris"));
     expect(fetchMock).toHaveBeenCalledWith("/api/auth/logout", { method: "POST" });
   });
+
+  it("drops this browser's push subscription before logging out", async () => {
+    vi.stubGlobal("location", { ...window.location, assign: vi.fn() });
+    const unsubscribe = vi.fn(async () => true);
+    const sub = { endpoint: "https://push.test/e1", unsubscribe };
+    vi.stubGlobal("navigator", {
+      ...navigator,
+      serviceWorker: {
+        ready: Promise.resolve({ pushManager: { getSubscription: async () => sub } }),
+      },
+    });
+    const calls: string[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string, init?: RequestInit) => {
+        calls.push(`${init?.method ?? "GET"} ${url}`);
+        return url === "/api/auth/me"
+          ? new Response(JSON.stringify({ user: member, permissions: [], multiUser: true }))
+          : new Response("{}");
+      })
+    );
+    render(ui());
+    await userEvent.click(await screen.findByRole("button", { name: "Çıkış" }));
+    await waitFor(() => expect(calls).toContain("POST /api/auth/logout"));
+    expect(unsubscribe).toHaveBeenCalled();
+    expect(calls.indexOf("DELETE /api/push/subscribe")).toBeGreaterThan(-1);
+    expect(calls.indexOf("DELETE /api/push/subscribe")).toBeLessThan(
+      calls.indexOf("POST /api/auth/logout")
+    );
+  });
 });

@@ -18,12 +18,15 @@ const checkRole = (r) => ROLES.includes(r) || fail(`Geçersiz rol: ${r} (${ROLES
 const need = (email) => findUserByEmail(email) || fail(`Kullanıcı bulunamadı: ${email}`);
 
 const [cmd, ...args] = process.argv.slice(2);
-if (cmd === "add" && args[0]) {
+if (cmd === "add") {
   const i = args.indexOf("--role");
-  const role = i > 0 ? args[i + 1] : "member";
+  const role = i >= 0 ? args[i + 1] : "member";
+  // The email is the first argument that is neither a flag nor the --role value.
+  const email = args.find((a, j) => !a.startsWith("--") && (i < 0 || j !== i + 1));
+  if (!email || !email.includes("@")) fail(`Geçerli bir e-posta adresi gerekli.\n${USAGE}`);
   checkRole(role);
-  if (findUserByEmail(args[0])) fail(`Kullanıcı zaten var: ${args[0]}`);
-  const u = createUser({ email: args[0], role });
+  if (findUserByEmail(email)) fail(`Kullanıcı zaten var: ${email}`);
+  const u = createUser({ email, role });
   console.log(`Eklendi: ${u.email} (${u.role})`);
 } else if (cmd === "list") {
   for (const u of listUsers())

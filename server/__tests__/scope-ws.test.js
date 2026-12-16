@@ -253,3 +253,31 @@ test("push: subscription stores the owner; sends are filtered by project and act
     webpush.sendNotification = real;
   }
 });
+
+test("push/send relays only to the caller's own subscriptions", async () => {
+  // Subscriptions from the previous test: push.test/admin (admin), push.test/member (member).
+  const relay = (u) =>
+    fetch(`${ORIGIN()}/api/push/send`, {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        cookie: `cockpit_session=${cookieFor(u)}`,
+        origin: ORIGIN(),
+      },
+      body: JSON.stringify({ title: "P2 oturumu", body: "gizli özet" }),
+    });
+  const real = webpush.sendNotification;
+  const sent = [];
+  webpush.sendNotification = async (sub) => sent.push(sub.endpoint);
+  try {
+    const m = await relay(f.member);
+    assert.equal(m.status, 200);
+    assert.deepEqual(sent, ["https://push.test/member"]);
+    sent.length = 0;
+    const a = await relay(f.admin);
+    assert.equal(a.status, 200);
+    assert.deepEqual(sent, ["https://push.test/admin"]);
+  } finally {
+    webpush.sendNotification = real;
+  }
+});

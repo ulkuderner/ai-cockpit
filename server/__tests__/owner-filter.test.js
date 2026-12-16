@@ -57,9 +57,25 @@ test("run history: owner=me keeps only my runs, default keeps all visible", asyn
   );
 });
 
-test("live run list accepts owner=me", async () => {
-  const r = await getJson("/run?owner=me", f.member);
-  assert.deepEqual(r.items, []);
+test("live run list: owner=me drops someone else's run in the same project", async () => {
+  const spawner = require("../lib/run-spawner");
+  const real = spawner.listRuns;
+  spawner.listRuns = () => [
+    { id: "p1-run", status: "running" },
+    { id: "p1-run-other", status: "running" },
+  ];
+  try {
+    const all = await getJson("/run", f.member);
+    assert.deepEqual(all.items.map((r) => r.id).sort(), ["p1-run", "p1-run-other"]);
+    const mine = await getJson("/run?owner=me", f.member);
+    assert.deepEqual(
+      mine.items.map((r) => r.id),
+      ["p1-run"]
+    );
+    assert.equal(mine.activeCount, 1);
+  } finally {
+    spawner.listRuns = real;
+  }
 });
 
 test("flow runs: owner=me keeps only my runs", async () => {

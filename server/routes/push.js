@@ -43,8 +43,13 @@ router.post("/send", async (req, res) => {
     //   { native: true|false, pushed: <count>, failed: <count> }
     // so a silent "no subscribers, no Electron host" no-op stops looking like
     // success on the client side.
-    // Manual notice from a settings writer (ayar:yaz): no project data, so every active owner.
-    const result = await sendPushToAll(db, title, body, { everyone: true });
+    // Browser relay of the caller's own WS events: the body can carry session text, so in
+    // multi-user mode it goes only to the caller's own subscriptions (system token: everyone).
+    const opts =
+      req.user && !req.user.system
+        ? { canSee: (owner) => owner.id === req.user.id }
+        : { everyone: true };
+    const result = await sendPushToAll(db, title, body, opts);
     res.json({ ok: true, ...result });
   } catch (err) {
     res.status(500).json({ error: { message: err.message } });

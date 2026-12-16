@@ -377,10 +377,12 @@ Claude Code kalan limitini yalnız durum satırına (statusline) verir. Bir kez 
 
 Kokpit birden fazla kişiyle (ör. kokpit.profelis.com.tr) çalıştırıldığında Google ile giriş yapılır ve herkesin bir rolü olur:
 
-- **Yönetici**: her şeyi görür, kullanıcıları ve rollerini yönetir.
-- **Ekip lideri**: kendi projelerini ve üyelerini yönetir.
-- **Üye**: kendisine açılmış projelerde çalışır.
+- **Yönetici**: her şeyi görür, ayarları değiştirir, kullanıcıları, rollerini ve projelerini yönetir.
+- **Ekip lideri**: tüm projeleri görür, koşu başlatır ve herkesin koşusuna onay verir. Kullanıcı yönetemez.
+- **Üye**: koşu başlatır, yalnız kendi koşusuna onay verir. Yönetici sınırlamadıkça tüm projeleri görür.
 - **İzleyici**: yalnız görür, değiştiremez.
+
+**İlk giriş**: @profelis.com.tr adresli her Google hesabı ilk girişte kendiliğinden **Üye** olarak açılır ve tüm projeleri görür. Yönetici yeni kullanıcıyı Kullanıcılar sayfasında kısıtlar ya da devre dışı bırakır.
 
 **Proje kısıtı**: Kullanıcılar sayfasında bir üye belirli projelerle sınırlanabilir. Sınırlı kullanıcı diğer projelerin oturumlarını listede görmez; adresini bilse bile "bulunamadı" ekranı çıkar.
 

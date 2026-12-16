@@ -12,14 +12,21 @@ const { spawnSync } = require("node:child_process");
 const root = fs.mkdtempSync(path.join(os.tmpdir(), "ccam-devlogin-"));
 const dbPath = path.join(root, "t.db");
 const script = path.join(__dirname, "..", "..", "scripts", "dev-login.js");
+// AI_COCKPIT_HOME: never read the developer's real ~/.ai-cockpit/auth.json.
+const baseEnv = {
+  ...process.env,
+  DASHBOARD_DB_PATH: dbPath,
+  DASHBOARD_DATA_DIR: root,
+  AI_COCKPIT_HOME: path.join(root, "cockpit"),
+};
 const run = (args, env = {}) =>
   spawnSync(process.execPath, [script, ...args], {
-    env: { ...process.env, DASHBOARD_DB_PATH: dbPath, DASHBOARD_DATA_DIR: root, ...env },
+    env: { ...baseEnv, ...env },
     encoding: "utf8",
   });
 
 test("dev-login", () => {
-  spawnSync(
+  const setup = spawnSync(
     process.execPath,
     [
       path.join(__dirname, "..", "..", "scripts", "user.js"),
@@ -28,10 +35,9 @@ test("dev-login", () => {
       "--role",
       "admin",
     ],
-    {
-      env: { ...process.env, DASHBOARD_DB_PATH: dbPath, DASHBOARD_DATA_DIR: root },
-    }
+    { env: baseEnv, encoding: "utf8" }
   );
+  assert.equal(setup.status, 0, setup.stderr);
   const ok = run(["a@profelis.com.tr"]);
   assert.equal(ok.status, 0, ok.stderr);
   assert.match(ok.stdout, /^cockpit_session=[\w-]+\n$/);

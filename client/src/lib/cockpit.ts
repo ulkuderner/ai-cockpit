@@ -4,7 +4,7 @@
  * @author Caglar Ulkuderner
  */
 
-import { dashboardToken, request } from "./api";
+import { dashboardToken, onUnauthorized, request } from "./api";
 
 export type TaskStatus = "todo" | "running" | "done" | "blocked";
 
@@ -173,7 +173,7 @@ const qs = (o: Record<string, string | number | undefined>) =>
 async function fetchBlob(path: string): Promise<Blob> {
   const token = dashboardToken();
   const res = await fetch(`/api${path}`, token ? { headers: { "x-dashboard-token": token } } : {});
-  if (res.status === 401) window.dispatchEvent(new Event("cockpit:unauthorized"));
+  if (res.status === 401) onUnauthorized();
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
   return res.blob();
 }

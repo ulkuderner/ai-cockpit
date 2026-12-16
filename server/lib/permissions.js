@@ -53,7 +53,7 @@ const ROUTE_TABLE = [
   row("*", "(?:community|plan)/config", "ayar:yaz"),
   row("POST", "community/tasks/[^/]+/review/decision", "onay:kendi"),
   row("*", `(?:${AYAR})`, "ayar:yaz"),
-  row("*", "push/send", "ayar:yaz"),
+  row("*", "push/send", "veri:oku"),
   row("*", "push/subscribe", "veri:oku"),
   row("POST", "flows/[^/]+/gate", "onay:kendi"),
   row("POST", "run/[^/]+/questions/[^/]+/answer", "onay:kendi"),

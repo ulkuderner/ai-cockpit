@@ -505,6 +505,13 @@ export function dashboardToken(): string | null {
  *   message is `body.error.message` if the error body parsed as JSON and carried
  *   one, otherwise the literal `HTTP <status>`.
  */
+/** A 401: multi-user mode goes to the login page (session gone), otherwise the token gate opens. */
+export function onUnauthorized(): void {
+  if (isMultiUserClient()) {
+    if (window.location.pathname !== "/giris") window.location.assign("/giris");
+  } else window.dispatchEvent(new Event("cockpit:unauthorized"));
+}
+
 export async function request<T>(path: string, options?: RequestInit): Promise<T> {
   const token = dashboardToken();
   // "Benim işlerim": the list endpoints that do not go through applyScope.
@@ -523,13 +530,7 @@ export async function request<T>(path: string, options?: RequestInit): Promise<T
     ...((options?.headers as Record<string, string>) || {}),
   };
   const res = await fetch(`${BASE}${path}`, { ...options, headers });
-  // AI Cockpit: a missing/wrong access token opens the token gate.
-  if (res.status === 401) {
-    // Multi-user mode: the session is gone, go to the login page instead of the token gate.
-    if (isMultiUserClient()) {
-      if (window.location.pathname !== "/giris") window.location.assign("/giris");
-    } else window.dispatchEvent(new Event("cockpit:unauthorized"));
-  }
+  if (res.status === 401) onUnauthorized();
   if (!res.ok) {
     // Try to recover a structured error message from the JSON body; if the body
     // isn't JSON (or json() throws), fall back to an empty object so the `?.`

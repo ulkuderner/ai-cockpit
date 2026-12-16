@@ -334,11 +334,13 @@ server {
     proxy_set_header Connection $connection_upgrade;
     proxy_read_timeout 3600s;
     proxy_send_timeout 3600s;
+    # The server accepts JSON bodies up to 1 MB, and up to 8 MB on /api/hooks/ingest-transcript.
+    client_max_body_size 8m;
   }
 }
 ```
 
-**`X-Forwarded-For` is mandatory (security).** The cockpit trusts a loopback proxy (`trust proxy = loopback`). Without this header every request relayed by nginx looks like `127.0.0.1`. In multi-user mode the cockpit additionally treats a request as local only when the socket is loopback, no `X-Forwarded-*`, `Forwarded` or `X-Real-IP` header is present, and `Host` is loopback; proxied hook requests therefore always need an agent token. Also pass `Host` and `X-Forwarded-Proto` as shown (the session cookie's `Secure` flag depends on it). WebSockets need `Upgrade`/`Connection` and a long `proxy_read_timeout`.
+**`X-Forwarded-For` is mandatory (security).** The cockpit trusts a loopback proxy (`trust proxy = loopback`). Without this header every request relayed by nginx looks like `127.0.0.1`. In multi-user mode the cockpit additionally treats a request as local only when the socket is loopback, no `X-Forwarded-*`, `Forwarded` or `X-Real-IP` header is present, and `Host` is loopback; proxied hook requests therefore always need an agent token. Also pass `Host` and `X-Forwarded-Proto` as shown (the session cookie's `Secure` flag depends on it). WebSockets need `Upgrade`/`Connection` and a long `proxy_read_timeout`. Keep `client_max_body_size 8m`: nginx's 1 MB default rejects remote transcript uploads with 413.
 
 ### Environment variables and auth.json
 
@@ -350,7 +352,7 @@ Values are read from environment variables or from `~/.ai-cockpit/auth.json`; th
 | `COCKPIT_GOOGLE_CLIENT_SECRET` | `google.clientSecret` | Google OAuth client secret |
 | `COCKPIT_GOOGLE_REDIRECT_URI` | `google.redirectUri` | `https://kokpit.profelis.com.tr/api/auth/google/callback` |
 | `COCKPIT_ALLOWED_DOMAIN` | `allowedDomain` | `profelis.com.tr` |
-| `COCKPIT_LOCAL_OWNER_EMAIL` | `localOwnerEmail` | Admin email that owns records collected during the single-user period |
+| `COCKPIT_LOCAL_OWNER_EMAIL` | `localOwnerEmail` | Email of the user who owns new records that arrive without a signed-in user (hooks from the server machine itself, runs started with the system token). Takes effect only once that user exists. Records from the single-user period are not reassigned and stay ownerless. |
 | `DASHBOARD_ALLOWED_HOSTS` | (none) | `kokpit.profelis.com.tr` |
 
 ```json
@@ -375,7 +377,7 @@ While the database has no users the cockpit runs in single-user mode, and adding
 ai-cockpit user add admin@profelis.com.tr --role admin
 ```
 
-Run this with the service's environment (the same `DASHBOARD_DB_PATH` / `DASHBOARD_DATA_DIR`), otherwise it writes to a different database. Other users are added by an admin on the Users page. Sign-in is open only to added users whose email is in `COCKPIT_ALLOWED_DOMAIN`.
+Run this with the service's environment (the same `DASHBOARD_DB_PATH` / `DASHBOARD_DATA_DIR`), otherwise it writes to a different database. Sign-up is open to the whole domain: any verified Google account in `COCKPIT_ALLOWED_DOMAIN` (`@profelis.com.tr`) is created automatically on its first sign-in, as a **member with access to all projects**. Nobody has to be invited, and a new user sees every project's sessions until an admin narrows them. Admins check new users on the Users page and set their role and project limits there. To keep someone out, deactivate them on the Users page.
 
 ### Agent connection
 

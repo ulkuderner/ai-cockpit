@@ -95,6 +95,38 @@ test("agent token: owner and project_key stamped from the hook", async () => {
   assert.equal(row("tok-1").owner_user_id, member.id);
 });
 
+test("agent token cannot write to another user's session (403, nothing written)", async () => {
+  const other = { ...REMOTE_IP, "x-ccam-hook-token": (await mintToken(admin)).token };
+  const events = () =>
+    db.prepare("SELECT COUNT(*) n FROM events WHERE session_id = 'tok-1'").get().n;
+  const before = events();
+  const r = await fetch(`${base}/hooks/event`, {
+    method: "POST",
+    headers: json(other),
+    body: JSON.stringify({ hook_type: "Stop", data: { session_id: "tok-1", cwd: root } }),
+  });
+  assert.equal(r.status, 403);
+  assert.equal(events(), before);
+  const bearer = { ...REMOTE_IP, authorization: `Bearer ${other["x-ccam-hook-token"]}` };
+  const batch = await fetch(`${base}/hooks/ingest-batch`, {
+    method: "POST",
+    headers: json(bearer),
+    body: JSON.stringify({ session_id: "tok-1", provider: "claude" }),
+  });
+  assert.equal(batch.status, 403);
+  // the owner's own token still writes
+  const own = { ...REMOTE_IP, "x-ccam-hook-token": (await mintToken(member)).token };
+  assert.equal((await hook("tok-1", {}, own)).status, 200);
+});
+
+test("agent session without a git remote gets a machine-named local key", async () => {
+  const { token } = await mintToken(member, "laptop");
+  const cwd = "/agent-only/path/repo";
+  const r = await hook("tok-nokey", { cwd }, { ...REMOTE_IP, "x-ccam-hook-token": token });
+  assert.equal(r.status, 200);
+  assert.equal(row("tok-nokey").project_key, `yerel:m@profelis.com.tr/laptop:${cwd}`);
+});
+
 test("no token from a non-loopback client -> 401; revoked token -> 401", async () => {
   assert.equal((await hook("anon-1", {}, REMOTE_IP)).status, 401);
   assert.equal(row("anon-1"), undefined);

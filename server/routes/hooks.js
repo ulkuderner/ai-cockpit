@@ -261,6 +261,18 @@ function recoverInterruptedSession(sessionId, fullSess, mainAgentId, reasonSuffi
  * @param {Record<string, unknown>} data Sanitized hook payload.
  * @returns {object|null} Current session row, or null after a failed insert.
  */
+// Multi-user: an agent token may write only to a new, ownerless or its own session.
+function foreignSession(req, sessionId) {
+  const owner = req.agentUser && sessionId && stmts.getSession.get(sessionId)?.owner_user_id;
+  return !!owner && owner !== req.agentUser.id;
+}
+const FOREIGN_SESSION = {
+  error: { code: "FORBIDDEN", message: "Bu oturum başka bir kullanıcıya ait" },
+};
+// Machine name for an agent's local-only project key (its cwd is on the agent's disk, not
+// ours): the user's email plus the token label, so two users' "laptop" never share a key.
+const agentMachine = (u) => u && (u.agentLabel ? `${u.email}/${u.agentLabel}` : u.email);
+
 function ensureSession(sessionId, data, origin = null) {
   let session = stmts.getSession.get(sessionId);
   const repoRemoteUrl = sanitizeRepoRemoteUrl(data.repo_remote_url);
@@ -297,6 +309,7 @@ function ensureSession(sessionId, data, origin = null) {
       ownerUserId: origin?.ownerUserId,
       remoteUrl: repoRemoteUrl,
       cwd: data.cwd,
+      machine: origin?.machine,
     });
     // Persist collector identity before publishing the newly created row. A
     // live subscriber must receive the same session shape a subsequent REST
@@ -1426,6 +1439,7 @@ router.post("/codex", (req, res) => {
       .status(202)
       .json({ ok: true, queued: false, reason: "No transcript path or session id supplied" });
   }
+  if (foreignSession(req, codexHookSessionId(data))) return res.status(403).json(FOREIGN_SESSION);
   res.status(202).json({ ok: true, queued: true });
   const ownerUserId = req.agentUser?.id;
   setImmediate(() => {
@@ -1460,10 +1474,12 @@ router.post("/event", (req, res) => {
   const remotePush =
     !!expectedRemoteToken && tokensMatch(extractHeaderOnlyToken(req), expectedRemoteToken);
   const ownerUserId = req.agentUser?.id;
+  if (foreignSession(req, data.session_id)) return res.status(403).json(FOREIGN_SESSION);
+  const machine = agentMachine(req.agentUser);
   const result = processEvent(
     hook_type,
     data,
-    remotePush || ownerUserId ? { remotePush, ownerUserId } : null
+    remotePush || ownerUserId ? { remotePush, ownerUserId, machine } : null
   );
   if (!result) {
     return res.status(400).json({
@@ -2280,6 +2296,7 @@ router.post("/ingest-batch", (req, res) => {
 
   const mainAgentId = `${sessionId}-main`;
   const existing = stmts.getSession.get(sessionId);
+  if (foreignSession(req, sessionId)) return res.status(403).json(FOREIGN_SESSION);
 
   // ── Ownership gate ─────────────────────────────────────────────────────
   // A session already owned by anything OTHER than this route's own sentinel
@@ -2521,6 +2538,7 @@ router.post("/ingest-batch", (req, res) => {
         ownerUserId: req.agentUser?.id,
         remoteUrl: repoRemoteUrl,
         cwd: body.cwd,
+        machine: agentMachine(req.agentUser),
       });
       session = stmts.getSession.get(sessionId);
     }
@@ -2752,6 +2770,7 @@ router.post("/ingest-transcript", (req, res) => {
 
   // Same ownership rule as /ingest-batch: never write into a locally-managed session.
   const existing = stmts.getSession.get(sessionId);
+  if (foreignSession(req, sessionId)) return res.status(403).json(FOREIGN_SESSION);
   if (existing && existing.source !== REMOTE_PUSH_SOURCE) {
     return res.status(409).json({
       error: {

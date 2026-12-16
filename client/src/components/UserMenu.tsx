@@ -2,6 +2,7 @@
 import { Link } from "react-router";
 import { useTranslation } from "react-i18next";
 import { useAuth } from "../lib/auth";
+import { unsubscribeFromPush } from "../lib/push";
 
 export function UserMenu() {
   const { t } = useTranslation("auth");
@@ -10,6 +11,12 @@ export function UserMenu() {
 
   const logout = async () => {
     try {
+      // Best effort: this browser must not keep receiving the signed-out user's pushes.
+      // serviceWorker.ready never settles without a worker, hence the time cap.
+      await Promise.race([
+        unsubscribeFromPush().catch(() => {}),
+        new Promise((r) => setTimeout(r, 1500)),
+      ]);
       await fetch("/api/auth/logout", { method: "POST" });
     } finally {
       window.location.assign("/giris");

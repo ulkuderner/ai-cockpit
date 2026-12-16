@@ -152,7 +152,7 @@ test("no startable link -> throws first reason; local-only label -> ELABEL 403",
   }
 });
 
-test("loop on link 0 -> successor registered before killRun, link 1 spawned with handoff note and pitfalls, run_handoff broadcast", async () => {
+test("loop on link 0 -> handoff recorded before killRun, link 1 spawned with handoff note and pitfalls, run_handoff broadcast", async () => {
   const f = fakes();
   // A past loop in another chain shows up as a pitfall for the ollama link.
   R.recordOutcome({
@@ -493,4 +493,87 @@ test("alerts.fireLoop with no loop rule fires nothing and never throws", () => {
     []
   );
   assert.deepEqual(require("../lib/alerts").fireLoop(undefined), []);
+});
+
+test("linkPermissions: successor is never less strict than the original run", () => {
+  const ro = { permissionMode: "untrusted", sandbox: "read-only" };
+  const ww = { permissionMode: "on-request", sandbox: "workspace-write" };
+  const no = { unavailable: "cursor bu izin düzeyini koruyamaz" };
+  const rows = [
+    // [original, provider, expected]
+    [{ permissionMode: "plan" }, "claude", { permissionMode: "plan" }],
+    [{ permissionMode: "plan" }, "codex", ro],
+    [{ permissionMode: "plan", trust: true }, "cursor", no],
+    [{ permissionMode: "default" }, "claude", { permissionMode: "default" }],
+    [{ permissionMode: "default" }, "codex", ro],
+    [{ permissionMode: "default", trust: true }, "cursor", no],
+    [{ permissionMode: "acceptEdits" }, "codex", ww],
+    [{ permissionMode: "acceptEdits" }, "cursor", no],
+    [{ permissionMode: "acceptEdits", trust: true }, "cursor", {}],
+    [{ permissionMode: "bypassPermissions" }, "claude", { permissionMode: "bypassPermissions" }],
+    [{ permissionMode: "bypassPermissions", sandbox: "danger-full-access" }, "codex", ww],
+    [{ permissionMode: "bypassPermissions" }, "cursor", no],
+    [{ permissionMode: "bypassPermissions", trust: true }, "cursor", {}],
+    [{}, "claude", { permissionMode: "default" }],
+    [{ permissionMode: "weird" }, "codex", ro],
+    // Codex original: codex keeps sandbox/approval, claude never escalates.
+    [
+      { permissionMode: "never", sandbox: "danger-full-access" },
+      "codex",
+      { permissionMode: "never", sandbox: "danger-full-access" },
+    ],
+    [
+      { permissionMode: "untrusted", sandbox: "workspace-write" },
+      "claude",
+      { permissionMode: "default" },
+    ],
+    [
+      { permissionMode: "on-request", sandbox: "workspace-write" },
+      "claude",
+      { permissionMode: "default" },
+    ],
+    [
+      { permissionMode: "never", sandbox: "danger-full-access" },
+      "claude",
+      { permissionMode: "default" },
+    ],
+    [{ permissionMode: "on-request", sandbox: "read-only" }, "claude", { permissionMode: "plan" }],
+    [{ permissionMode: "on-request", sandbox: "read-only", trust: true }, "cursor", no],
+    [
+      { permissionMode: "on-request" },
+      "codex",
+      { permissionMode: "on-request", sandbox: "read-only" },
+    ],
+  ];
+  for (const [orig, provider, want] of rows)
+    assert.deepEqual(
+      S.linkPermissions(orig, provider),
+      want,
+      `${JSON.stringify(orig)} -> ${provider}`
+    );
+});
+
+test("handoff to codex passes explicit stricter permissions; untrusted cursor link is unavailable", async () => {
+  const f = fakes();
+  const h = await S.startChain(
+    base({ chain: ["claude:sonnet", "cursor:auto", "codex:gpt-5"], permissionMode: "default" }),
+    f.deps
+  );
+  loop(f.runs[0]);
+  await settle();
+  await settle();
+  const succ = f.runs[1];
+  assert.equal(succ.provider, "codex");
+  assert.equal(succ.args.permissionMode, "untrusted");
+  assert.equal(succ.args.sandbox, "read-only");
+  assert.deepEqual(
+    rows()
+      .filter((x) => x.root_run_id === h.id)
+      .map((x) => [x.link, x.outcome]),
+    [
+      ["claude:sonnet", "loop"],
+      ["cursor:auto", "unavailable"],
+      ["codex:gpt-5", "running"],
+    ]
+  );
 });

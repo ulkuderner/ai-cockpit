@@ -175,10 +175,40 @@ function withDefaults(deps) {
 
 const iso = (ctx) => new Date(ctx.d.now()).toISOString();
 
+// Value sets mirror ALLOWED_* in server/routes/run.js.
+const CLAUDE_MODES = new Set(["acceptEdits", "default", "plan", "bypassPermissions"]);
+const CODEX_APPROVALS = new Set(["untrusted", "on-request", "never"]);
+const CODEX_SANDBOXES = new Set(["read-only", "workspace-write", "danger-full-access"]);
+
+/**
+ * Permissions for a link of `provider`, equal to or stricter than the original run's
+ * ({ permissionMode, sandbox, trust }). A Codex approval value marks a Codex original.
+ * Returns spawn arg fields, or { unavailable } when the provider cannot be kept as strict.
+ */
+function linkPermissions({ permissionMode, sandbox, trust } = {}, provider) {
+  const noCursor = { unavailable: "cursor bu izin düzeyini koruyamaz" };
+  if (CODEX_APPROVALS.has(permissionMode)) {
+    const sb = CODEX_SANDBOXES.has(sandbox) ? sandbox : "read-only";
+    if (provider === "codex") return { permissionMode, sandbox: sb };
+    if (provider === "cursor") return trust === true && sb !== "read-only" ? {} : noCursor;
+    return { permissionMode: sb === "read-only" ? "plan" : "default" };
+  }
+  // Unknown or missing Claude mode is treated as the strictest interactive one.
+  const pm = CLAUDE_MODES.has(permissionMode) ? permissionMode : "default";
+  if (provider === "claude") return { permissionMode: pm };
+  const writes = pm === "acceptEdits" || pm === "bypassPermissions";
+  if (provider === "codex")
+    return writes
+      ? { permissionMode: "on-request", sandbox: "workspace-write" }
+      : { permissionMode: "untrusted", sandbox: "read-only" };
+  return writes && trust === true ? {} : noCursor;
+}
+
+const providerOf = (link) => (link.startsWith("ollama:") ? "claude" : link.split(":")[0]);
+
 async function prepare(ctx, link) {
-  // Cursor has no read-only mode: a plan run must not escalate to it.
-  if (ctx.permissionMode === "plan" && link.startsWith("cursor:"))
-    return { unavailable: "cursor salt okunur kosu desteklemiyor" };
+  const perms = linkPermissions(ctx, providerOf(link));
+  if (perms.unavailable) return perms;
   try {
     return await R.prepareLink(
       link,
@@ -258,23 +288,25 @@ function liveTotal(spawners) {
 }
 
 function spawnArgs(ctx, provider, prep, prompt, taps) {
+  const perms = linkPermissions(ctx, provider);
   if (provider === "codex")
     return {
       prompt,
       cwd: ctx.cwd,
       model: prep.model,
       effort: ctx.effort || null,
-      sandbox: ctx.permissionMode === "plan" ? "read-only" : ctx.sandbox || undefined,
+      permissionMode: perms.permissionMode,
+      sandbox: perms.sandbox,
       ...taps,
     };
   if (provider === "cursor")
-    return { prompt, cwd: ctx.cwd, model: prep.model, trust: ctx.trust === true, ...taps };
+    return { prompt, cwd: ctx.cwd, model: prep.model, trust: true, ...taps };
   return {
     prompt,
     mode: ctx.mode,
     cwd: ctx.cwd,
     model: prep.model,
-    permissionMode: ctx.permissionMode,
+    permissionMode: perms.permissionMode,
     effort: ctx.effort,
     local: prep.local,
     ...taps,
@@ -291,7 +323,10 @@ function spawnLink(ctx, index, prep, prompt, pending) {
     runId: null,
     outcomeId: null,
     startedAt: ctx.d.now(),
-    detector: createDetector(ctx.cfg.loop, { readOnly: ctx.permissionMode === "plan" }),
+    detector: createDetector(ctx.cfg.loop, {
+      readOnly: linkPermissions(ctx, "claude").permissionMode === "plan",
+      now: ctx.d.now,
+    }),
     adapterState: {},
     toolCalls: 0,
     inTok: 0,
@@ -488,5 +523,6 @@ module.exports = {
   rootOf,
   toolEventsFromCodexEnvelope,
   toolEventsFromCursorEnvelope,
+  linkPermissions,
   __reset,
 };

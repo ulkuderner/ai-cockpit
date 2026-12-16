@@ -79,17 +79,18 @@ function sessionCountsBySource() {
   return map;
 }
 
-/** Optional owner (`user_id`): null clears, otherwise it must be an existing user. Replies 400 and returns false when invalid. */
-function applyOwner(req, res, id) {
+/** Optional owner (`user_id`): null clears, otherwise it must be an existing user. Validated before any write; replies 400 and returns false when invalid. */
+function checkOwner(req, res) {
   const uid = req.body?.user_id;
-  if (uid === undefined) return true;
-  if (uid !== null && (typeof uid !== "string" || !require("../lib/users").getUser(uid))) {
-    res.status(400).json({ error: { code: "INVALID_USER", message: "geçersiz kullanıcı" } });
-    return false;
-  }
-  db.prepare("UPDATE remote_sources SET user_id = ? WHERE id = ?").run(uid, id);
-  return true;
+  if (uid === undefined || uid === null) return true;
+  if (typeof uid === "string" && require("../lib/users").getUser(uid)) return true;
+  res.status(400).json({ error: { code: "INVALID_USER", message: "geçersiz kullanıcı" } });
+  return false;
 }
+const setOwner = (req, id) => {
+  if (req.body?.user_id !== undefined)
+    db.prepare("UPDATE remote_sources SET user_id = ? WHERE id = ?").run(req.body.user_id, id);
+};
 
 function handleValidation(res, err) {
   if (err instanceof ValidationError) {
@@ -115,6 +116,7 @@ router.post("/", (req, res) => {
     if (handleValidation(res, err)) return;
     throw err;
   }
+  if (!checkOwner(req, res)) return;
   const id = `src_${crypto.randomBytes(6).toString("hex")}`;
   const enabled = v.enabled === undefined ? 1 : v.enabled;
   stmts.insertRemoteSource.run(
@@ -127,10 +129,7 @@ router.post("/", (req, res) => {
     v.remoteCodexHome ?? null,
     enabled
   );
-  if (!applyOwner(req, res, id)) {
-    db.prepare("DELETE FROM remote_sources WHERE id = ?").run(id);
-    return;
-  }
+  setOwner(req, id);
   const row = stmts.getRemoteSource.get(id);
   broadcast("remote_source.status", { id, status: row.status });
   res.status(201).json({ source: serialize(row) });
@@ -160,6 +159,7 @@ router.patch("/:id", (req, res) => {
     if (handleValidation(res, err)) return;
     throw err;
   }
+  if (!checkOwner(req, res)) return;
   // COALESCE-based stmt keeps unspecified fields; port/identity/home are written
   // verbatim (nullable), so a PATCH that omits them leaves them unchanged only
   // when we pass the existing value through.
@@ -173,7 +173,7 @@ router.patch("/:id", (req, res) => {
     v.enabled === undefined ? null : v.enabled,
     req.params.id
   );
-  if (!applyOwner(req, res, req.params.id)) return;
+  setOwner(req, req.params.id);
   let row = stmts.getRemoteSource.get(req.params.id);
   const connectionChanged = [
     "host",

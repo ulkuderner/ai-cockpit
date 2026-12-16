@@ -40,7 +40,9 @@ const ROUTE_TABLE = [
   row("*", "auth", null),
   row("GET", "(?:health|openapi\\.json|docs|redoc)", null),
   row("*", "users", "kullanici:yonet"),
-  row("*", "me", "token:kendi"),
+  // Profile and the agent connect info are for any logged-in user; only tokens need token:kendi.
+  row("*", "me/tokens", "token:kendi"),
+  row("*", "me", "veri:oku"),
   // Work data, not configuration: cost reads and the alert-event list (rules stay ayar:yaz).
   row("GET", "pricing/cost", "veri:oku"),
   { method: "GET", pattern: /^\/api\/alerts\/?$/, perm: "veri:oku" },

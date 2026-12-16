@@ -94,16 +94,22 @@ me.patch("/", (req, res) => {
   res.json({ user: withProjects(updateUser(u.id, patch)) });
 });
 
-// SHA-256 fingerprint of the HTTPS listener certificate, for `ai-cockpit-agent connect`.
+// Agent connect info: SHA-256 fingerprint and port of the agent HTTPS listener (null without one).
 me.get("/server-info", (_req, res) => {
+  const { DASHBOARD_TLS_CERT_FILE: cert, DASHBOARD_TLS_KEY_FILE: key } = process.env;
   let fingerprint = null;
-  try {
-    const file = process.env.DASHBOARD_TLS_CERT_FILE;
-    if (file) fingerprint = new X509Certificate(require("fs").readFileSync(file)).fingerprint256;
-  } catch {
-    /* unreadable cert: UI shows a placeholder */
+  let tlsPort = null;
+  if (cert && key) {
+    tlsPort =
+      Number.parseInt(process.env.DASHBOARD_TLS_PORT || "", 10) ||
+      Number.parseInt(process.env.DASHBOARD_PORT || "4820", 10) + 1;
+    try {
+      fingerprint = new X509Certificate(require("fs").readFileSync(cert)).fingerprint256;
+    } catch {
+      /* unreadable cert: no fingerprint */
+    }
   }
-  res.json({ fingerprint });
+  res.json({ fingerprint, tlsPort });
 });
 
 me.get("/tokens", (req, res) => {

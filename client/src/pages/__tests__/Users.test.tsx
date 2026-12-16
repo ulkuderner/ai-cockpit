@@ -41,6 +41,28 @@ beforeEach(() => {
 });
 
 describe("Users", () => {
+  it("shows the server message when the last admin guard answers 409", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (_u: string, init?: RequestInit) =>
+        init?.method === "PATCH"
+          ? new Response(
+              JSON.stringify({ error: { message: "son etkin yönetici kaldırılamaz" } }),
+              {
+                status: 409,
+              }
+            )
+          : new Response(
+              JSON.stringify(_u.endsWith("/projects") ? { projects: [] } : { users: rows }),
+              { status: 200 }
+            )
+      )
+    );
+    render(<Users />);
+    await userEvent.selectOptions(await screen.findByLabelText("Rol a@x.com"), "viewer");
+    expect(await screen.findByRole("alert")).toHaveTextContent("son etkin yönetici kaldırılamaz");
+  });
+
   it("PATCHes the role with the right body", async () => {
     render(<Users />);
     await userEvent.selectOptions(await screen.findByLabelText("Rol a@x.com"), "viewer");

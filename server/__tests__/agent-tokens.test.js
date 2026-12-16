@@ -294,5 +294,24 @@ test("remote source user_id: set, clear, unknown user rejected", async () => {
 test("GET /api/me/server-info returns the TLS certificate fingerprint or null", async () => {
   const r = await fetch(`${base}/me/server-info`, { headers: asUser(member) });
   assert.equal(r.status, 200);
-  assert.equal((await r.json()).fingerprint, null);
+  const b = await r.json();
+  assert.equal(b.fingerprint, null);
+  assert.equal(b.tlsPort, null);
+});
+
+test("viewer: profile and server-info allowed, tokens 403; invalid user_id on POST writes nothing", async () => {
+  const viewer = users.createUser({ email: "v@profelis.com.tr", role: "viewer" });
+  const get = (p) => fetch(`${base}${p}`, { headers: asUser(viewer) });
+  assert.equal((await get("/me")).status, 200);
+  assert.equal((await get("/me/server-info")).status, 200);
+  assert.equal((await get("/me/tokens")).status, 403);
+  const adm = users.createUser({ email: "a4@profelis.com.tr", role: "admin" });
+  const before = db.prepare("SELECT COUNT(*) n FROM remote_sources").get().n;
+  const r = await fetch(`${base}/remote-sources`, {
+    method: "POST",
+    headers: json(asUser(adm)),
+    body: JSON.stringify({ label: "x", host: "h.example", user_id: "nope", enabled: false }),
+  });
+  assert.equal(r.status, 400);
+  assert.equal(db.prepare("SELECT COUNT(*) n FROM remote_sources").get().n, before);
 });

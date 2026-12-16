@@ -100,6 +100,7 @@ export function Users() {
                 <td className="px-2 py-1.5">
                   <input
                     aria-label={`${t("users.git")} ${r.email}`}
+                    key={r.git_username ?? ""}
                     className="input font-mono"
                     defaultValue={r.git_username ?? ""}
                     onBlur={(e) => {

@@ -22,7 +22,7 @@ const { createApp, startServer } = require("../index");
 const { db } = require("../db");
 const auth = require("../lib/auth");
 const { seedTwoProjects } = require("./helpers/two-projects");
-const { taskTouchedBy } = require("../lib/task-cost");
+const { taskNumbersTouchedBy } = require("../lib/task-cost");
 
 let server, base, f;
 before(async () => {
@@ -69,13 +69,48 @@ test("flow runs: owner=me keeps only my runs", async () => {
   assert.ok(mine.every((r) => r.owner_user_id === f.admin.id));
 });
 
-test("board: a task counts as mine only when a session of mine is bound to it", () => {
+test("board: task numbers bound to my sessions, loaded in one query", () => {
   db.prepare(
     `INSERT INTO sessions (id, name, status, cwd, started_at, updated_at, owner_user_id)
      VALUES ('t7-s', 't7', 'completed', '/repo/wt/7-x', datetime('now'), datetime('now'), ?)`
   ).run(f.member.id);
   const scope = (number) => ({ number, repoPath: "/repo", worktreeBase: "/repo/wt" });
-  assert.equal(taskTouchedBy(db, scope(7), f.member.id), true);
-  assert.equal(taskTouchedBy(db, scope(7), f.admin.id), false);
-  assert.equal(taskTouchedBy(db, scope(8), f.member.id), false); // no bound session at all
+  const scopes = [scope(7), scope(8)];
+  assert.deepEqual([...taskNumbersTouchedBy(db, scopes, f.member.id)], [7]);
+  assert.equal(taskNumbersTouchedBy(db, scopes, f.admin.id).size, 0);
+});
+
+test("board: mineBoard keeps bound or assigned tasks and recomputes totals", () => {
+  const { mineBoard } = require("../lib/community");
+  const t = (number, state, assignees = []) => ({ number, state, assignees, ready: false });
+  const board = {
+    me: "x",
+    tasks: [t(1, "open"), t(2, "taken", ["Ayse-Dev"]), t(3, "mine", ["other"]), t(4, "open")],
+    progress: { done: 2, total: 6, ratio: 1 / 3 },
+    totals: { open: 2, mine: 1, taken: 1, review: 0, ready: 0 },
+  };
+  const out = mineBoard(board, new Set([3]), "  ayse-dev ");
+  assert.deepEqual(
+    out.tasks.map((x) => x.number),
+    [2, 3]
+  );
+  assert.equal(out.totals.taken, 1);
+  assert.equal(out.totals.mine, 1);
+  assert.equal(out.totals.open, 0);
+  assert.equal(out.progress.total, 4);
+  // no username, nothing bound: nothing is mine
+  assert.deepEqual(mineBoard(board, new Set(), null).tasks, []);
+});
+
+test("401 bodies carry machine-readable codes", async () => {
+  const r = await fetch(`${base}/run`); // users exist -> multi-user, no cookie
+  assert.equal(r.status, 401);
+  assert.equal((await r.json()).code, "login_required");
+  const sec = require("../lib/security");
+  process.env.DASHBOARD_TOKEN = "t0k";
+  let out;
+  const res = { status: () => ({ json: (b) => (out = b) }) };
+  sec.tokenGuard({ path: "/run", headers: {}, query: {} }, res, () => {});
+  delete process.env.DASHBOARD_TOKEN;
+  assert.equal(out.code, "dashboard_token_required");
 });

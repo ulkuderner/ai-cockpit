@@ -116,14 +116,16 @@ router.get(
       liveCwds = [];
     }
     const b = await community.board(cfg, liveCwds);
-    // ?owner=me: tasks have no owner of their own; keep those a session of mine is bound to.
-    // Tasks with no bound session at all are hidden (safest reading of "my work").
+    // ?owner=me: tasks have no owner of their own; mine = a session of mine is bound to the task,
+    // or I am an assignee (git username). Unbound + unassigned tasks are hidden.
     if (req.query.owner === "me" && req.user?.id) {
-      const { taskTouchedBy } = require("../lib/task-cost");
-      const { db } = require("../db");
-      b.tasks = b.tasks.filter((t) =>
-        taskTouchedBy(db, community.taskScope(cfg, t.number), req.user.id)
+      const { taskNumbersTouchedBy } = require("../lib/task-cost");
+      const bound = taskNumbersTouchedBy(
+        require("../db").db,
+        b.tasks.map((t) => community.taskScope(cfg, t.number)),
+        req.user.id
       );
+      return community.mineBoard(b, bound, req.user.git_username);
     }
     return b;
   })

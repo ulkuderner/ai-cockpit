@@ -6,7 +6,7 @@ import { request } from "../api";
 import { AnswerForm } from "../../components/decisions/AnswerForm";
 
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
-const SESSION_401 = { error: { code: "EUNAUTHORIZED", message: "oturum açmanız gerekiyor" } };
+const SESSION_401 = { code: "login_required", error: { message: "x" } };
 const TOKEN_401 = {
   error: { code: "EUNAUTHORIZED", message: "missing or invalid dashboard token" },
 };

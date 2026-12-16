@@ -272,13 +272,16 @@ function prCostBlock(cost) {
   return lines.join("\n");
 }
 
-/** True when a session of this user is bound to the task (the board has no owner of its own). */
-function taskTouchedBy(db, scope, userId) {
-  return sessionsForTask(db, scope).some((s) => s.owner_user_id === userId);
+/** Numbers (of the given scopes) that a session of this user is bound to; loads the sessions once. */
+function taskNumbersTouchedBy(db, scopes, userId) {
+  const rows = db.prepare(`SELECT ${COLUMNS} FROM sessions WHERE owner_user_id = ?`).all(userId);
+  const out = new Set();
+  for (const scope of scopes) if (rows.some((r) => bindSession(r, scope))) out.add(scope.number);
+  return out;
 }
 
 module.exports = {
-  taskTouchedBy,
+  taskNumbersTouchedBy,
   branchOfSession,
   bindSession,
   sessionsForTask,

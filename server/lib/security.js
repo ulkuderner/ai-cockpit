@@ -226,9 +226,10 @@ function tokenGuard(req, res, next) {
     return next();
   }
   if (tokensMatch(extractToken(req), expected)) return next();
-  return res
-    .status(401)
-    .json({ error: { code: "EUNAUTHORIZED", message: "missing or invalid dashboard token" } });
+  return res.status(401).json({
+    code: "dashboard_token_required",
+    error: { code: "EUNAUTHORIZED", message: "missing or invalid dashboard token" },
+  });
 }
 
 /**

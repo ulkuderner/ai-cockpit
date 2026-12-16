@@ -8,6 +8,11 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import i18n from "i18next";
 
+const perms = vi.hoisted(() => ({ allowed: new Set<string>(["onay:kendi", "onay:ver"]) }));
+vi.mock("../../lib/auth", () => ({
+  useAuth: () => ({ can: (p: string) => perms.allowed.has(p) }),
+}));
+
 vi.mock("../../lib/cockpit", async (importOriginal) => {
   const actual = await importOriginal<Record<string, unknown>>();
   return {
@@ -48,6 +53,7 @@ const wrap = (d: Decision, onAnswered = vi.fn()) =>
   );
 
 beforeEach(async () => {
+  perms.allowed = new Set(["onay:kendi", "onay:ver"]);
   vi.clearAllMocks();
   await i18n.changeLanguage("tr");
 });
@@ -140,5 +146,16 @@ describe("GateCard", () => {
       })
     );
     expect(screen.getByRole("button", { name: "Tavanı artır ve devam et" })).toBeTruthy();
+  });
+
+  it("hides the answer buttons without onay:kendi", () => {
+    perms.allowed = new Set(["veri:oku"]);
+    wrap(
+      gate({
+        metadata: { kind: "gate", runId: "r1", step: "kabul", shown: [], sendBack: ["uygula"] },
+      })
+    );
+    expect(screen.queryByRole("button", { name: "Onayla" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Geri gönder" })).toBeNull();
   });
 });

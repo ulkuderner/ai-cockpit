@@ -8,6 +8,11 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, act, screen, fireEvent, waitFor } from "@testing-library/react";
 import i18n from "i18next";
 
+const perms = vi.hoisted(() => ({ allowed: new Set<string>(["onay:kendi", "onay:ver"]) }));
+vi.mock("../../lib/auth", () => ({
+  useAuth: () => ({ can: (p: string) => perms.allowed.has(p) }),
+}));
+
 vi.mock("../../lib/cockpit", async (importOriginal) => {
   const actual = await importOriginal<Record<string, unknown>>();
   return {
@@ -55,6 +60,7 @@ async function open(label: string, rec: unknown) {
 }
 
 beforeEach(() => {
+  perms.allowed = new Set(["onay:kendi", "onay:ver"]);
   vi.clearAllMocks();
   i18n.changeLanguage("tr");
 });
@@ -114,5 +120,12 @@ describe("TaskReviewPanel", () => {
     await open("cloud-ok", record({}, { summary: "<img src=x onerror=alert(1)>" }));
     expect(screen.getByText("<img src=x onerror=alert(1)>")).toBeInTheDocument();
     expect(document.querySelector("img")).toBeNull();
+  });
+
+  it("hides Onayla and Reddet without onay:ver", async () => {
+    perms.allowed = new Set(["onay:kendi"]);
+    await open("local-only", record());
+    expect(screen.queryByRole("button", { name: "Onayla" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Reddet" })).toBeNull();
   });
 });

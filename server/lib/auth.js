@@ -107,9 +107,10 @@ function authGuard(req, res, next) {
     return next();
   }
   if (isExempt(req.path)) return next();
-  return res
-    .status(401)
-    .json({ error: { code: "EUNAUTHORIZED", message: "oturum açmanız gerekiyor" } });
+  return res.status(401).json({
+    code: "login_required",
+    error: { code: "EUNAUTHORIZED", message: "oturum açmanız gerekiyor" },
+  });
 }
 
 const UNSAFE = new Set(["POST", "PUT", "PATCH", "DELETE"]);

@@ -186,6 +186,43 @@ async function taskBranch(cfg, issue) {
   );
 }
 
+function totalsOf(tasks) {
+  const openTasks = tasks.filter((t) => t.state === "open");
+  return {
+    open: openTasks.length,
+    mine: tasks.filter((t) => t.state === "mine").length,
+    taken: tasks.filter((t) => t.state === "taken").length,
+    review: tasks.filter((t) => t.state === "review").length,
+    ready: tasks.filter((t) => t.ready).length,
+    open_estimate_ms: openTasks.reduce((s, t) => s + (t.estimate_ms || 0), 0),
+    open_unestimated: openTasks.filter((t) => t.estimate_ms == null).length,
+  };
+}
+
+/**
+ * Pure: the board narrowed to one user's work. A task is mine when a session of mine is bound to
+ * it (`boundNumbers`) or one of its assignees equals my git username (trimmed, case-insensitive).
+ * Totals and progress are recomputed from the kept tasks so they never contradict the list.
+ */
+function mineBoard(board, boundNumbers, gitUsername) {
+  const me = String(gitUsername || "")
+    .trim()
+    .toLowerCase();
+  const tasks = board.tasks.filter(
+    (t) =>
+      boundNumbers.has(t.number) ||
+      (me && (t.assignees || []).some((a) => String(a).trim().toLowerCase() === me))
+  );
+  const done = board.progress?.done ?? 0;
+  const total = done + tasks.length;
+  return {
+    ...board,
+    tasks,
+    totals: totalsOf(tasks),
+    progress: { done, total, ratio: total ? done / total : null },
+  };
+}
+
 /**
  * Pure: merge normalized issues + review requests into the board the UI shows. Exported for tests.
  * issues: [{ number, title, url, body, assignees: [{login}], labels: [{name}] }]
@@ -273,15 +310,7 @@ function buildBoard(
     tasks,
     done: done.recent,
     progress: { done: done.total, total: all, ratio: all ? done.total / all : null },
-    totals: {
-      open: openTasks.length,
-      mine: tasks.filter((t) => t.state === "mine").length,
-      taken: tasks.filter((t) => t.state === "taken").length,
-      review: tasks.filter((t) => t.state === "review").length,
-      ready: tasks.filter((t) => t.ready).length,
-      open_estimate_ms: openTasks.reduce((s, t) => s + (t.estimate_ms || 0), 0),
-      open_unestimated: openTasks.filter((t) => t.estimate_ms == null).length,
-    },
+    totals: totalsOf(tasks),
   };
 }
 
@@ -1727,6 +1756,8 @@ async function planSync(cfg) {
 }
 
 module.exports = {
+  mineBoard,
+  totalsOf,
   readConfig,
   writeConfig,
   validateConfig,

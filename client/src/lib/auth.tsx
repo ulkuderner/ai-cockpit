@@ -25,8 +25,6 @@ export interface AuthState {
   setMineOnly: (v: boolean) => void;
 }
 
-// Must match authGuard in server/lib/auth.js.
-const SESSION_401 = "oturum açmanız gerekiyor";
 const MINE_KEY = "cockpit_mine_only";
 // Module-level mirrors so api.ts (not a component) can read them.
 let multiUserFlag = false;
@@ -76,7 +74,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           // Only the session 401 means multi-user; a token 401 leaves the token gate to the
           // first real request (single-user mode).
           const body = await r.json().catch(() => ({}));
-          const multi = body?.error?.message === SESSION_401;
+          const multi = body?.code === "login_required";
           return { user: null, permissions: [], multiUser: multi };
         }
         if (!r.ok) throw new Error(String(r.status));

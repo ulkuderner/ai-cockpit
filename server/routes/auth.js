@@ -185,9 +185,10 @@ router.get("/me", (req, res) => {
     });
   }
   if (!req.user) {
-    return res
-      .status(401)
-      .json({ error: { code: "EUNAUTHORIZED", message: "oturum açmanız gerekiyor" } });
+    return res.status(401).json({
+      code: "login_required",
+      error: { code: "EUNAUTHORIZED", message: "oturum açmanız gerekiyor" },
+    });
   }
   res.json({ user: req.user, permissions: permissionsFor(req.user), multiUser: true });
 });

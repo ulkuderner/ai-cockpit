@@ -2763,6 +2763,29 @@ db.exec(`
     PRIMARY KEY (user_id, project_key)
   );
   CREATE TABLE IF NOT EXISTS schema_flags (name TEXT PRIMARY KEY);
+  CREATE TABLE IF NOT EXISTS routing_outcomes (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    root_run_id TEXT,
+    run_id TEXT,
+    link_index INTEGER,
+    link TEXT NOT NULL,
+    project_key TEXT,
+    run_kind TEXT,
+    manual INTEGER NOT NULL DEFAULT 0,
+    outcome TEXT NOT NULL,
+    loop_reason TEXT,
+    loop_detail TEXT,
+    duration_ms INTEGER,
+    input_tokens INTEGER,
+    output_tokens INTEGER,
+    tool_calls INTEGER,
+    file_changed INTEGER,
+    owner_user_id TEXT,
+    started_at TEXT,
+    ended_at TEXT
+  );
+  CREATE INDEX IF NOT EXISTS idx_routing_outcomes_project_link ON routing_outcomes(project_key, link);
+  CREATE INDEX IF NOT EXISTS idx_routing_outcomes_root ON routing_outcomes(root_run_id);
 `);
 function addColumnIfMissing(table, column, type) {
   if (

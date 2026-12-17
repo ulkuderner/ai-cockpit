@@ -151,7 +151,7 @@ function denyUnlessOwner(req, res) {
   });
   return true;
 }
-// Adds routing chain links to a run read response; null when the run is not part of a chain.
+// Adds routing chain links to a run read response. Manual runs have an outcome row too, so rootRunId is their own id.
 const withChain = (run) =>
   run && {
     ...run,
@@ -565,7 +565,7 @@ router.post("/", async (req, res) => {
     }
     // Manual runs are never stopped; the watcher only detects, records and alerts.
     const watch = supervisor.watchOnly({
-      link: `${provider}:${model || ""}`,
+      link: `${provider}:${model || "default"}`,
       cwd,
       runKind: mode,
       ownerUserId: ownerOfReq(req),
@@ -663,10 +663,11 @@ router.post("/:id/questions/:qid/answer", (req, res) => {
 router.delete("/:id", (req, res) => {
   if (!canSeeRow(req.user, "dashboard_runs", req.params.id)) return notFound(res);
   if (denyUnlessOwner(req, res)) return;
-  const ok =
-    claudeRuns.killRun(req.params.id) ||
-    codexRuns.killRun(req.params.id) ||
-    cursorRuns.killRun(req.params.id);
+  // Stop the whole chain: block pending handoffs, then kill the live tail, not just the requested link.
+  let id = req.params.id;
+  supervisor.abortChain?.(id);
+  for (let n; (n = supervisor.successor(id)); ) id = n;
+  const ok = [claudeRuns, codexRuns, cursorRuns].some((s) => s.killRun(id));
   if (!ok) {
     return res.status(404).json({ error: { code: "ENOTFOUND", message: "run not found" } });
   }

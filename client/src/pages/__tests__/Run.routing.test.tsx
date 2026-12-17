@@ -185,4 +185,21 @@ describe("Run page routing", () => {
       await screen.findByText("ollama:qwen3 entered a loop (repeat), continuing with claude:sonnet")
     ).toBeInTheDocument();
   });
+
+  it("follows handedOffTo when the attached run is killed", async () => {
+    const { api } = await import("../../lib/api");
+    vi.mocked(api.run.list).mockResolvedValue({
+      runs: [],
+      items: [{ id: "run-1", sessionId: "s1", status: "running" }],
+      activeCount: 1,
+      maxConcurrent: 5,
+    } as never);
+    vi.mocked(api.run.get).mockResolvedValueOnce({
+      ...run("run-1", "ollama:qwen3"),
+      status: "killed",
+      handedOffTo: "run-2",
+    } as never);
+    await renderRun("/run?session=s1");
+    expect(vi.mocked(api.run.get).mock.calls.map((c) => c[0])).toEqual(["run-1", "run-2"]);
+  });
 });

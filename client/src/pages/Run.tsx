@@ -1304,7 +1304,10 @@ export function Run() {
       setBusy("attach");
       setError(null);
       try {
-        const fetched = await api.run.get(id, { envelopes: true });
+        let fetched = await api.run.get(id, { envelopes: true });
+        // A handed-off run is killed by design: follow the chain to its live tail.
+        for (let hop = 0; hop < 5 && fetched.status === "killed" && fetched.handedOffTo; hop++)
+          fetched = await api.run.get(fetched.handedOffTo, { envelopes: true });
         const spawnerEnvs = ((fetched.envelopes as Envelope[]) || []).slice();
         let envelopesToUse = spawnerEnvs;
 

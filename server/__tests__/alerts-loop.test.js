@@ -142,4 +142,37 @@ describe("loop alert rule", () => {
       assert.doesNotThrow(() => alerts.evaluateEvent(e, d));
     }
   });
+
+  it("hook events of a cockpit run session produce no terminal loop alert", () => {
+    db.prepare(
+      "INSERT OR REPLACE INTO dashboard_runs (id, session_id, mode, cwd, status) VALUES ('cr-1','cockpit-sess','headless','/tmp','running')"
+    ).run();
+    addRule();
+    const e = pre({ command: "ls" }, "cockpit-sess");
+    for (let i = 0; i < 4; i++) alerts.evaluateEvent(e, e);
+    assert.equal(count(), 0);
+  });
+
+  it("parallel subagents keep separate repeat windows", () => {
+    addRule();
+    const ev = (agent) => ({ ...pre({ command: "ls" }, "sub-sess"), agent_id: agent });
+    // 2 + 2 identical calls across two agents: neither window reaches 3.
+    for (const a of ["a1", "a2", "a1", "a2"]) alerts.evaluateEvent(ev(a), ev(a));
+    assert.equal(count(), 0);
+  });
+
+  it("fireLoop stores the run's session id so scoped users can see it", () => {
+    db.prepare(
+      "INSERT OR REPLACE INTO dashboard_runs (id, session_id, mode, cwd, status) VALUES ('cr-2','owner-sess','headless','/tmp','running')"
+    ).run();
+    addRule();
+    const [a] = alerts.fireLoop({
+      reason: "repeat",
+      link: "claude:x",
+      runId: "cr-2",
+      rootRunId: "cr-2",
+    });
+    assert.equal(a.session_id, "owner-sess");
+    assert.equal(a.agent_id, "cr-2");
+  });
 });

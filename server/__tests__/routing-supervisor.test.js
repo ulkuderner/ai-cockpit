@@ -136,6 +136,13 @@ test("auto chain: ollama down -> starts claude:sonnet, outcome rows unavailable,
   assert.equal(S.rootOf(h.id), h.id);
 });
 
+test("claude link receives headroomProject", async () => {
+  const f = fakes();
+  f.deps.discover = down;
+  await S.startChain(base({ headroomProject: "proj-x" }), f.deps);
+  assert.equal(f.runs[0].args.headroomProject, "proj-x");
+});
+
 test("no startable link -> throws first reason; local-only label -> ELABEL 403", async () => {
   const f = fakes();
   f.deps.discover = down;
@@ -202,6 +209,7 @@ test("loop on link 0 -> handoff recorded before killRun, link 1 spawned with han
     [
       "run_handoff",
       {
+        runId: succ.h.id,
         rootRunId: h.id,
         fromRunId: h.id,
         toRunId: succ.h.id,

@@ -1161,7 +1161,7 @@ npm run openapi:yaml
 - `GET /api/routing/outcomes`는 링크별 실행 수, 완료율, 루프율, 평균 소요 시간을 반환하며 볼 수 있는 프로젝트로 제한됩니다.
 - `POST /api/run`은 `model: "auto"`를 받습니다(claude provider 전용, `resumeSessionId`와 함께 사용 불가). 응답에 `rootRunId`와 `handedOffTo`가 추가됩니다. 명시적으로 고른 모델은 절대 바뀌지 않습니다. `local-only` 프로젝트에서는 클라우드 링크를 건너뜁니다.
 - 자동 실행에서 루프가 감지되면 실행이 중지(`killed`)되고, 다음 링크가 같은 `cwd`에서 원래 권한과 인수인계 메모(이전 링크, 이유, `git status --porcelain`)로 시작됩니다. `run_handoff` WebSocket 메시지로 알립니다. `conversation` 실행은 넘기지 않고 중지와 경고만 하며, 수동으로 고른 모델은 감지와 기록만 하고 중지하지 않습니다.
-- 터미널 세션은 중지되지 않습니다. `loop` 알림 규칙 유형(기준 `repeat`, `error`, `idle`)이 hook 이벤트로 경고합니다. 기본 loop 규칙은 없으므로 직접 추가하기 전에는 루프 알림(터미널과 cockpit)이 꺼져 있습니다. Settings > Alerts > Rules, `ccam alert-rules create`, 또는 `{ "rule_type": "loop", "name": "Loop", "config": { "criteria": ["repeat", "error"] } }`를 본문으로 한 `POST /api/alerts/rules`를 사용하세요.
+- 터미널 세션은 중지되지 않습니다. `loop` 알림 규칙 유형(기준 `repeat`, `error`, `idle`)이 hook 이벤트로 경고합니다. Hook 이벤트에는 토큰 데이터가 없으므로 터미널 세션에서는 `repeat`와 `error`만 발생할 수 있고, `idle`은 cockpit 실행에서만 동작합니다. cockpit 실행에 속한 세션의 hook 이벤트는 건너뜁니다(해당 실행은 직접 감시됩니다). 기본 loop 규칙은 없으므로 직접 추가하기 전에는 루프 알림(터미널과 cockpit)이 꺼져 있습니다. Settings > Alerts > Rules, `ccam alert-rules create`, 또는 `{ "rule_type": "loop", "name": "Loop", "config": { "criteria": ["repeat", "error"] } }`를 본문으로 한 `POST /api/alerts/rules`를 사용하세요.
 - CLI: `ccam routing`(설정과 로컬 모델 상태), `ccam routing outcomes`.
 
 ### Webhook

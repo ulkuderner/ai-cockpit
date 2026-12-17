@@ -274,11 +274,22 @@ function evaluateLoop(event, data, rules) {
   }
   const ev = loopToolEvent(event, data);
   if (!ev) return;
-  let det = loopDetectors.get(event.session_id);
+  // Cockpit runs are watched by the routing supervisor (fireLoop); skip them here to avoid duplicate alerts.
+  try {
+    if (
+      db.prepare("SELECT 1 FROM dashboard_runs WHERE session_id = ? LIMIT 1").get(event.session_id)
+    )
+      return;
+  } catch {
+    /* lookup failed: keep the terminal detector */
+  }
+  // Keyed per agent too, so parallel subagents do not share one repeat window.
+  const key = `${event.session_id}:${event.agent_id || ""}`;
+  let det = loopDetectors.get(key);
   if (!det) {
     const routing = require("./routing");
     det = loopDetector.createDetector(routing.getConfig().loop);
-    loopDetectors.set(event.session_id, det);
+    loopDetectors.set(key, det);
     if (loopDetectors.size > LOOP_MAX_SESSIONS)
       loopDetectors.delete(loopDetectors.keys().next().value);
   }
@@ -424,11 +435,22 @@ if (sweepTimer.unref) sweepTimer.unref();
 function fireLoop(details) {
   try {
     const message = `Loop (${details?.reason || "?"}) on ${details?.link || "?"}`;
+    // The run's session lets scoped users (incl. its owner) see the alert; null while unknown.
+    let sessionId = null;
+    try {
+      if (details?.runId)
+        sessionId =
+          db.prepare("SELECT session_id FROM dashboard_runs WHERE id = ?").get(details.runId)
+            ?.session_id || null;
+    } catch {
+      /* best effort */
+    }
     return loadEnabledRules()
       .filter((r) => r.rule_type === "loop")
       .map((rule) =>
         // Cooldown is keyed per cockpit run (root run id), not shared by all runs.
         fireAlert(rule, {
+          sessionId,
           agentId: details?.rootRunId != null ? String(details.rootRunId) : null,
           message,
           details,

@@ -113,6 +113,42 @@ test("auto -> 201 with rootRunId === id, starts claude:sonnet", async () => {
   assert.equal(typeof spawned[0].onEnvelope, "function");
 });
 
+test("DELETE on a handed-off run aborts the chain and kills the live tail", async () => {
+  killed = [];
+  const sup = require("../lib/routing-supervisor");
+  const o = { s: sup.successor, a: sup.abortChain };
+  const aborted = [];
+  sup.successor = (id) => ({ "fake-a": "fake-b", "fake-b": "fake-c" })[id] || null;
+  sup.abortChain = (id) => aborted.push(id);
+  try {
+    const r = await call("DELETE", "/api/run/fake-a");
+    assert.equal(r.status, 200);
+  } finally {
+    sup.successor = o.s;
+    sup.abortChain = o.a;
+  }
+  assert.deepEqual(aborted, ["fake-a"]);
+  assert.deepEqual(killed, ["fake-c"]);
+});
+
+test("manual run watcher link is claude:default when no model is given", async () => {
+  spawned = [];
+  const sup = require("../lib/routing-supervisor");
+  const o = sup.watchOnly;
+  let link;
+  sup.watchOnly = (c) => {
+    link = c.link;
+    return o(c);
+  };
+  try {
+    const r = await post({ provider: "claude", prompt: "hi", mode: "headless", cwd: repo });
+    assert.equal(r.status, 201);
+  } finally {
+    sup.watchOnly = o;
+  }
+  assert.equal(link, "claude:default");
+});
+
 test("auto on local-only project with no local model -> 403 ELABEL", async () => {
   spawned = [];
   const lo = mkRepo("local-only");

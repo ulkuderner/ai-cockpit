@@ -1165,7 +1165,7 @@ API 文档现已**全面覆盖**：每个后端路由都有文档说明（共 82
 - `GET /api/routing/outcomes` 返回每一环的运行数、完成率、循环率和平均时长，仅限你可见的项目。
 - `POST /api/run` 接受 `model: "auto"`（仅限 claude provider，且不能与 `resumeSessionId` 同用）。响应新增 `rootRunId` 和 `handedOffTo`。显式指定的模型绝不会被替换。在 `local-only` 项目中会跳过云端环节。
 - 自动运行出现循环时，该运行被停止（`killed`），下一环在同一 `cwd` 中以原有权限和交接说明（上一环、原因、`git status --porcelain`）启动，并通过 `run_handoff` WebSocket 消息通知。`conversation` 运行只会停止并告警，不会交接；手动选择的模型只做检测和记录，从不停止。
-- 终端会话从不会被停止；`loop` 告警规则类型（条件 `repeat`、`error`、`idle`）根据 Hook 事件发出警告。默认没有 loop 规则，因此在手动添加之前，循环告警（终端和 cockpit）均不会触发：Settings > Alerts > Rules、`ccam alert-rules create`，或 `POST /api/alerts/rules`，请求体为 `{ "rule_type": "loop", "name": "Loop", "config": { "criteria": ["repeat", "error"] } }`。
+- 终端会话从不会被停止；`loop` 告警规则类型（条件 `repeat`、`error`、`idle`）根据 Hook 事件发出警告。Hook 事件不含 token 数据，因此终端会话只会触发 `repeat` 和 `error`；`idle` 仅对 cockpit 运行有效。cockpit 运行所属会话的 Hook 事件会被跳过（该运行已被直接监视）。默认没有 loop 规则，因此在手动添加之前，循环告警（终端和 cockpit）均不会触发：Settings > Alerts > Rules、`ccam alert-rules create`，或 `POST /api/alerts/rules`，请求体为 `{ "rule_type": "loop", "name": "Loop", "config": { "criteria": ["repeat", "error"] } }`。
 - CLI：`ccam routing`（配置与本地模型状态）和 `ccam routing outcomes`。
 
 ### Webhook

@@ -468,6 +468,12 @@ function repairInflatedTokenTotals() {
  * `require.main === module` block below never executes for it.
  */
 function startBackgroundServices() {
+  // Routing outcomes left 'running' by a previous process can never finish; close them before flows resume.
+  try {
+    require("./lib/routing").reconcileRunning();
+  } catch (err) {
+    console.warn("routing reconcile failed:", err.message);
+  }
   // Flow runs cut short by a restart carry on from their interrupted step.
   require("./routes/flows")
     .resumeAll()

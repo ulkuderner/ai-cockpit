@@ -3098,6 +3098,8 @@ export interface RunHandle {
   argv: string[];
   /** Session id passed to `--resume`, or null for a fresh session. */
   resumeSessionId: string | null;
+  /** Routing: id of the run that continued this one after a loop handoff, or null. */
+  handedOffTo?: string | null;
   /** Current lifecycle state of the process. */
   status: RunStatus;
   /** Epoch-ms timestamp the process was spawned. */

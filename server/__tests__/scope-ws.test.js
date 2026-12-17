@@ -141,6 +141,16 @@ test("broadcast: member gets P1 only, admin gets P1, P2 and project-less", async
   member.ws.close();
 });
 
+test("run_handoff carries runId: project member receives it, another project's member does not", async () => {
+  const member = await asUser(f.member);
+  assert.ok(member.ws);
+  broadcast("run_handoff", { runId: f.p2Run, rootRunId: "r", fromRunId: "a", toRunId: f.p2Run });
+  broadcast("run_handoff", { runId: f.p1Run, rootRunId: "r", fromRunId: "a", toRunId: f.p1Run });
+  const [m] = await flush(member);
+  assert.deepEqual(m, ["run_handoff"]);
+  member.ws.close();
+});
+
 test("multi-user mode: upgrade without a cookie is refused", async () => {
   assert.equal((await connect({ origin: ORIGIN() })).status, 401);
 });

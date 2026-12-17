@@ -1862,7 +1862,7 @@ Model routing lets `model: "auto"` pick a chain of provider/model links for a ru
 | `server/lib/routing.js` | Config read/validate/write (`getConfig`, `setConfig`), rule matching by `repoKey(cwd)` and run kind (`resolveChain`, first match wins), link preparation (`prepareLink`: Ollama availability, `enforceLabel` for cloud links), the `routing_outcomes` store, per-link `summary()` and the "known pitfalls" block for local links |
 | `server/lib/loop-detector.js` | Pure sliding-window detector. Input `{ tool, inputKey, error, tokens, fileChanged }`; output `null` or `{ reason, detail }` with reason `repeat`, `error` or `idle`. Never throws; the `idle` criterion is off for read-only (`plan`) runs |
 | `server/lib/routing-supervisor.js` | Chain runner. `startChain` starts the first usable link, feeds each run's envelopes through the detector, and on a loop registers the successor, calls `killRun`, then starts the next link with a handoff note. `watchOnly` watches a manually chosen run (detect, alert and record only) |
-| `server/lib/alerts.js` | `loop` rule type; `fireLoop()` raises cockpit-run loop alerts and `evaluateEvent()` runs a per-session detector over terminal hook events |
+| `server/lib/alerts.js` | `loop` rule type; `fireLoop()` raises cockpit-run loop alerts and `evaluateEvent()` runs a per-(session, agent) detector over terminal hook events (skipped when the session belongs to a cockpit run) |
 
 **Handoff flow (cockpit runs).**
 
@@ -1872,7 +1872,7 @@ Model routing lets `model: "auto"` pick a chain of provider/model links for a ru
 4. The `run_handoff` WebSocket message announces the handoff (root run, old run, new run, link, reason).
 5. The chain stops, with a `loop` alert if a `loop` rule exists, when `max_handoffs` is exceeded, the chain ends, or the next link fails to start. `conversation` runs never hand off: they stop and alert. A flow step stays one step until the last link finishes; `flows/agents.js` follows `successor()` instead of treating `killed` as a failure.
 
-**Terminal sessions** produce hook events, never run envelopes, and cannot be stopped from the cockpit. `alerts.evaluateEvent()` keeps one detector per session, only while an enabled `loop` rule exists, and raises a warning through the normal rule/cooldown/push path. No `loop` rule is created by default.
+**Terminal sessions** produce hook events, never run envelopes, and cannot be stopped from the cockpit. Hook events carry no token data, so the `idle` criterion only works for cockpit runs; terminal sessions can only fire `repeat` and `error`. `alerts.evaluateEvent()` keeps one detector per session and agent (parallel subagents do not share a window), skips sessions that belong to a cockpit run (`dashboard_runs.session_id`; the supervisor already alerts for them), and runs only while an enabled `loop` rule exists, and raises a warning through the normal rule/cooldown/push path. No `loop` rule is created by default.
 
 **`routing_outcomes` table.** Created with `CREATE TABLE IF NOT EXISTS` in `server/db.js`: `root_run_id`, `run_id`, `link_index`, `link`, `project_key`, `run_kind`, `manual`, `outcome` (`completed`, `loop`, `error`, `killed`, `unavailable`), `loop_reason`, `loop_detail`, `duration_ms`, token counts, `tool_calls`, `file_changed`, `owner_user_id`, `started_at`, `ended_at`. `GET /api/routing/outcomes` aggregates per link and filters by project scope (`scopeSql`). The UI calls the completion figure "completion rate", not success.
 

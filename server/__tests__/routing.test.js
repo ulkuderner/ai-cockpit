@@ -180,6 +180,41 @@ test("pitfalls: last 3 distinct loop details, excludes same root, quoted, <=500 
   assert.equal(R.pitfalls({ projectKey: "none", link: "ollama:q" }), "");
 });
 
+test("pitfalls: owner filter keeps one member's loop text out of another's prompt", () => {
+  db.exec("DELETE FROM routing_outcomes");
+  R.recordOutcome({
+    link: "ollama:q",
+    outcome: "loop",
+    project_key: "po",
+    loop_detail: "secret A",
+    root_run_id: "a1",
+    owner_user_id: "A",
+  });
+  const q = (ownerUserId) => R.pitfalls({ projectKey: "po", link: "ollama:q", ownerUserId });
+  assert.match(q(undefined), /secret A/); // single-user mode (no users) unchanged
+  db.prepare(
+    "INSERT INTO users (id, email, name, role) VALUES ('A', 'a@x.t', 'A', 'member')"
+  ).run();
+  try {
+    assert.match(q("A"), /secret A/);
+    assert.equal(q("B"), "");
+    assert.equal(q(undefined), ""); // multi-user, no owner: fail closed
+  } finally {
+    db.prepare("DELETE FROM users WHERE id = 'A'").run();
+  }
+});
+
+test("reconcileRunning marks stale running outcomes killed with ended_at", () => {
+  db.exec("DELETE FROM routing_outcomes");
+  const id = R.recordOutcome({ link: "ollama:q", outcome: "running", project_key: "rc" });
+  const done = R.recordOutcome({ link: "ollama:q", outcome: "completed", project_key: "rc" });
+  assert.equal(R.reconcileRunning(), 1);
+  const get = (i) => db.prepare("SELECT outcome, ended_at FROM routing_outcomes WHERE id=?").get(i);
+  assert.equal(get(id).outcome, "killed");
+  assert.ok(get(id).ended_at);
+  assert.equal(get(done).outcome, "completed");
+});
+
 test("pitfalls never cuts a quoted line", () => {
   db.exec("DELETE FROM routing_outcomes");
   for (const [i, ch] of ["x", "y", "z"].entries())

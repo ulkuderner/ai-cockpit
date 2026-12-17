@@ -224,12 +224,14 @@ async function prepare(ctx, link) {
 
 function withPitfalls(ctx, link, text) {
   if (!link.startsWith("ollama:")) return text;
+  if (!ctx.ownerUserId && safe(() => require("./users").hasUsers(), true)) return text;
   const block = safe(
     () =>
       R.pitfalls({
         projectKey: ctx.projectKey,
         link,
         excludeRootRunId: ctx.rootRunId || undefined,
+        ownerUserId: ctx.ownerUserId || undefined,
       }),
     ""
   );
@@ -311,6 +313,7 @@ function spawnArgs(ctx, provider, prep, prompt, taps) {
     permissionMode: perms.permissionMode,
     effort: ctx.effort,
     local: prep.local,
+    headroomProject: ctx.headroomProject,
     ...taps,
   };
 }
@@ -482,6 +485,7 @@ async function onLoop(ctx, ls, res) {
   else remember(ls.runId, { root: ctx.rootRunId, successor: h.id });
   safe(() =>
     ctx.d.broadcast("run_handoff", {
+      runId: h.id, // lets scope.projectKeyForPayload resolve the project (successor is stamped in spawnLink)
       rootRunId: ctx.rootRunId,
       fromRunId: ls.runId,
       toRunId: h.id,

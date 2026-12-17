@@ -595,3 +595,47 @@ test("abortChain during a pending handoff preparation -> no successor spawned, t
   assert.equal(S.successor(h.id), null);
   assert.ok(f.log.includes(`kill:${h.id}`));
 });
+
+test("finished chain is dropped from memory but successor/rootOf still resolve via mem and DB", async () => {
+  const f = fakes();
+  const h = await S.startChain(base(), f.deps);
+  const first = f.runs[0];
+  first.args.onStatus("running");
+  loop(first);
+  await settle();
+  const second = f.runs[1];
+  assert.equal(S.__chainCount(), 1);
+  second.args.onStatus("completed");
+  assert.equal(S.__chainCount(), 0);
+  assert.equal(S.rootOf(second.h.id), h.id);
+  assert.equal(S.successor(h.id), second.h.id);
+  S.abortChain(h.id); // no entry: harmless
+});
+
+test("abortChain removes the chain entry; a spawn failure ends the chain", async () => {
+  const f = fakes();
+  const h = await S.startChain(base(), f.deps);
+  assert.equal(S.__chainCount(), 1);
+  S.abortChain(h.id);
+  assert.equal(S.__chainCount(), 0);
+  const g = fakes({ throwOn: (_p, n) => n >= 1 });
+  await S.startChain(base(), g.deps);
+  g.runs[0].args.onStatus("running");
+  loop(g.runs[0]);
+  await settle();
+  assert.equal(S.__chainCount(), 0);
+});
+
+test("alerts.fireLoop cooldown is per run: two runs alert, the same run twice alerts once", () => {
+  db.prepare("DELETE FROM alert_events").run();
+  db.prepare("DELETE FROM alert_rules").run();
+  db.prepare(
+    "INSERT INTO alert_rules(id,name,rule_type,config,cooldown_seconds) VALUES('lr','l','loop','{}',300)"
+  ).run();
+  const { fireLoop, invalidateRuleCache } = require("../lib/alerts");
+  invalidateRuleCache();
+  const d = (rootRunId) => ({ rootRunId, reason: "repeat", link: "claude:sonnet" });
+  assert.equal(fireLoop(d("r1")).length, 1);
+  assert.equal(fireLoop(d("r2")).length, 1);
+  assert.equal(fireLoop(d("r1")).length, 0);
+});

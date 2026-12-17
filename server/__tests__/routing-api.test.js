@@ -102,3 +102,30 @@ test("viewer GET /api/routing/outcomes 200 scoped to visible projects", async ()
   const all = (await (await call(admin, "GET", "/routing/outcomes")).json()).items;
   assert.equal(all.length, 2);
 });
+
+test("non-admin (member, viewer) gets 403 on GET and PUT /api/models/routing", async () => {
+  for (const role of ["member", "viewer"]) {
+    const who = as(role);
+    assert.equal((await call(who, "GET", "/models/routing")).status, 403, `${role} GET`);
+    assert.equal(
+      (await call(who, "PUT", "/models/routing", R.getConfig())).status,
+      403,
+      `${role} PUT`
+    );
+  }
+});
+
+test("non-GET to /api/routing/outcomes is 403", async () => {
+  const admin = as("admin");
+  for (const method of ["POST", "PUT", "DELETE"])
+    assert.equal((await call(admin, method, "/routing/outcomes", {})).status, 403, method);
+});
+
+test("PUT max_handoffs out of range (0, 11) -> 400 with error shape", async () => {
+  const admin = as("admin");
+  for (const max_handoffs of [0, 11]) {
+    const r = await call(admin, "PUT", "/models/routing", { ...R.getConfig(), max_handoffs });
+    assert.equal(r.status, 400, String(max_handoffs));
+    assert.ok((await r.json()).error.code);
+  }
+});

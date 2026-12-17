@@ -350,6 +350,7 @@ function spawnLink(ctx, index, prep, prompt, pending) {
   ls.runId = h.id;
   if (!ctx.rootRunId) ctx.rootRunId = h.id;
   ctx.tail = ls;
+  chains.delete(ctx.rootRunId); // re-set moves it to the end: eviction is LRU, not by age
   chains.set(ctx.rootRunId, ctx);
   if (chains.size > MEM_MAX) chains.delete(chains.keys().next().value);
   remember(h.id, { root: ctx.rootRunId, successor: null });
@@ -394,9 +395,15 @@ function onStatus(ctx, ls, status) {
     if (!TERMINAL.has(status) || ls.done) return;
     ls.done = true;
     finish(ctx, ls, { outcome: status });
+    endChain(ctx);
   } catch (e) {
     warn(e);
   }
+}
+
+/** A finished chain no longer needs its ctx; successor()/rootOf() fall back to mem and the DB. */
+function endChain(ctx) {
+  if (chains.get(ctx.rootRunId) === ctx) chains.delete(ctx.rootRunId);
 }
 
 function alert(ctx, ls, res, stopped, extra = {}) {
@@ -421,6 +428,7 @@ function stop(ctx, ls, res, stopped, pending = []) {
   safe(() => ctx.d.spawners[ls.provider].killRun(ls.runId));
   recordPending(ctx, pending);
   alert(ctx, ls, res, stopped);
+  endChain(ctx);
 }
 
 async function onLoop(ctx, ls, res) {
@@ -466,6 +474,7 @@ async function onLoop(ctx, ls, res) {
       ended_at: iso(ctx),
     });
     alert(ctx, ls, res, "spawn_error", { error: e.code || e.message });
+    endChain(ctx);
     return;
   }
   const entry = mem.get(ls.runId);
@@ -628,6 +637,7 @@ function abortChain(runId) {
   ctx.aborted = true;
   const t = ctx.tail;
   if (t) safe(() => ctx.d.spawners[t.provider].killRun(t.runId));
+  endChain(ctx);
 }
 
 function __reset() {
@@ -645,4 +655,5 @@ module.exports = {
   toolEventsFromCursorEnvelope,
   linkPermissions,
   __reset,
+  __chainCount: () => chains.size,
 };

@@ -426,7 +426,14 @@ function fireLoop(details) {
     const message = `Loop (${details?.reason || "?"}) on ${details?.link || "?"}`;
     return loadEnabledRules()
       .filter((r) => r.rule_type === "loop")
-      .map((rule) => fireAlert(rule, { message, details }))
+      .map((rule) =>
+        // Cooldown is keyed per cockpit run (root run id), not shared by all runs.
+        fireAlert(rule, {
+          agentId: details?.rootRunId != null ? String(details.rootRunId) : null,
+          message,
+          details,
+        })
+      )
       .filter(Boolean);
   } catch (err) {
     console.warn("[ALERTS] loop alert failed:", err?.message || err);

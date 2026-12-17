@@ -186,6 +186,6 @@ describe("Models screen", () => {
 
   it("hides the routing section when the config is not readable (non-admin)", async () => {
     await renderModels();
-    expect(screen.queryByText("Yönlendirme")).toBeNull();
+    expect(screen.queryByText(i18n.t("cockpit:models.routing.title"))).toBeNull();
   });
 });

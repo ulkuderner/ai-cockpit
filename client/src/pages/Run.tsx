@@ -1094,6 +1094,7 @@ export function Run() {
             .catch(() => ({ messages: [] as TranscriptMessage[] })),
         ]);
         setHandle(fetched);
+        setHandoff(null);
         setProvider(item.provider);
         setEnvelopes(transcriptToEnvelopes(transcript.messages));
         setFollowUp("");
@@ -1146,6 +1147,7 @@ export function Run() {
           stderrTail: "",
         };
         setHandle(synthetic);
+        setHandoff(null);
         setProvider(item.provider);
         setEnvelopes(transcriptToEnvelopes(transcript.messages));
         setMode(item.mode);
@@ -1207,7 +1209,7 @@ export function Run() {
               setEnvelopes((fetched.envelopes as Envelope[]) || []);
               refreshList();
             })
-            .catch(() => undefined);
+            .catch(() => setHandoff({ from: p.link, to: p.toRunId, reason: p.reason }));
         }
       } else if (msg.type === "run_input_ack") {
         const p = msg.data as RunInputAckPayload;
@@ -1334,6 +1336,7 @@ export function Run() {
         }
 
         setHandle(fetched);
+        setHandoff(null);
         setProvider(fetched.provider);
         setEnvelopes(envelopesToUse);
         setFollowUp("");
@@ -1484,6 +1487,7 @@ export function Run() {
   /** Leave the current run and return to an empty new-run form. */
   const newRun = useCallback(() => {
     setHandle(null);
+    setHandoff(null);
     setEnvelopes([]);
     setFollowUp("");
     setPrompt("");
@@ -4260,8 +4264,8 @@ function ModelPicker({
   // response. This keeps advanced CLI model aliases available without making
   // a static client catalog the source of truth.
   const knownIds = useMemo(() => models.map((c) => c.id), [models]);
-  // Not "custom" while the list is still loading (a prefilled ?model=auto would otherwise stick).
-  const isCustom = value !== "" && knownIds.length > 0 && !knownIds.includes(value);
+  // Not "custom" while the list is loading; once it settled (even empty or failed) an unknown id is custom.
+  const isCustom = value !== "" && !loading && !knownIds.includes(value);
   const [showCustom, setShowCustom] = useState(false);
 
   // Reuse the shared Select so the Model dropdown renders identically to the
@@ -4323,9 +4327,12 @@ function ModelPicker({
           className="w-full bg-surface-2 border border-border rounded-md px-3 py-1.5 text-[11px] font-mono text-gray-100 placeholder:text-gray-500 focus:outline-none focus:border-accent/50"
         />
       )}
-      {selectValue === "auto" && !knownIds.some((id) => id.startsWith("ollama:")) && (
-        <p className="text-[10px] leading-relaxed text-amber-300">{t("fields.autoNoLocal")}</p>
-      )}
+      {selectValue === "auto" &&
+        !loading &&
+        knownIds.length > 0 &&
+        !knownIds.some((id) => id.startsWith("ollama:")) && (
+          <p className="text-[10px] leading-relaxed text-amber-300">{t("fields.autoNoLocal")}</p>
+        )}
       {selected?.hint && !(showCustom || isCustom) && (
         <p className="text-[10px] leading-relaxed text-gray-500">{selected.hint}</p>
       )}

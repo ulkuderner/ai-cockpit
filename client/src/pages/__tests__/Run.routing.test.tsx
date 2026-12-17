@@ -130,6 +130,37 @@ describe("Run page routing", () => {
     expect(screen.queryByText(i18n.t("run:fields.autoNoLocal"))).toBeNull();
   });
 
+  it("keeps the Custom input for an unknown model when the list is empty", async () => {
+    modelItems = [];
+    await renderRun("/run?model=auto");
+    expect(
+      screen.getByPlaceholderText(i18n.t("run:fields.modelCustomPlaceholder"))
+    ).toBeInTheDocument();
+    expect(screen.queryByText(i18n.t("run:fields.autoNoLocal"))).toBeNull();
+  });
+
+  it("still shows the handoff line when fetching the successor fails", async () => {
+    const { api } = await import("../../lib/api");
+    vi.mocked(api.run.get).mockRejectedValueOnce(new Error("gone"));
+    await renderRun("/run?model=auto&prompt=fix&autostart=1&cwd=%2Ftmp%2Fdemo-repo");
+    await act(async () => {
+      bus.cb?.({
+        type: "run_handoff",
+        data: {
+          rootRunId: "run-1",
+          fromRunId: "run-1",
+          toRunId: "run-2",
+          link: "ollama:qwen3",
+          reason: "repeat",
+        },
+      });
+      await new Promise((r) => setTimeout(r, 0));
+    });
+    expect(
+      await screen.findByText("ollama:qwen3 entered a loop (repeat), continuing with run-2")
+    ).toBeInTheDocument();
+  });
+
   it("switches to the successor run and shows the handoff line on run_handoff", async () => {
     await renderRun("/run?model=auto&prompt=fix&autostart=1&cwd=%2Ftmp%2Fdemo-repo");
     expect(startSpy).toHaveBeenCalledTimes(1);

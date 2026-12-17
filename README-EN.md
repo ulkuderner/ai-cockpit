@@ -331,7 +331,8 @@ The dashboard covers the complete local agent lifecycle. Detailed operational co
 | **Transcript Cache** | Incremental JSONL parsing extracts tokens, compactions, API errors, turn durations, thinking, and usage metadata; full parses repair legacy duplicates while tail parses stay append-only. Arrays cap at `TRANSCRIPT_CACHE_MAX_ARRAY_LEN`, default `1000`, and entries store only file metadata plus the parsed result. |
 | **Transcript Snapshot Retention** | Durable Claude, Codex, and Cursor snapshots preserve the most complete conversation. Missing-source Claude and Cursor copies gzip after verified round-trip; purge removes snapshots; optional age/size caps can prune the only old copy after a Settings dry-run preview. |
 | **Notifications** | VAPID Web Push delivers configured events in background or closed-browser states, with macOS audio support and subscription controls. |
-| **Alerts** | Settings provides Rules, Channels, and Activity for event-pattern, inactivity, stuck-agent, and token alerts. Event rules run after ingestion; time rules sweep every 60 seconds. Persisted alerts use per-rule/session cooldown, default 300 seconds, WebSocket delivery, acknowledgement, and scoped webhook fan-out to 14 named providers or generic signed JSON with masked secrets, timeouts, and bounded retries. |
+| **Alerts** | Settings provides Rules, Channels, and Activity for event-pattern, inactivity, stuck-agent, token, and loop alerts. Event rules run after ingestion; time rules sweep every 60 seconds. Persisted alerts use per-rule/session cooldown, default 300 seconds, WebSocket delivery, acknowledgement, and scoped webhook fan-out to 14 named providers or generic signed JSON with masked secrets, timeouts, and bounded retries. |
+| **Model Routing** | `model: "auto"` in Run Agent and flow steps picks a chain of links (`ollama:@local`, `claude:sonnet`, `codex:x`, `cursor:x`) from ordered rules (project, run kind; first match wins), configured in the Models > Routing tab and stored under the `routing` key of `~/.ai-cockpit/models.json`. Without it the built-in chain is local model, local model again, `claude:sonnet`. A loop guard reads each cockpit run's tool calls (same call repeated, same error repeated, tokens burned with no file change), stops the run, and hands the task to the next link with a handoff note. Terminal sessions only get a warning through a `loop` alert rule. Per-link completion and loop rates are recorded. |
 | **Update Notifier** | A non-blocking scheduled `git fetch` compares the checkout with the canonical remote, then shows the exact update command in the modal, sidebar, and terminal. CCAM never pulls or restarts itself. |
 | **Settings** | System and hook status, per-provider pricing, notifications, cleanup, provider homes, instant data refresh, and idempotent restore of export JSON up to 25 MiB. Pricing supports provider-scoped defaults, wildcard rules, published-rate guidance, the 272K GPT boundary, and separate Cursor-native and third-party catalogs. |
 | **Run Agent + Agent Config** | `/run` launches Claude Code or native Codex app-server threads with provider-specific models, approvals, sandboxing, resume, stop, stream, and reattach. `/cc-config` pairs editable Claude and Codex explorers; supported user files use guarded atomic saves and timestamped backups, secret-redacted previews, exact profile commands, and provider-specific watchers. |
@@ -694,6 +695,7 @@ ccam cost [--session id] [--daily]    # per-model cost, surcharges, unpriced mod
 # Alerts & webhooks
 ccam alerts [--unacked] | ack <id> | ack-all
 ccam alert-rules list|types|create|update|enable|disable|delete
+ccam routing [list] | outcomes
 ccam webhooks list|get|providers|deliveries|create|update|enable|disable|delete|test
 
 # Pricing
@@ -1153,9 +1155,18 @@ npm run openapi:yaml
 | `POST`   | `/api/alerts/:id/ack`    | Acknowledge one alert                                                  |
 | `POST`   | `/api/alerts/ack-all`    | Acknowledge every unacked alert                                        |
 | `GET`    | `/api/alerts/rules`      | List alert rules                                                       |
-| `POST`   | `/api/alerts/rules`      | Create a rule (`event_pattern` \| `inactivity` \| `status_duration` \| `token_threshold`) |
+| `POST`   | `/api/alerts/rules`      | Create a rule (`event_pattern` \| `inactivity` \| `status_duration` \| `token_threshold` \| `loop`) |
 | `PATCH`  | `/api/alerts/rules/:id`  | Update name / config / enabled / cooldown (rule type is immutable)     |
 | `DELETE` | `/api/alerts/rules/:id`  | Delete a rule and its fired-alert history                              |
+
+**Model routing and loop detection.**
+
+- `GET /api/models/routing` returns `{ config, local }`; `PUT /api/models/routing` replaces the config (needs `ayar:yaz`). Config keys: `local_model`, `default_chain`, `rules` (`project`, `run_kind` of `headless`, `conversation` or `flow_step`, `chain`), `loop` thresholds (`repeat_window`, `repeat_count`, `error_repeat`, `idle_minutes`, `idle_tokens`) and `max_handoffs` (1 to 10). Links start with `ollama:`, `claude:`, `codex:` or `cursor:`; `ollama:@local` resolves to `local_model`. Default chain: `ollama:@local`, `ollama:@local`, `claude:sonnet`.
+- `GET /api/routing/outcomes` returns per-link runs, completion rate, loop rate and average duration, limited to projects you can see.
+- `POST /api/run` accepts `model: "auto"` (claude provider only, not with `resumeSessionId`). Responses add `rootRunId` and `handedOffTo`. Any explicit model is never replaced. Cloud links are skipped in `local-only` projects.
+- On a loop in an automatic run, the run is stopped (`killed`) and the next link starts in the same `cwd` with the original permissions and a handoff note (previous link, reason, `git status --porcelain`). A `run_handoff` WebSocket message announces it. `conversation` runs stop with a warning instead of handing off; manually chosen models are only detected and recorded, never stopped.
+- Terminal sessions are never stopped; the `loop` alert rule type (criteria `repeat`, `error`, `idle`) warns from hook events. No loop rule exists by default, so loop alerts (terminal and cockpit) stay off until you add one by hand: Settings > Alerts > Rules, `ccam alert-rules create`, or `POST /api/alerts/rules` with `{ "rule_type": "loop", "name": "Loop", "config": { "criteria": ["repeat", "error"] } }`.
+- CLI: `ccam routing` (config and local model status) and `ccam routing outcomes`.
 
 ### Webhooks
 
@@ -1332,7 +1343,7 @@ Connect to `ws://localhost:4820/ws` to receive real-time push messages:
 }
 ```
 
-**Message types:** `session_created`, `session_updated`, `agent_created`, `agent_updated`, `new_event`, `alert_triggered`, `alert_updated`, `remote_source.status` (data `{ id, status: "idle"|"syncing"|"ok"|"error"|"deleted", error?, last_sync_at? }`)
+**Message types:** `session_created`, `session_updated`, `agent_created`, `agent_updated`, `new_event`, `alert_triggered`, `alert_updated`, `run_handoff`, `remote_source.status` (data `{ id, status: "idle"|"syncing"|"ok"|"error"|"deleted", error?, last_sync_at? }`)
 
 ```mermaid
 stateDiagram-v2

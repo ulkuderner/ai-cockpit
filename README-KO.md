@@ -330,7 +330,8 @@ flowchart LR
 | **Transcript Cache** | 증분 JSONL 파싱은 토큰, 컴팩션, API 오류, 턴 소요 시간, thinking, usage 메타데이터를 추출합니다. 전체 파싱은 레거시 중복을 복구하고 tail 파싱은 append-only로 유지합니다. 배열은 `TRANSCRIPT_CACHE_MAX_ARRAY_LEN`, 기본값 `1000`으로 제한되며 항목은 파일 메타데이터와 파싱 결과만 저장합니다. |
 | **Transcript Snapshot Retention** | 영구 Claude, Codex, Cursor 스냅샷은 가장 완전한 대화를 보존합니다. 소스가 없는 Claude와 Cursor 복사본은 왕복 검증 후 gzip 처리되고, purge는 스냅샷을 제거하며, 선택적 연령과 크기 제한은 Settings 드라이런 미리보기 후 유일한 오래된 복사본을 정리할 수 있습니다. |
 | **Notifications** | VAPID Web Push는 백그라운드 또는 브라우저가 닫힌 상태에서도 설정된 이벤트를 전달하며, macOS 오디오 지원과 구독 제어를 제공합니다. |
-| **Alerts** | Settings에서 이벤트 패턴, 비활성, 멈춘 Agent, 토큰 알림을 위한 Rules, Channels, Activity를 제공합니다. 이벤트 규칙은 수집 후 실행되고 시간 규칙은 60초마다 검사됩니다. 저장된 알림은 규칙/세션별 쿨다운, 기본 300초, WebSocket 전달, 확인, 14개 provider 또는 비밀값 마스킹, 타임아웃, 제한된 재시도가 있는 범용 서명 JSON으로의 범위 지정 Webhook fan-out을 사용합니다. |
+| **Alerts** | Settings에서 이벤트 패턴, 비활성, 멈춘 Agent, 토큰, 루프(loop) 알림을 위한 Rules, Channels, Activity를 제공합니다. 이벤트 규칙은 수집 후 실행되고 시간 규칙은 60초마다 검사됩니다. 저장된 알림은 규칙/세션별 쿨다운, 기본 300초, WebSocket 전달, 확인, 14개 provider 또는 비밀값 마스킹, 타임아웃, 제한된 재시도가 있는 범용 서명 JSON으로의 범위 지정 Webhook fan-out을 사용합니다. |
+| **Model Routing** | Run Agent와 flow 단계의 `model: "auto"`는 순서가 있는 규칙(프로젝트, 실행 종류, 처음 일치하는 규칙 적용)에서 링크 체인(`ollama:@local`, `claude:sonnet`, `codex:x`, `cursor:x`)을 고릅니다. 설정은 Models > Routing 탭에서 하며 `~/.ai-cockpit/models.json`의 `routing` 키에 저장됩니다. 설정이 없으면 내장 체인(로컬 모델, 로컬 모델 한 번 더, `claude:sonnet`)을 씁니다. 루프 감시기는 cockpit 실행마다 도구 호출(같은 호출 반복, 같은 오류 반복, 파일 변경 없이 토큰 소모)을 읽고, 실행을 멈춘 뒤 인수인계 메모와 함께 다음 링크에 작업을 넘깁니다. 터미널 세션은 `loop` 알림 규칙으로 경고만 받습니다. 링크별 완료율과 루프율이 기록됩니다. |
 | **Update Notifier** | 차단하지 않는 예약 `git fetch`가 checkout을 canonical remote와 비교한 뒤 modal, sidebar, terminal에 정확한 업데이트 명령을 표시합니다. CCAM은 스스로 pull하거나 재시작하지 않습니다. |
 | **Settings** | 시스템과 Hook 상태, provider별 가격, 알림, 정리, provider home, 즉시 데이터 새로 고침, 최대 25 MiB의 export JSON 멱등 복원을 제공합니다. 가격은 provider 범위 기본값, wildcard 규칙, 공개 요율 안내, 272K GPT 경계, 별도의 Cursor native 및 third-party catalog를 지원합니다. |
 | **Run Agent + Agent Config** | `/run`은 provider별 모델, 승인, sandboxing, 재개, 정지, stream, 재연결을 갖춘 Claude Code 또는 native Codex app-server thread를 시작합니다. `/cc-config`는 편집 가능한 Claude와 Codex 탐색기를 함께 제공하며, 지원되는 사용자 파일에는 보호된 원자적 저장과 타임스탬프 백업, 비밀값이 제거된 미리보기, 정확한 profile 명령, provider별 watcher를 적용합니다. |
@@ -696,6 +697,7 @@ ccam cost [--session id] [--daily]    # 모델별 비용, 부가 요금, 가격 
 # 알림 & 웹훅
 ccam alerts [--unacked] | ack <id> | ack-all
 ccam alert-rules list|types|create|update|enable|disable|delete
+ccam routing [list] | outcomes
 ccam webhooks list|get|providers|deliveries|create|update|enable|disable|delete|test
 
 # 가격
@@ -1149,9 +1151,18 @@ npm run openapi:yaml
 | `POST`   | `/api/alerts/:id/ack`    | 알림 하나를 확인 처리                                                  |
 | `POST`   | `/api/alerts/ack-all`    | 확인되지 않은 모든 알림을 확인 처리                                    |
 | `GET`    | `/api/alerts/rules`      | 알림 규칙 목록 조회                                                    |
-| `POST`   | `/api/alerts/rules`      | 규칙 생성(`event_pattern` \| `inactivity` \| `status_duration` \| `token_threshold`) |
+| `POST`   | `/api/alerts/rules`      | 규칙 생성(`event_pattern` \| `inactivity` \| `status_duration` \| `token_threshold` \| `loop`) |
 | `PATCH`  | `/api/alerts/rules/:id`  | 이름 / 설정 / 활성화 / 쿨다운 업데이트(규칙 유형은 변경 불가)          |
 | `DELETE` | `/api/alerts/rules/:id`  | 규칙과 해당 발생 알림 기록 삭제                                        |
+
+**모델 라우팅과 루프 감지.**
+
+- `GET /api/models/routing`은 `{ config, local }`을 반환하고, `PUT /api/models/routing`은 설정을 교체합니다(`ayar:yaz` 필요). 설정 키: `local_model`, `default_chain`, `rules`(`project`, `run_kind`는 `headless`, `conversation`, `flow_step` 중 하나, `chain`), `loop` 임계값(`repeat_window`, `repeat_count`, `error_repeat`, `idle_minutes`, `idle_tokens`), `max_handoffs`(1~10). 링크는 `ollama:`, `claude:`, `codex:`, `cursor:`로 시작하며 `ollama:@local`은 `local_model`로 해석됩니다. 기본 체인: `ollama:@local`, `ollama:@local`, `claude:sonnet`.
+- `GET /api/routing/outcomes`는 링크별 실행 수, 완료율, 루프율, 평균 소요 시간을 반환하며 볼 수 있는 프로젝트로 제한됩니다.
+- `POST /api/run`은 `model: "auto"`를 받습니다(claude provider 전용, `resumeSessionId`와 함께 사용 불가). 응답에 `rootRunId`와 `handedOffTo`가 추가됩니다. 명시적으로 고른 모델은 절대 바뀌지 않습니다. `local-only` 프로젝트에서는 클라우드 링크를 건너뜁니다.
+- 자동 실행에서 루프가 감지되면 실행이 중지(`killed`)되고, 다음 링크가 같은 `cwd`에서 원래 권한과 인수인계 메모(이전 링크, 이유, `git status --porcelain`)로 시작됩니다. `run_handoff` WebSocket 메시지로 알립니다. `conversation` 실행은 넘기지 않고 중지와 경고만 하며, 수동으로 고른 모델은 감지와 기록만 하고 중지하지 않습니다.
+- 터미널 세션은 중지되지 않습니다. `loop` 알림 규칙 유형(기준 `repeat`, `error`, `idle`)이 hook 이벤트로 경고합니다. 기본 loop 규칙은 없으므로 직접 추가하기 전에는 루프 알림(터미널과 cockpit)이 꺼져 있습니다. Settings > Alerts > Rules, `ccam alert-rules create`, 또는 `{ "rule_type": "loop", "name": "Loop", "config": { "criteria": ["repeat", "error"] } }`를 본문으로 한 `POST /api/alerts/rules`를 사용하세요.
+- CLI: `ccam routing`(설정과 로컬 모델 상태), `ccam routing outcomes`.
 
 ### Webhook
 
@@ -1327,7 +1338,7 @@ flowchart LR
 }
 ```
 
-**메시지 유형:** `session_created`, `session_updated`, `agent_created`, `agent_updated`, `new_event`, `alert_triggered`, `alert_updated`, `remote_source.status`
+**메시지 유형:** `session_created`, `session_updated`, `agent_created`, `agent_updated`, `new_event`, `alert_triggered`, `alert_updated`, `run_handoff`, `remote_source.status`
 
 ```mermaid
 stateDiagram-v2

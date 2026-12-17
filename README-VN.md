@@ -331,7 +331,8 @@ Dashboard bao quát toàn bộ vòng đời Agent cục bộ. Các hợp đồng
 | **Cache transcript** | Phân tích JSONL tăng dần trích xuất token, compaction, lỗi API, thời lượng lượt, suy luận và metadata mức dùng; phân tích đầy đủ sửa bản trùng lặp cũ, còn phân tích phần đuôi chỉ nối thêm. Mảng bị giới hạn bởi `TRANSCRIPT_CACHE_MAX_ARRAY_LEN`, mặc định `1000`, và mục cache chỉ lưu metadata tệp cùng kết quả đã phân tích. |
 | **Lưu giữ snapshot transcript** | Snapshot bền vững của Claude, Codex và Cursor giữ hội thoại đầy đủ nhất. Bản sao Claude và Cursor mất nguồn được gzip sau khi round-trip đã xác minh; purge xóa snapshot; giới hạn tuổi/kích thước tùy chọn có thể cắt bản sao cũ duy nhất sau bản xem trước chạy thử trong Cài đặt. |
 | **Thông báo** | VAPID Web Push gửi sự kiện đã cấu hình khi chạy nền hoặc khi trình duyệt đóng, có hỗ trợ âm thanh macOS và điều khiển đăng ký. |
-| **Cảnh báo** | Cài đặt cung cấp Rules, Channels và Activity cho cảnh báo theo mẫu sự kiện, không hoạt động, Agent bị kẹt và token. Quy tắc sự kiện chạy sau khi tiếp nhận; quy tắc thời gian quét mỗi 60 giây. Cảnh báo bền vững dùng cooldown theo quy tắc/phiên, mặc định 300 giây, gửi qua WebSocket, xác nhận và fan-out webhook có phạm vi tới 14 nhà cung cấp được đặt tên hoặc JSON ký chung với secret được che, timeout và retry có giới hạn. |
+| **Cảnh báo** | Cài đặt cung cấp Rules, Channels và Activity cho cảnh báo theo mẫu sự kiện, không hoạt động, Agent bị kẹt, token và vòng lặp (loop). Quy tắc sự kiện chạy sau khi tiếp nhận; quy tắc thời gian quét mỗi 60 giây. Cảnh báo bền vững dùng cooldown theo quy tắc/phiên, mặc định 300 giây, gửi qua WebSocket, xác nhận và fan-out webhook có phạm vi tới 14 nhà cung cấp được đặt tên hoặc JSON ký chung với secret được che, timeout và retry có giới hạn. |
+| **Định tuyến mô hình** | `model: "auto"` trong Run Agent và các bước luồng chọn một chuỗi mắt xích (`ollama:@local`, `claude:sonnet`, `codex:x`, `cursor:x`) từ các quy tắc có thứ tự (dự án, loại chạy; quy tắc khớp đầu tiên thắng), cấu hình ở tab Models > Routing và lưu dưới khóa `routing` của `~/.ai-cockpit/models.json`. Khi chưa cấu hình, chuỗi dựng sẵn là mô hình cục bộ, mô hình cục bộ lần nữa, `claude:sonnet`. Bộ giám sát vòng lặp đọc các lệnh gọi công cụ của mỗi lần chạy trong cockpit (lặp cùng một lệnh, lặp cùng một lỗi, tiêu token mà không đổi tệp), dừng lần chạy và chuyển việc cho mắt xích kế tiếp kèm ghi chú bàn giao. Phiên terminal chỉ nhận cảnh báo qua quy tắc cảnh báo `loop`. Tỷ lệ hoàn thành và tỷ lệ lặp của từng mắt xích được ghi lại. |
 | **Thông báo cập nhật** | `git fetch` theo lịch không chặn so sánh checkout với remote chuẩn, rồi hiển thị lệnh cập nhật chính xác trong modal, thanh bên và terminal. CCAM không bao giờ tự pull hay tự khởi động lại. |
 | **Cài đặt** | Trạng thái hệ thống và hook, định giá theo nhà cung cấp, thông báo, dọn dẹp, thư mục nhà cung cấp, làm mới dữ liệu tức thì và khôi phục idempotent JSON xuất ra tối đa 25 MiB. Định giá hỗ trợ mặc định theo nhà cung cấp, quy tắc wildcard, hướng dẫn giá công bố, ranh giới GPT 272K và danh mục riêng cho Cursor gốc và bên thứ ba. |
 | **Chạy Agent + Cấu hình Agent** | `/run` khởi chạy Claude Code hoặc luồng app-server Codex gốc với model, phê duyệt, sandbox, tiếp tục, dừng, phát trực tiếp và gắn lại theo từng nhà cung cấp. `/cc-config` ghép trình khám phá Claude và Codex có thể chỉnh sửa; tệp người dùng được hỗ trợ dùng lưu atomic có bảo vệ và bản sao lưu có dấu thời gian, bản xem trước che secret, lệnh profile chính xác và watcher riêng theo nhà cung cấp. |
@@ -694,6 +695,7 @@ ccam cost [--session id] [--daily]    # per-model cost, surcharges, unpriced mod
 # Alerts & webhooks
 ccam alerts [--unacked] | ack <id> | ack-all
 ccam alert-rules list|types|create|update|enable|disable|delete
+ccam routing [list] | outcomes
 ccam webhooks list|get|providers|deliveries|create|update|enable|disable|delete|test
 
 # Pricing
@@ -1134,9 +1136,18 @@ Tài liệu API hiện đã **đầy đủ**: mọi route phụ trợ đều đ�
 | `POST` | `/api/alerts/:id/ack` | Xác nhận một cảnh báo |
 | `POST` | `/api/alerts/ack-all` | Xác nhận mọi cảnh báo chưa được xác nhận |
 | `GET` | `/api/alerts/rules` | Liệt kê quy tắc cảnh báo |
-| `POST` | `/api/alerts/rules` | Tạo quy tắc (`event_pattern` \| `inactivity` \| `status_duration` \| `token_threshold`) |
+| `POST` | `/api/alerts/rules` | Tạo quy tắc (`event_pattern` \| `inactivity` \| `status_duration` \| `token_threshold` \| `loop`) |
 | `PATCH` | `/api/alerts/rules/:id` | Cập nhật tên / cấu hình / trạng thái bật / cooldown (loại quy tắc không thể đổi) |
 | `DELETE` | `/api/alerts/rules/:id` | Xóa quy tắc và lịch sử cảnh báo đã kích hoạt của nó |
+
+**Định tuyến mô hình và phát hiện vòng lặp.**
+
+- `GET /api/models/routing` trả về `{ config, local }`; `PUT /api/models/routing` thay thế cấu hình (cần `ayar:yaz`). Khóa cấu hình: `local_model`, `default_chain`, `rules` (`project`, `run_kind` là `headless`, `conversation` hoặc `flow_step`, và `chain`), ngưỡng `loop` (`repeat_window`, `repeat_count`, `error_repeat`, `idle_minutes`, `idle_tokens`) và `max_handoffs` (1 đến 10). Mắt xích bắt đầu bằng `ollama:`, `claude:`, `codex:` hoặc `cursor:`; `ollama:@local` được phân giải thành `local_model`. Chuỗi mặc định: `ollama:@local`, `ollama:@local`, `claude:sonnet`.
+- `GET /api/routing/outcomes` trả về số lần chạy, tỷ lệ hoàn thành, tỷ lệ lặp và thời lượng trung bình theo từng mắt xích, giới hạn ở các dự án bạn thấy được.
+- `POST /api/run` nhận `model: "auto"` (chỉ provider claude, không dùng cùng `resumeSessionId`). Phản hồi thêm `rootRunId` và `handedOffTo`. Mô hình được chọn tường minh không bao giờ bị thay thế. Mắt xích đám mây bị bỏ qua trong dự án `local-only`.
+- Khi một lần chạy tự động rơi vào vòng lặp, lần chạy bị dừng (`killed`) và mắt xích kế tiếp khởi động trong cùng `cwd` với quyền ban đầu và ghi chú bàn giao (mắt xích trước, lý do, `git status --porcelain`). Thông điệp WebSocket `run_handoff` thông báo việc này. Lần chạy `conversation` chỉ dừng và cảnh báo, không bàn giao; mô hình chọn thủ công chỉ được phát hiện và ghi lại, không bao giờ bị dừng.
+- Phiên terminal không bao giờ bị dừng; loại quy tắc cảnh báo `loop` (tiêu chí `repeat`, `error`, `idle`) cảnh báo dựa trên sự kiện hook. Mặc định không có quy tắc loop, nên cảnh báo vòng lặp (terminal và cockpit) tắt cho đến khi bạn tự thêm: Settings > Alerts > Rules, `ccam alert-rules create`, hoặc `POST /api/alerts/rules` với `{ "rule_type": "loop", "name": "Loop", "config": { "criteria": ["repeat", "error"] } }`.
+- CLI: `ccam routing` (cấu hình và trạng thái mô hình cục bộ) và `ccam routing outcomes`.
 
 ### Webhook
 
@@ -1313,7 +1324,7 @@ Kết nối với `ws://localhost:4820/ws` để nhận tin nhắn đẩy theo t
 }
 ```
 
-**Các loại tin nhắn:** `session_created`, `session_updated`, `agent_created`, `agent_updated`, `new_event`, `remote_source.status`
+**Các loại tin nhắn:** `session_created`, `session_updated`, `agent_created`, `agent_updated`, `new_event`, `run_handoff`, `remote_source.status`
 
 ```mermaid
 stateDiagram-v2

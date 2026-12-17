@@ -332,7 +332,8 @@ Dashboard 覆盖完整的本地 Agent 生命周期。详细运行契约仍见相
 | **Transcript 缓存** | 增量 JSONL 解析提取 Token、压缩、API 错误、回合时长、思考和用量元数据；完整解析修复旧版重复，尾部解析保持只追加。数组上限为 `TRANSCRIPT_CACHE_MAX_ARRAY_LEN`，默认 `1000`，条目仅存文件元数据和解析结果。 |
 | **Transcript 快照保留** | 持久的 Claude、Codex 和 Cursor 快照保存最完整的对话。源文件已消失的 Claude 和 Cursor 副本会在往返验证后 gzip 压缩；清除会删除快照；可选年龄/大小上限可在 Settings 试运行预览后清理唯一的旧副本。 |
 | **通知** | VAPID Web Push 在后台或浏览器关闭时发送配置的事件，并支持 macOS 音频和订阅控制。 |
-| **告警** | Settings 提供 Rules、Channels 和 Activity，用于事件模式、不活动、Agent 卡住和 Token 告警。事件规则在摄取后运行，时间规则每 60 秒扫描。持久告警按规则/会话冷却，默认 300 秒，并支持 WebSocket 投递、确认，以及按范围扇出至 14 个命名 Provider 或带脱敏 Secret、超时和有界重试的通用签名 JSON。 |
+| **告警** | Settings 提供 Rules、Channels 和 Activity，用于事件模式、不活动、Agent 卡住、Token 和循环（loop）告警。事件规则在摄取后运行，时间规则每 60 秒扫描。持久告警按规则/会话冷却，默认 300 秒，并支持 WebSocket 投递、确认，以及按范围扇出至 14 个命名 Provider 或带脱敏 Secret、超时和有界重试的通用签名 JSON。 |
+| **模型路由** | Run Agent 与流程步骤中的 `model: "auto"` 会按有序规则（项目、运行类型，首个匹配生效）选择一条链（`ollama:@local`、`claude:sonnet`、`codex:x`、`cursor:x`），在 Models > Routing 标签页配置，保存在 `~/.ai-cockpit/models.json` 的 `routing` 键下。未配置时使用内置链：本地模型、再次本地模型、`claude:sonnet`。循环守卫读取每个 cockpit 运行的工具调用（重复同一调用、重复同一错误、无文件变更却消耗 Token），停止该运行并带着交接说明交给链中的下一环。终端会话只通过 `loop` 告警规则收到警告。每一环的完成率和循环率都会记录。 |
 | **更新提醒** | 非阻塞定时 `git fetch` 将当前检出与规范远程比较，再在模态框、侧边栏和终端显示准确的更新命令。CCAM 从不自行拉取或重启。 |
 | **设置** | 系统与 Hook 状态、按 Provider 的定价、通知、清理、Provider 主目录、即时数据刷新，以及最大 25 MiB 的导出 JSON 幂等恢复。定价支持 Provider 级默认值、通配规则、公开费率指引、272K GPT 边界，以及独立的 Cursor 原生与第三方目录。 |
 | **Run Agent + Agent 配置** | `/run` 启动 Claude Code 或原生 Codex app-server 线程，提供对应 Provider 的模型、审批、沙箱、恢复、停止、流式输出和重新连接。`/cc-config` 并列提供可编辑的 Claude 与 Codex 浏览器；受支持的用户文件使用受保护的原子保存和带时间戳备份、Secret 脱敏预览、准确的 Profile 命令和 Provider 专用监听器。 |
@@ -695,6 +696,7 @@ ccam cost [--session id] [--daily]    # 按模型成本、附加费、未定价�
 # 告警与 Webhook
 ccam alerts [--unacked] | ack <id> | ack-all
 ccam alert-rules list|types|create|update|enable|disable|delete
+ccam routing [list] | outcomes
 ccam webhooks list|get|providers|deliveries|create|update|enable|disable|delete|test
 
 # 定价
@@ -1153,9 +1155,18 @@ API 文档现已**全面覆盖**：每个后端路由都有文档说明（共 82
 | `POST` | `/api/alerts/:id/ack` | 确认一条告警 |
 | `POST` | `/api/alerts/ack-all` | 确认所有未确认告警 |
 | `GET` | `/api/alerts/rules` | 列出告警规则 |
-| `POST` | `/api/alerts/rules` | 创建规则（`event_pattern` \| `inactivity` \| `status_duration` \| `token_threshold`） |
+| `POST` | `/api/alerts/rules` | 创建规则（`event_pattern` \| `inactivity` \| `status_duration` \| `token_threshold` \| `loop`） |
 | `PATCH` | `/api/alerts/rules/:id` | 更新名称 / 配置 / 启用状态 / 冷却时间，规则类型不可变 |
 | `DELETE` | `/api/alerts/rules/:id` | 删除规则及其已触发告警历史 |
+
+**模型路由与循环检测。**
+
+- `GET /api/models/routing` 返回 `{ config, local }`；`PUT /api/models/routing` 替换配置（需要 `ayar:yaz`）。配置键：`local_model`、`default_chain`、`rules`（`project`、`run_kind` 取 `headless`、`conversation` 或 `flow_step`，以及 `chain`）、`loop` 阈值（`repeat_window`、`repeat_count`、`error_repeat`、`idle_minutes`、`idle_tokens`）和 `max_handoffs`（1 到 10）。每一环以 `ollama:`、`claude:`、`codex:` 或 `cursor:` 开头；`ollama:@local` 解析为 `local_model`。默认链：`ollama:@local`、`ollama:@local`、`claude:sonnet`。
+- `GET /api/routing/outcomes` 返回每一环的运行数、完成率、循环率和平均时长，仅限你可见的项目。
+- `POST /api/run` 接受 `model: "auto"`（仅限 claude provider，且不能与 `resumeSessionId` 同用）。响应新增 `rootRunId` 和 `handedOffTo`。显式指定的模型绝不会被替换。在 `local-only` 项目中会跳过云端环节。
+- 自动运行出现循环时，该运行被停止（`killed`），下一环在同一 `cwd` 中以原有权限和交接说明（上一环、原因、`git status --porcelain`）启动，并通过 `run_handoff` WebSocket 消息通知。`conversation` 运行只会停止并告警，不会交接；手动选择的模型只做检测和记录，从不停止。
+- 终端会话从不会被停止；`loop` 告警规则类型（条件 `repeat`、`error`、`idle`）根据 Hook 事件发出警告。默认没有 loop 规则，因此在手动添加之前，循环告警（终端和 cockpit）均不会触发：Settings > Alerts > Rules、`ccam alert-rules create`，或 `POST /api/alerts/rules`，请求体为 `{ "rule_type": "loop", "name": "Loop", "config": { "criteria": ["repeat", "error"] } }`。
+- CLI：`ccam routing`（配置与本地模型状态）和 `ccam routing outcomes`。
 
 ### Webhook
 
@@ -1331,7 +1342,7 @@ flowchart LR
 }
 ```
 
-**消息类型：** `session_created`、`session_updated`、`agent_created`、`agent_updated`、`new_event`、`remote_source.status`
+**消息类型：** `session_created`、`session_updated`、`agent_created`、`agent_updated`、`new_event`、`run_handoff`、`remote_source.status`
 
 ```mermaid
 stateDiagram-v2

@@ -330,7 +330,8 @@ El panel cubre todo el ciclo de vida de los agentes locales. Los contratos opera
 | **Caché de transcripciones** | El análisis JSONL incremental extrae tokens, compactaciones, errores de API, duraciones de turnos, razonamiento y metadatos de uso. Los análisis completos reparan duplicados heredados y los análisis de cola solo añaden. Los arrays tienen un límite de `TRANSCRIPT_CACHE_MAX_ARRAY_LEN`, predeterminado en `1000`, y las entradas guardan solo metadatos del archivo y el resultado analizado. |
 | **Retención de snapshots de transcripciones** | Los snapshots persistentes de Claude, Codex y Cursor conservan la conversación más completa. Las copias de Claude y Cursor sin origen se comprimen con gzip tras verificar el recorrido completo. La purga elimina snapshots. Los límites opcionales de edad y tamaño pueden eliminar la única copia antigua después de una vista previa de simulación en Configuración. |
 | **Notificaciones** | VAPID Web Push entrega eventos configurados cuando el navegador está en segundo plano o cerrado, con audio en macOS y controles de suscripción. |
-| **Alertas** | Configuración ofrece Reglas, Canales y Actividad para patrones de eventos, inactividad, agentes atascados y alertas de tokens. Las reglas de eventos se ejecutan tras la ingesta y las temporales cada 60 segundos. Las alertas persistentes usan un cooldown por regla y sesión, predeterminado en 300 segundos, entrega por WebSocket, confirmación y envío limitado a 14 proveedores con nombre o JSON genérico firmado, con secretos ocultos, timeouts y reintentos acotados. |
+| **Alertas** | Configuración ofrece Reglas, Canales y Actividad para patrones de eventos, inactividad, agentes atascados, tokens y bucles (loop). Las reglas de eventos se ejecutan tras la ingesta y las temporales cada 60 segundos. Las alertas persistentes usan un cooldown por regla y sesión, predeterminado en 300 segundos, entrega por WebSocket, confirmación y envío limitado a 14 proveedores con nombre o JSON genérico firmado, con secretos ocultos, timeouts y reintentos acotados. |
+| **Enrutamiento de modelos** | `model: "auto"` en Ejecutar agente y en los pasos de flujo elige una cadena de eslabones (`ollama:@local`, `claude:sonnet`, `codex:x`, `cursor:x`) a partir de reglas ordenadas (proyecto, tipo de ejecución; gana la primera coincidencia), configuradas en la pestaña Models > Routing y guardadas bajo la clave `routing` de `~/.ai-cockpit/models.json`. Sin configuración, la cadena integrada es modelo local, modelo local otra vez, `claude:sonnet`. Un vigilante de bucles lee las llamadas a herramientas de cada ejecución del cockpit (misma llamada repetida, mismo error repetido, tokens gastados sin cambios en archivos), detiene la ejecución y pasa la tarea al siguiente eslabón con una nota de traspaso. Las sesiones de terminal solo reciben un aviso mediante una regla de alerta `loop`. Se registran las tasas de finalización y de bucle por eslabón. |
 | **Notificador de actualizaciones** | Un `git fetch` programado y no bloqueante compara el checkout con el remoto canónico y muestra el comando exacto de actualización en el modal, la barra lateral y el terminal. CCAM nunca hace pull ni se reinicia. |
 | **Configuración** | Estado del sistema y de hooks, precios por proveedor, notificaciones, limpieza, homes de proveedores, actualización instantánea de datos y restauración idempotente de JSON de exportación de hasta 25 MiB. Los precios admiten valores predeterminados por proveedor, reglas comodín, orientación de tarifas publicadas, el límite GPT de 272K y catálogos separados de Cursor nativo y proveedores externos. |
 | **Ejecutar agente + Configuración del agente** | `/run` inicia Claude Code o hilos nativos del app-server de Codex con modelos, aprobaciones, sandbox, reanudación, detención, transmisión y reconexión específicos del proveedor. `/cc-config` reúne exploradores editables de Claude y Codex. Los archivos de usuario compatibles usan guardados atómicos protegidos y copias de seguridad con marca de tiempo, vistas previas con secretos ocultos, comandos exactos de perfil y watchers específicos del proveedor. |
@@ -692,6 +693,7 @@ ccam cost [--session id] [--daily]    # per-model cost, surcharges, unpriced mod
 # Alerts & webhooks
 ccam alerts [--unacked] | ack <id> | ack-all
 ccam alert-rules list|types|create|update|enable|disable|delete
+ccam routing [list] | outcomes
 ccam webhooks list|get|providers|deliveries|create|update|enable|disable|delete|test
 
 # Pricing
@@ -1143,9 +1145,18 @@ npm run openapi:yaml
 | `POST` | `/api/alerts/:id/ack` | Reconocer una alerta                                                  |
 | `POST` | `/api/alerts/ack-all` | Reconocer cada alerta no reconocida                                        |
 | `GET` | `/api/alerts/rules` | Lista de reglas de alertas                                                       |
-| `POST` | `/api/alerts/rules` | Crear una regla (`event_pattern` \| `inactivity` \| `status_duration` \| `token_threshold`) |
+| `POST` | `/api/alerts/rules` | Crear una regla (`event_pattern` \| `inactivity` \| `status_duration` \| `token_threshold` \| `loop`) |
 | `PATCH` | `/api/alerts/rules/:id` | Actualizar nombre / configuración / habilitado / tiempo de espera (el tipo de regla es inmutable) |
 | `DELETE` | `/api/alerts/rules/:id` | Eliminar una regla y su historial de alertas activadas |
+
+**Enrutamiento de modelos y detección de bucles.**
+
+- `GET /api/models/routing` devuelve `{ config, local }`; `PUT /api/models/routing` reemplaza la configuración (requiere `ayar:yaz`). Claves: `local_model`, `default_chain`, `rules` (`project`, `run_kind` con valor `headless`, `conversation` o `flow_step`, y `chain`), umbrales `loop` (`repeat_window`, `repeat_count`, `error_repeat`, `idle_minutes`, `idle_tokens`) y `max_handoffs` (1 a 10). Los eslabones empiezan por `ollama:`, `claude:`, `codex:` o `cursor:`; `ollama:@local` se resuelve a `local_model`. Cadena por defecto: `ollama:@local`, `ollama:@local`, `claude:sonnet`.
+- `GET /api/routing/outcomes` devuelve por eslabón las ejecuciones, la tasa de finalización, la tasa de bucle y la duración media, limitado a los proyectos que puedes ver.
+- `POST /api/run` acepta `model: "auto"` (solo proveedor claude, no junto con `resumeSessionId`). Las respuestas añaden `rootRunId` y `handedOffTo`. Un modelo elegido explícitamente nunca se reemplaza. Los eslabones en la nube se omiten en proyectos `local-only`.
+- Si una ejecución automática entra en bucle, se detiene (`killed`) y el siguiente eslabón arranca en el mismo `cwd` con los permisos originales y una nota de traspaso (eslabón anterior, motivo, `git status --porcelain`). Un mensaje WebSocket `run_handoff` lo anuncia. Las ejecuciones `conversation` se detienen con un aviso en lugar de traspasarse; los modelos elegidos a mano solo se detectan y registran, nunca se detienen.
+- Las sesiones de terminal nunca se detienen; el tipo de regla de alerta `loop` (criterios `repeat`, `error`, `idle`) avisa a partir de eventos de hook. No hay regla loop por defecto, así que las alertas de bucle (terminal y cockpit) quedan desactivadas hasta que añadas una a mano: Settings > Alerts > Rules, `ccam alert-rules create`, o `POST /api/alerts/rules` con `{ "rule_type": "loop", "name": "Loop", "config": { "criteria": ["repeat", "error"] } }`.
+- CLI: `ccam routing` (configuración y estado del modelo local) y `ccam routing outcomes`.
 
 ### Webhooks
 
@@ -1319,7 +1330,7 @@ Conéctese a `ws://localhost:4820/ws` para recibir mensajes push en tiempo real:
 }
 ```
 
-**Tipos de mensajes:** `session_created`, `session_updated`, `agent_created`, `agent_updated`, `new_event`, `alert_triggered`, `alert_updated`, `remote_source.status` (datos `{ id, status: "idle"|"syncing"|"ok"|"error"|"deleted", error?, last_sync_at? }`)
+**Tipos de mensajes:** `session_created`, `session_updated`, `agent_created`, `agent_updated`, `new_event`, `alert_triggered`, `alert_updated`, `run_handoff`, `remote_source.status` (datos `{ id, status: "idle"|"syncing"|"ok"|"error"|"deleted", error?, last_sync_at? }`)
 
 ```mermaid
 stateDiagram-v2
